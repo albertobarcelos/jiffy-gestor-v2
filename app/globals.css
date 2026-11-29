@@ -582,3 +582,23 @@ html.expedicao-app-viewport select {
   word-spacing: 0.04em;
   -webkit-font-smoothing: auto;
 }
+
+/**
+ * Casco Kotlin (Fredy Android): toque de app, sem overscroll do documento.
+ * Safe-area entra pelo shell/modais via env(); aqui só o comportamento do WebView.
+ */
+html.fredy-casco-android {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.fredy-casco-android,
+html.fredy-casco-android body {
+  overscroll-behavior: none;
+}
+
+html.fredy-casco-android button,
+html.fredy-casco-android a,
+html.fredy-casco-android [role='button'] {
+  touch-action: manipulation;
+}

@@ -59,10 +59,21 @@ type DeliveryVinculoImpressorasFisicasProps = {
   onChangeModos: (modos: Record<string, ModoImpressaoImpressora>) => void
   disabled?: boolean
   enabled: boolean
+  /** APK: só `tcp://IP:porta`. Windows continua com spooler + rede. */
+  somenteTcp?: boolean
 }
 
 export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpressorasFisicasProps) {
-  const { impressorasLogicas, vinculos, onChange, modos, onChangeModos, disabled, enabled } = props
+  const {
+    impressorasLogicas,
+    vinculos,
+    onChange,
+    modos,
+    onChangeModos,
+    disabled,
+    enabled,
+    somenteTcp = false,
+  } = props
   const [fisicas, setFisicas] = useState<string[]>([])
   const [carregandoFisicas, setCarregandoFisicas] = useState(false)
   const [erroFisicas, setErroFisicas] = useState<string | null>(null)
@@ -73,7 +84,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
   }, [])
 
   const carregarFisicas = useCallback(async () => {
-    if (!enabled) return
+    if (!enabled || somenteTcp) return
     setCarregandoFisicas(true)
     setErroFisicas(null)
     try {
@@ -89,12 +100,25 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
     } finally {
       setCarregandoFisicas(false)
     }
-  }, [enabled])
+  }, [enabled, somenteTcp])
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || somenteTcp) return
     void carregarFisicas()
-  }, [enabled, carregarFisicas])
+  }, [enabled, somenteTcp, carregarFisicas])
+
+  useEffect(() => {
+    if (!somenteTcp) return
+    let mudou = false
+    const next = { ...vinculos }
+    for (const [id, nome] of Object.entries(next)) {
+      if (nome.trim() && !isTcpPrinterRef(nome)) {
+        next[id] = ''
+        mudou = true
+      }
+    }
+    if (mudou) onChange(next)
+  }, [somenteTcp, vinculos, onChange])
 
   const opcoesFisicas = useMemo(() => {
     const seen = new Set<string>()
@@ -122,14 +146,14 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
     return (
       <p className="text-xs text-amber-800">
         Nenhuma impressora lógica cadastrada. Cadastre em Configurações → Impressoras e volte aqui para
-        vincular à impressora física deste PC.
+        vincular à impressora física {somenteTcp ? 'deste aparelho' : 'deste PC'}.
       </p>
     )
   }
 
   return (
     <div className="space-y-3">
-      {erroFisicas ? (
+      {erroFisicas && !somenteTcp ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <p>{erroFisicas}</p>
           <p className="mt-1 text-xs">
@@ -173,7 +197,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
       <div className="overflow-hidden rounded-lg border border-gray-100 bg-white ring-1 ring-gray-100">
         <div className="hidden grid-cols-[9rem_minmax(0,1fr)_11rem] items-center gap-3 border-b border-gray-100 px-3 py-2 text-xs font-semibold text-secondary-text sm:grid">
           <span>Impressora</span>
-          <span>Deste PC</span>
+          <span>{somenteTcp ? 'Rede (IP)' : 'Deste PC'}</span>
           <span className="flex items-center gap-1">
             Via de produção
             <CupomCampoInfo texto={HINT_MODO_VIA_ESTACAO} ariaLabel="Via de produção" />
@@ -184,7 +208,8 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
             const atual = vinculos[logica.id]?.trim() ?? ''
             const usandoTcp = isTcpPrinterRef(atual)
             const tcp = parseTcpPrinterRef(atual)
-            const selectValue = usandoTcp ? OPCAO_TCP : atual
+            const selectValue = usandoTcp ? OPCAO_TCP : somenteTcp ? (atual ? OPCAO_TCP : '') : atual
+            const bloquearPorAgente = !somenteTcp && (carregandoFisicas || Boolean(erroFisicas))
             const modoAtual = parseModoImpressaoImpressora(modos[logica.id])
             const hintModo = MODO_IMPRESSAO_IMPRESSORA_OPCOES.find(o => o.valor === modoAtual)?.hint
 
@@ -201,7 +226,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                   <VinculoSelect
                     id={`vinculo-fisica-${logica.id}`}
                     value={selectValue}
-                    disabled={disabled || carregandoFisicas || Boolean(erroFisicas)}
+                    disabled={disabled || bloquearPorAgente}
                     onChange={e => {
                       const value = e.target.value
                       if (value === OPCAO_TCP) {
@@ -215,11 +240,13 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                     }}
                   >
                     <option value="">Não vinculada</option>
-                    {opcoesFisicas.map(nome => (
-                      <option key={nome} value={nome}>
-                        {nome}
-                      </option>
-                    ))}
+                    {somenteTcp
+                      ? null
+                      : opcoesFisicas.map(nome => (
+                          <option key={nome} value={nome}>
+                            {nome}
+                          </option>
+                        ))}
                     <option value={OPCAO_TCP}>Rede (IP / porta 9100)</option>
                   </VinculoSelect>
                   <div className="flex min-w-0 items-center gap-2 sm:block">
@@ -243,12 +270,12 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                   </div>
                 </div>
 
-                {usandoTcp ? (
+                {usandoTcp || (somenteTcp && selectValue === OPCAO_TCP) ? (
                   <div className="flex flex-wrap items-center gap-2 sm:pl-[calc(9rem+0.75rem)]">
                     <input
                       aria-label={`IP da impressora ${logica.nome}`}
                       value={tcp?.host ?? ''}
-                      disabled={disabled || Boolean(erroFisicas)}
+                      disabled={disabled || (!somenteTcp && Boolean(erroFisicas))}
                       onChange={e =>
                         setVinculo(logica.id, formatTcpPrinterRef(e.target.value.trim(), tcp?.port || 9100))
                       }
@@ -261,7 +288,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                       min={1}
                       max={65535}
                       value={tcp?.port ?? 9100}
-                      disabled={disabled || Boolean(erroFisicas)}
+                      disabled={disabled || (!somenteTcp && Boolean(erroFisicas))}
                       onChange={e =>
                         setVinculo(
                           logica.id,

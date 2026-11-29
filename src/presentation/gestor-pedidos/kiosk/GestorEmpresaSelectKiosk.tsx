@@ -85,7 +85,7 @@ export function GestorEmpresaSelectKiosk() {
           if (!podeTrocar) return
           setAnchor(e.currentTarget)
         }}
-        className="flex h-8 max-w-[11rem] items-center gap-1 rounded-lg px-1.5 text-left text-sm font-medium text-gray-800 transition-colors hover:bg-white/60 disabled:cursor-default disabled:hover:bg-transparent"
+        className="flex h-8 max-w-[9.5rem] items-center gap-1 rounded-lg px-1.5 text-left text-sm font-medium text-gray-800 transition-colors hover:bg-white/60 disabled:cursor-default disabled:hover:bg-transparent sm:max-w-[12rem]"
         title={rotulo}
         aria-label={podeTrocar ? `Empresa: ${rotulo}. Trocar empresa` : `Empresa: ${rotulo}`}
         aria-haspopup={podeTrocar ? 'menu' : undefined}

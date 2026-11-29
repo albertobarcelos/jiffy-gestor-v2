@@ -69,6 +69,7 @@ export function KanbanBalcaoConfiguracoesModal({
       title="Configurações do balcão"
       subtitle="Cardápio das vendas e estação deste computador."
       panelClassName="w-[min(32rem,96vw)] max-w-[100vw]"
+      fullScreenOnMobile
       footerVariant="bar"
       footerActions={{
         barActionOrder: ['cancel', 'saveAndClose'],

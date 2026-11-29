@@ -9,6 +9,7 @@ export {
   footerBarErrorBarSx,
   footerBarPrimaryTint10BarSx,
   footerBarDangerOutlineBarSx,
+  RAIO_PAINEL_RODAPE,
 } from './JiffySidePanelModal'
 export type {
   JiffySidePanelModalProps,

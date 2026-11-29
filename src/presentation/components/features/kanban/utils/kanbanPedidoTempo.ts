@@ -49,22 +49,49 @@ export function minutosAtrasoPrevisao(
   return atraso > 0 ? atraso : 0
 }
 
+const SEGUNDOS_POR_MINUTO = 60
+const SEGUNDOS_POR_HORA = 3600
+const SEGUNDOS_POR_DIA = 86_400
+
+/**
+ * Tempo decorrido do pedido: minutos; a partir de 1h vira horas+minutos;
+ * a partir de 24h fica só o dia. Segundos só abaixo de 1 hora.
+ */
+export function formatarDuracaoPedido(
+  totalSegundos: number,
+  opcoes?: { incluirSegundos?: boolean }
+): string {
+  const seguro = Math.max(0, Math.floor(totalSegundos))
+  const dias = Math.floor(seguro / SEGUNDOS_POR_DIA)
+  const horasTotais = Math.floor(seguro / SEGUNDOS_POR_HORA)
+  const minutos = Math.floor((seguro % SEGUNDOS_POR_HORA) / SEGUNDOS_POR_MINUTO)
+  const segundos = seguro % SEGUNDOS_POR_MINUTO
+  const mostrarSegundos = opcoes?.incluirSegundos === true && horasTotais < 1
+
+  if (dias > 0) {
+    return `${dias} ${dias === 1 ? 'dia' : 'dias'}`
+  }
+
+  if (horasTotais >= 1) {
+    return minutos > 0 ? `${horasTotais}h ${minutos}min` : `${horasTotais}h`
+  }
+
+  if (mostrarSegundos) {
+    if (minutos === 0 && segundos === 0) return '0s'
+    if (minutos === 0) return `${segundos}s`
+    if (segundos === 0) return `${minutos}min`
+    return `${minutos}min ${segundos}s`
+  }
+
+  return `${minutos}min`
+}
+
 export function formatarMinutosCurto(minutos: number): string {
-  if (minutos < 60) return `${minutos}min`
-  const horas = Math.floor(minutos / 60)
-  const resto = minutos % 60
-  return resto > 0 ? `${horas}h${resto}min` : `${horas}h`
+  return formatarDuracaoPedido(Math.max(0, Math.floor(minutos)) * SEGUNDOS_POR_MINUTO)
 }
 
 export function formatarCronometroMmSs(totalSegundos: number): string {
-  const seguro = Math.max(0, Math.floor(totalSegundos))
-  const horas = Math.floor(seguro / 3600)
-  const minutos = Math.floor((seguro % 3600) / 60)
-  const segundos = seguro % 60
-  const mm = String(minutos).padStart(2, '0')
-  const ss = String(segundos).padStart(2, '0')
-  if (horas > 0) return `${horas}:${mm}:${ss}`
-  return `${mm}:${ss}`
+  return formatarDuracaoPedido(totalSegundos, { incluirSegundos: true })
 }
 
 /** Hora do pedido no cartão da Operação. Inclui dia se não for o mesmo dia civil. */

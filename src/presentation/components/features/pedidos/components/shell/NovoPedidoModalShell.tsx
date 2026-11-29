@@ -60,8 +60,8 @@ export function NovoPedidoModalShell(props: NovoPedidoShellProps) {
   })
 
   const modalPaperWidth = estaNoPassoProdutos
-    ? { xs: '95vw', sm: '90vw', md: '90vw' }
-    : { xs: '95vw', sm: '50vw', md: '55vw' }
+    ? { xs: '100vw', sm: '90vw', md: '90vw' }
+    : { xs: '100vw', sm: '50vw', md: '55vw' }
 
   return (
     <>
@@ -99,14 +99,16 @@ export function NovoPedidoModalShell(props: NovoPedidoShellProps) {
             zIndex: 1300,
             backgroundColor: '#ffffff',
             opacity: 1,
-            height: '100vh',
-            maxHeight: '100vh',
+            height: '100dvh',
+            maxHeight: '100dvh',
             margin: 0,
             marginLeft: 'auto',
             width: modalPaperWidth,
             maxWidth: '100vw',
-            borderTopLeftRadius: '0.75rem',
-            borderBottomLeftRadius: '0.75rem',
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            borderTopLeftRadius: { xs: 0, sm: '0.75rem' },
+            borderBottomLeftRadius: { xs: 0, sm: '0.75rem' },
             borderTopRightRadius: 0,
             borderBottomRightRadius: 0,
             overflow: 'hidden',
@@ -118,7 +120,7 @@ export function NovoPedidoModalShell(props: NovoPedidoShellProps) {
           sx={{
             width: '100%',
             height: '100%',
-            maxHeight: '100vh',
+            maxHeight: '100dvh',
             overflow: 'hidden',
             backgroundColor: '#ffffff',
             padding: 0,

@@ -18,9 +18,9 @@ import { PedidoDetalhesObservacoesSection } from './PedidoDetalhesObservacoesSec
 
 function LinhaDetalhe({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 px-1">
+    <div className="flex items-start justify-between gap-3 px-1">
       <span className="shrink-0 text-gray-600">{label}</span>
-      <span className="text-right font-medium">{value}</span>
+      <span className="min-w-0 break-words text-right font-medium">{value}</span>
     </div>
   )
 }

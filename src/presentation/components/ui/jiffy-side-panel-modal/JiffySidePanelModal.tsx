@@ -26,6 +26,14 @@ export const Z_INDEX_SOBRE_PAINEL_LATERAL = 2100
 /** Raio dos cantos superiores/inferiores esquerdos do painel e do 1º botão da barra (Tailwind `rounded-xl`) */
 const PANEL_RADIUS_LEFT = '0.75rem'
 
+/** No celular o painel é tela cheia e reto; o raio só entra a partir de `sm`. */
+export const RAIO_PAINEL_RODAPE = { xs: 0, sm: PANEL_RADIUS_LEFT } as const
+
+function raioInferiorEsquerdoBar(isFirstColumn: boolean) {
+  if (!isFirstColumn) return {}
+  return { borderBottomLeftRadius: RAIO_PAINEL_RODAPE }
+}
+
 /** Slide `direction="left"` para Dialog/Modal — painel entra pela direita (reuso em outros modais) */
 export const JiffyPainelSlide = forwardRef(function JiffyPainelSlide(
   props: TransitionProps & { children: ReactElement },
@@ -139,10 +147,7 @@ const footerSaveSecondarySx = {
 } as const
 
 export function footerSavePrimaryBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     ...footerSavePrimarySx,
     ...bl,
@@ -152,10 +157,7 @@ export function footerSavePrimaryBarSx(isFirstColumn: boolean) {
 }
 
 export function footerSaveSecondaryBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     ...footerSaveSecondarySx,
     ...bl,
@@ -197,10 +199,7 @@ function FooterSaveButton({ fa }: { fa: JiffySidePanelFooterActions }) {
 }
 
 function footerBarSecondarySx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -224,10 +223,7 @@ export function footerBarGrayBarSx(isFirstColumn: boolean) {
 
 /** Botões destrutivos no rodapé `bar` (cancelar venda, cancelar NF-e) */
 export function footerBarErrorBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -251,10 +247,7 @@ export function footerBarErrorBarSx(isFirstColumn: boolean) {
 
 /** Anterior / Próximo com tom primary/15 (equivalente visual a `bg-primary/15`) */
 export function footerBarPrimaryMutedSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -279,10 +272,7 @@ export function footerBarPrimaryMutedSx(isFirstColumn: boolean) {
 
 /** Cancelar / Fechar com tom primary/10 (equivalente visual a `bg-primary/10`) */
 export function footerBarPrimaryTint10BarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -304,10 +294,7 @@ const FOOTER_DANGER_OUTLINE_COLOR = '#dc2626'
 
 /** Cancelar com fundo vermelho/10 e texto vermelho (mesmo tom do switch ativar/desativar) */
 export function footerBarDangerOutlineBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -330,10 +317,7 @@ export function footerBarDangerOutlineBarSx(isFirstColumn: boolean) {
 
 /** Cancelar / Fechar com tom secondary/10 (equivalente visual a `bg-secondary/10`) */
 export function footerBarSecondaryTint10BarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -696,7 +680,7 @@ export function JiffySidePanelModal({
       >
         <div
           className={cn(
-            'absolute right-0 top-0 z-[1] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden rounded-bl-xl rounded-tl-xl outline-none',
+            'absolute right-0 top-0 z-[1] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden rounded-bl-xl rounded-tl-xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] outline-none',
             isGlass ?
               'backdrop-blur-md bg-white/30 shadow-[0_10px_30px_rgba(0,0,0,0.15)] border-l-2 border-white'
             : 'bg-white shadow-xl',
@@ -738,31 +722,33 @@ export function JiffySidePanelModal({
           ) : (
             <div
               className={cn(
-                'relative z-10 flex shrink-0 items-start justify-between gap-3 px-4 py-3 md:px-6',
+                'relative z-10 flex shrink-0 items-start gap-2 px-4 py-3 md:gap-3 md:px-6',
                 isGlass ? 'border-b border-white/25 bg-transparent' : 'border-b border-gray-200'
               )}
             >
-              <div className="min-w-0 flex-1 pr-2">
+              <div className="min-w-0 flex-1">
                 <h2
                   id="jiffy-side-panel-title"
-                  className="text-lg font-semibold tracking-wide text-primary-text md:text-2xl"
+                  className="text-lg font-semibold leading-snug tracking-normal text-primary-text md:text-2xl md:tracking-wide"
                 >
                   {title}
                 </h2>
                 {subtitle ? (
-                  <p className="mt-1 text-sm font-medium tracking-wide text-primary-text">
+                  <p className="mt-1 text-sm font-medium leading-snug tracking-normal text-primary-text md:tracking-wide">
                     {subtitle}
                   </p>
                 ) : null}
               </div>
               {headerExtra ? (
-                <div className="relative z-10 flex shrink-0 items-center self-center">{headerExtra}</div>
+                <div className="relative z-10 hidden min-w-0 shrink-0 items-center self-start md:flex">
+                  {headerExtra}
+                </div>
               ) : null}
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="relative z-10 shrink-0 text-secondary-text hover:bg-gray-100 hover:text-primary-text"
+                className="relative z-10 -mr-1.5 shrink-0 text-secondary-text hover:bg-gray-100 hover:text-primary-text"
                 aria-label="Fechar"
                 onClick={requestClose}
               >

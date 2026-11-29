@@ -44,13 +44,13 @@ export function NovoPedidoHeader({
   const mostrarStepper = !modoEdicaoProdutos && !(modoVisualizacao && currentStep === 4)
 
   return (
-    <div className={`${NOVO_PEDIDO_SHELL_PADDING_X_CLASS} py-2`}>
-      <div className="flex min-w-0 items-center justify-between gap-4">
-        <h1 className="shrink-0 text-2xl font-semibold">{titulo}</h1>
+    <div className={`${NOVO_PEDIDO_SHELL_PADDING_X_CLASS} min-w-0 py-2`}>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h1 className="min-w-0 truncate text-lg font-semibold sm:text-2xl">{titulo}</h1>
         {nomeUsuario ? (
-          <div className="flex shrink-0 items-center justify-end gap-1.5 text-sm">
+          <div className="flex min-w-0 max-w-[45%] items-center justify-end gap-1.5 text-sm">
             <MdPerson className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span className="whitespace-nowrap font-semibold text-primary">{nomeUsuario}</span>
+            <span className="truncate font-semibold text-primary">{nomeUsuario}</span>
           </div>
         ) : null}
       </div>

@@ -58,6 +58,7 @@ export interface KanbanToolbarProps {
   onSetColunaVisivel: (id: ColunaKanbanId, visivel: boolean) => void
   contagemPorColuna: (id: ColunaKanbanId) => number
   superficie: SuperficieQuadroPedidos
+  compacto?: boolean
 }
 
 export function KanbanToolbar(props: KanbanToolbarProps) {
@@ -65,6 +66,7 @@ export function KanbanToolbar(props: KanbanToolbarProps) {
   const onColunaKanbanFiltro = props.onColunaKanbanFiltroChange ?? (() => undefined)
   const isModoDelivery = props.modoKanbanVendas === 'delivery'
   const noFredy = props.superficie === 'fredy'
+  const compacto = Boolean(props.compacto)
   const { containerRef, filtrosRef, acoesCimaRef, acoesBaixoRef, quebra } =
     useKanbanToolbarQuebra(
       montarChaveConteudoToolbar({
@@ -80,19 +82,86 @@ export function KanbanToolbar(props: KanbanToolbarProps) {
       })
     )
 
+  const renderAcoesPrincipais = () => (
+    <KanbanToolbarAcoesPrincipais
+      isModoDelivery={isModoDelivery}
+      onAbrirConfiguracoesDelivery={props.onAbrirConfiguracoesDelivery}
+      onAbrirNovoPedido={props.onAbrirNovoPedido}
+    />
+  )
+  const renderAcoesOperacao = () => (
+    <KanbanToolbarAcoesOperacao
+      noFredy={noFredy}
+      onRefresh={props.onRefresh}
+      onAbrirCaixaEstacao={props.onAbrirCaixaEstacao}
+      caixaAberta={props.caixaAberta}
+      modoKanbanVendas={props.modoKanbanVendas}
+      onModoKanbanVendasChange={props.onModoKanbanVendasChange}
+      modoVisualizacao={props.modoVisualizacao}
+      onModoVisualizacaoChange={props.onModoVisualizacaoChange}
+    />
+  )
+
+  if (compacto) {
+    if (!props.filtrosVisiveisMobile) return null
+    return (
+      <div className="flex-shrink-0 bg-primary-background px-2 pb-1 pt-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg bg-custom-2 px-1 py-1.5">
+          <KanbanToolbarFiltros
+            isModoDelivery={isModoDelivery}
+            noFredy={noFredy}
+            searchInput={props.searchInput}
+            onSearchInputChange={props.onSearchInputChange}
+            onRefresh={props.onRefresh}
+            origemFilter={props.origemFilter}
+            onOrigemFilterChange={props.onOrigemFilterChange}
+            tipoCanalFilter={props.tipoCanalFilter}
+            onTipoCanalFilterChange={props.onTipoCanalFilterChange}
+            tipoEntregaFilter={props.tipoEntregaFilter}
+            onTipoEntregaFilterChange={props.onTipoEntregaFilterChange}
+            colunaKanbanFiltro={colunaKanbanFiltro}
+            onColunaKanbanFiltro={onColunaKanbanFiltro}
+            terminalFilter={props.terminalFilter}
+            onTerminalFilterChange={props.onTerminalFilterChange}
+            terminais={props.terminais}
+            isLoadingTerminais={props.isLoadingTerminais}
+            origemFilterDisabled={props.origemFilterDisabled ?? false}
+            tipoCanalFilterDisabled={props.tipoCanalFilterDisabled ?? false}
+            periodoPreset={props.periodoPreset}
+            onPeriodoPresetChange={props.onPeriodoPresetChange}
+            periodoInicio={props.periodoInicio}
+            periodoFim={props.periodoFim}
+            onClearFilters={props.onClearFilters}
+            modoKanbanVendas={props.modoKanbanVendas}
+            colunasDoModo={props.colunasDoModo}
+            colunasOcultas={props.colunasOcultas}
+            onSetColunaVisivel={props.onSetColunaVisivel}
+            contagemPorColuna={props.contagemPorColuna}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="bg-primary-background mt-2 flex-shrink-0 rounded-b-lg rounded-t-lg pb-0">
-      <div className="flex justify-end py-2 sm:hidden">
-        <button
-          type="button"
-          onClick={props.onToggleFiltrosMobile}
-          className="flex items-center gap-2 rounded-md px-3 py-1 text-sm text-white shadow-sm"
-          style={{ backgroundColor: KANBAN_BUTTON_COLOR }}
-          aria-expanded={props.filtrosVisiveisMobile}
-        >
-          {props.filtrosVisiveisMobile ? <MdFilterAltOff size={18} /> : <MdFilterList size={18} />}
-          <span>{props.filtrosVisiveisMobile ? 'Ocultar filtros' : 'Mostrar filtros'}</span>
-        </button>
+      <div className="flex flex-col gap-1 px-1 py-1.5 sm:hidden">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={props.onToggleFiltrosMobile}
+            className="mr-auto flex min-h-10 items-center gap-2 rounded-md px-3 py-1 text-sm text-white shadow-sm"
+            style={{ backgroundColor: KANBAN_BUTTON_COLOR }}
+            aria-expanded={props.filtrosVisiveisMobile}
+          >
+            {props.filtrosVisiveisMobile ? <MdFilterAltOff size={18} /> : <MdFilterList size={18} />}
+            <span>{props.filtrosVisiveisMobile ? 'Ocultar' : 'Filtros'}</span>
+          </button>
+          {renderAcoesPrincipais()}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {renderAcoesOperacao()}
+        </div>
       </div>
 
       <div
@@ -142,8 +211,8 @@ export function KanbanToolbar(props: KanbanToolbarProps) {
         <div
           className={
             quebra
-              ? 'ml-auto flex shrink-0 flex-col items-end justify-center gap-1'
-              : 'contents'
+              ? 'ml-auto hidden shrink-0 flex-col items-end justify-center gap-1 sm:flex'
+              : 'hidden sm:contents'
           }
         >
           <div
@@ -152,11 +221,7 @@ export function KanbanToolbar(props: KanbanToolbarProps) {
               quebra ? '' : 'order-3'
             }`}
           >
-            <KanbanToolbarAcoesPrincipais
-              isModoDelivery={isModoDelivery}
-              onAbrirConfiguracoesDelivery={props.onAbrirConfiguracoesDelivery}
-              onAbrirNovoPedido={props.onAbrirNovoPedido}
-            />
+            {renderAcoesPrincipais()}
           </div>
           <div
             ref={acoesBaixoRef}
@@ -164,16 +229,7 @@ export function KanbanToolbar(props: KanbanToolbarProps) {
               quebra ? '' : 'order-2 ml-auto'
             }`}
           >
-            <KanbanToolbarAcoesOperacao
-              noFredy={noFredy}
-              onRefresh={props.onRefresh}
-              onAbrirCaixaEstacao={props.onAbrirCaixaEstacao}
-              caixaAberta={props.caixaAberta}
-              modoKanbanVendas={props.modoKanbanVendas}
-              onModoKanbanVendasChange={props.onModoKanbanVendasChange}
-              modoVisualizacao={props.modoVisualizacao}
-              onModoVisualizacaoChange={props.onModoVisualizacaoChange}
-            />
+            {renderAcoesOperacao()}
           </div>
         </div>
       </div>

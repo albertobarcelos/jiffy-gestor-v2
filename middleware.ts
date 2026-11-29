@@ -17,6 +17,7 @@ import {
   parseEmpresaSlugFromPath,
   parseEmpresaSlugFromSearch,
   stripEmpresaSlugFromSearch,
+  stripGestaoEmpresaSlugFromPath,
 } from '@/src/shared/utils/gestaoRoutes'
 import {
   PATH_BOLHA_HTML,
@@ -25,6 +26,7 @@ import {
   TOKEN_USER_AGENT_FREDY,
   TOKEN_USER_AGENT_JIFFY_FLOW,
 } from '@/src/presentation/gestor-pedidos/constantes'
+import { pedidoVeioDoFredyAndroid as uaEhFredyAndroid } from '@/src/domain/casco/identificarCascoFredy'
 import {
   EXPEDICAO_APP_PATH,
   EXPEDICAO_APP_PATH_CURTO,
@@ -32,7 +34,10 @@ import {
   QUERY_EXPEDICAO_APP,
 } from '@/src/application/expedicao/app/constantesSuperficie'
 import { isHostEntregadorApp } from '@/src/application/expedicao/app/detectarSuperficieExpedicao'
-import { isRotaPermitidaNoJiffyFlow } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
+import {
+  isRotaPermitidaNoJiffyFlow,
+  isRotaWhatsAppFlow,
+} from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
 import {
   isCardapioPublicRedirectEnabled,
   mapGestorPublicPathToCardapioUrl,
@@ -41,6 +46,10 @@ import {
 function pedidoVeioDoAppJiffyFlow(request: NextRequest): boolean {
   const ua = request.headers.get('user-agent') ?? ''
   return ua.includes(TOKEN_USER_AGENT_FREDY) || ua.includes(TOKEN_USER_AGENT_JIFFY_FLOW)
+}
+
+function pedidoVeioDoFredyAndroid(request: NextRequest): boolean {
+  return uaEhFredyAndroid(request.headers.get('user-agent'))
 }
 
 function urlListaEmpresasFlow(request: NextRequest): URL {
@@ -108,6 +117,15 @@ export function middleware(request: NextRequest) {
 
   /** O .exe não abre hub, dashboard nem o resto do Gestor web. */
   if (noAppFlow && !pathname.startsWith('/api/') && !isRotaPermitidaNoJiffyFlow(pathname)) {
+    return NextResponse.redirect(urlListaEmpresasFlow(request))
+  }
+
+  /** APK Kotlin não tem WebView do WhatsApp. */
+  if (
+    noAppFlow &&
+    pedidoVeioDoFredyAndroid(request) &&
+    isRotaWhatsAppFlow(stripGestaoEmpresaSlugFromPath(pathname))
+  ) {
     return NextResponse.redirect(urlListaEmpresasFlow(request))
   }
 

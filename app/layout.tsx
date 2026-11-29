@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter'
 import { AppToaster } from '@/src/presentation/components/ui/AppToaster'
@@ -12,6 +12,7 @@ import { TabSessionBootstrap } from '@/src/presentation/components/auth/TabSessi
 import { JiffyFlowDestinoGate } from '@/src/presentation/gestor-pedidos/kiosk/JiffyFlowDestinoGate'
 import { TenantCacheIsolation } from '@/src/presentation/components/auth/TenantCacheIsolation'
 import { DocumentoFiscalPdfRetryModal } from '@/src/presentation/components/features/fiscal'
+import { CascoFredyAndroidChrome } from '@/src/presentation/gestor-pedidos/layout/CascoFredyAndroidChrome'
 import './globals.css'
 
 /**
@@ -26,6 +27,12 @@ const generalSans = localFont({
 })
 
 
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+}
 
 export const metadata: Metadata = {
   title: 'Jiffy Gestor - Sistema de Gestão',
@@ -52,6 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <TenantCacheIsolation />
               <TabSessionBootstrap />
               <JiffyFlowDestinoGate />
+              <CascoFredyAndroidChrome />
               <AuthGuard>
                 <SuperficieRedirectGate />
                 {children}

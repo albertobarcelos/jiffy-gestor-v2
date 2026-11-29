@@ -19,3 +19,9 @@ export type CreatePrintJobResponse = {
   status: string
   duplicate: boolean
 }
+
+export type PrintDeliveryCupomResult = {
+  ok: boolean
+  duplicate?: boolean
+  mensagem?: string
+}
