@@ -3,6 +3,7 @@ export type DeliveryHubPassosExtras = {
   qtdMeiosPagamento?: number
   qtdImpressoras?: number
   empresaDeliveryConfigurada?: boolean
+  agendamentoAtivo?: boolean
 }
 
 export function contarItensListaHub(payload: unknown): number {

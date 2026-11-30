@@ -32,6 +32,8 @@ type DeliveryCheckoutSucessoModalProps = {
   nomeCliente: string
   tipoEntrega: DeliveryTipoEntrega
   modoTempo: 'imediato' | 'agendado'
+  /** Janela do agendamento já formatada (ex.: "Hoje, 18:30 – 19:00"). */
+  slotLabel?: string | null
   enderecoCliente: EnderecoClienteDeliveryPublicoDTO | null
   enderecoEmpresaTexto: string | null
   localizacaoEmpresa?: GeoJsonPoint | null
@@ -55,6 +57,7 @@ export function DeliveryCheckoutSucessoModal({
   nomeCliente,
   tipoEntrega,
   modoTempo,
+  slotLabel = null,
   enderecoCliente,
   enderecoEmpresaTexto,
   localizacaoEmpresa = null,
@@ -140,9 +143,11 @@ export function DeliveryCheckoutSucessoModal({
 
           {modoTempo === 'agendado' ? (
             <p className="mt-2 text-sm font-medium delivery-text-primary">
-              {isEntrega
-                ? 'A entrega será conforme o horário combinado.'
-                : 'A retirada será conforme o horário combinado.'}
+              {slotLabel
+                ? `Agendado para ${slotLabel}`
+                : isEntrega
+                  ? 'A entrega será conforme o horário combinado.'
+                  : 'A retirada será conforme o horário combinado.'}
             </p>
           ) : null}
 

@@ -15,6 +15,7 @@ const IDS_HUB = [
   'delivery-design',
   'delivery-geolocalizacao',
   'delivery-agenda',
+  'delivery-agendamento',
   'delivery-cobertura',
   'delivery-entregadores',
   'delivery-meios',
@@ -78,7 +79,7 @@ describe('montarPassosHubDelivery', () => {
     })
     const passos = montarPassosHubDelivery(progresso)
     expect(passos.map(passo => passo.id)).toEqual([...IDS_HUB])
-    expect(passos.map(passo => passo.numero)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(passos.map(passo => passo.numero)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(passos.filter(passo => passo.obrigatoria).map(passo => passo.id)).toEqual([
       'delivery-design',
       'delivery-geolocalizacao',
@@ -88,7 +89,8 @@ describe('montarPassosHubDelivery', () => {
     expect(passos[0]?.href).toBe('/config/delivery/design')
     expect(passos[1]?.href).toBe('/config/delivery/empresa')
     expect(passos[2]?.href).toBe('/config/delivery/agenda')
-    expect(passos[3]?.href).toBe('/config/delivery/cobertura')
+    expect(passos[3]?.href).toBe('/config/delivery/agendamento')
+    expect(passos[4]?.href).toBe('/config/delivery/cobertura')
     expect(passos.every(passo => passo.etapaId === passo.id)).toBe(true)
   })
 
@@ -104,6 +106,7 @@ describe('montarPassosHubDelivery', () => {
     )
     const recomendados = passos.filter(passo => !passo.obrigatoria)
     expect(recomendados.map(passo => passo.id)).toEqual([
+      'delivery-agendamento',
       'delivery-entregadores',
       'delivery-meios',
       'delivery-impressoras',
@@ -141,14 +144,19 @@ describe('montarPassosHubDelivery', () => {
       qtdMeiosPagamento: 1,
       qtdImpressoras: 3,
       empresaDeliveryConfigurada: true,
+      agendamentoAtivo: true,
     })
+    const agendamento = preenchidos.find(passo => passo.id === 'delivery-agendamento')
     const entregadores = preenchidos.find(passo => passo.id === 'delivery-entregadores')
     const meios = preenchidos.find(passo => passo.id === 'delivery-meios')
     const impressoras = preenchidos.find(passo => passo.id === 'delivery-impressoras')
+    expect(agendamento?.concluido).toBe(true)
     expect(entregadores?.concluido).toBe(true)
     expect(meios?.concluido).toBe(true)
     expect(impressoras?.concluido).toBe(true)
-    expect([entregadores, meios, impressoras].every(passo => passo?.cta === 'Editar')).toBe(true)
+    expect(
+      [agendamento, entregadores, meios, impressoras].every(passo => passo?.cta === 'Editar')
+    ).toBe(true)
   })
 
   it('alinha badges das obrigatórias ao progresso expandido', () => {
@@ -176,9 +184,10 @@ describe('montarPassosHubDelivery', () => {
 })
 
 describe('DELIVERY_HUB_ETAPAS', () => {
-  it('expõe sete etapas do hub (nome/cardápio e WhatsApp em Personalizar loja)', () => {
-    expect(DELIVERY_HUB_ETAPAS.map(etapa => etapa.step)).toEqual([1, 2, 3, 4, 5, 6, 7])
+  it('expõe oito etapas do hub (nome/cardápio e WhatsApp em Personalizar loja)', () => {
+    expect(DELIVERY_HUB_ETAPAS.map(etapa => etapa.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(getDeliveryEtapaById('delivery-design')?.step).toBe(1)
+    expect(getDeliveryEtapaById('delivery-agendamento')?.label).toBe('Agendamento')
     expect(getDeliveryEtapaById('delivery-meios')?.label).toBe('Pagamento')
     expect(getDeliveryEtapaById('delivery-impressoras')?.component).toBeTypeOf('function')
     expect(getDeliveryEtapaById('delivery-nome-cardapio')).toBeUndefined()
@@ -192,6 +201,7 @@ describe('DELIVERY_HUB_ETAPAS', () => {
     expect(isDeliveryEtapaId('delivery-impressoras')).toBe(true)
     expect(isDeliveryEtapaId('delivery-nome-cardapio')).toBe(true)
     expect(isDeliveryEtapaId('delivery-notificacoes')).toBe(true)
+    expect(isDeliveryEtapaId('delivery-agendamento')).toBe(true)
     expect(isDeliveryTabId(null)).toBe(false)
     expect(isDeliveryTabId('empresa')).toBe(false)
     expect(isDeliveryEtapaId('delivery-hub')).toBe(false)

@@ -10,6 +10,9 @@ import type {
   TipoAtendimentoDelivery,
 } from '@/src/domain/types/vendaDetalhe'
 
+/** `imediato` = o quanto antes; `agendado` = janela futura (`slotInicioDelivery`/`slotFimDelivery`). */
+export type ModoTempoEntregaDelivery = 'imediato' | 'agendado'
+
 export interface CriarVendaGestorInputDTO {
   tipoInicioPedido: 'balcao' | 'delivery'
   origem: OrigemVenda
@@ -23,6 +26,11 @@ export interface CriarVendaGestorInputDTO {
   clienteEntregaVinculado?: { id: string; nome: string } | null
   tipoAtendimentoDelivery: TipoAtendimentoDelivery
   tempoPrevistoMinutos: number
+  /** Agendamento de pedido delivery (padrão `imediato` quando a loja não usa agendamento). */
+  modoTempoDelivery?: ModoTempoEntregaDelivery
+  /** ISO — obrigatório quando `modoTempoDelivery === 'agendado'`. */
+  slotInicioDelivery?: string | null
+  slotFimDelivery?: string | null
   pedidoComEntrega: boolean
   taxaEntregaSelecionada?: { getId(): string } | null
   /**

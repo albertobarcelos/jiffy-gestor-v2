@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatarAgendaSlotDelivery,
   formatarFormaPagamentoKanbanCard,
   formatarPrevisaoEntregaKanbanCard,
+  resolverPrevisaoEntregaKanbanCardDisplay,
   rotuloFormaCobrancaKanbanCard,
 } from '@/src/presentation/components/features/kanban/utils/kanbanDeliveryCardDisplay'
 import { VendaUnificadaDTO } from '@/features/kanban/hooks/useVendasUnificadas'
@@ -66,5 +68,40 @@ describe('kanbanDeliveryCardDisplay', () => {
       { mp1: 'Dinheiro', mp2: 'PIX' }
     )
     expect(texto).toBe('Dinheiro, PIX')
+  })
+
+  it('formata a janela do slot só quando o pedido é agendado', () => {
+    expect(
+      formatarAgendaSlotDelivery(true, '2026-06-15T18:30:00.000Z', '2026-06-15T19:00:00.000Z')
+    ).toMatch(/\d{2}:\d{2} – \d{2}:\d{2}/)
+    expect(formatarAgendaSlotDelivery(false, '2026-06-15T18:30:00.000Z', null)).toBeNull()
+    expect(formatarAgendaSlotDelivery(true, null, null)).toBeNull()
+  })
+
+  it('resolve o display do header: agendado tem prioridade sobre o texto de previsão', () => {
+    const agendado = criarVendaDelivery({
+      pedidoAgendado: true,
+      slotInicio: '2026-06-15T18:30:00.000Z',
+      slotFim: '2026-06-15T19:00:00.000Z',
+      previsaoEntregaEm: '2026-06-15T10:45:00.000Z',
+    })
+    expect(resolverPrevisaoEntregaKanbanCardDisplay(agendado)).toMatchObject({ kind: 'agendado' })
+
+    const imediato = criarVendaDelivery({
+      pedidoAgendado: false,
+      previsaoEntregaEm: null,
+      tempoTotalEstimadoSegundos: 1800,
+    })
+    expect(resolverPrevisaoEntregaKanbanCardDisplay(imediato)).toMatchObject({
+      kind: 'texto',
+      label: '30 min',
+    })
+
+    const semPrevisao = criarVendaDelivery({
+      pedidoAgendado: false,
+      previsaoEntregaEm: null,
+      tempoTotalEstimadoSegundos: null,
+    })
+    expect(resolverPrevisaoEntregaKanbanCardDisplay(semPrevisao)).toBeNull()
   })
 })

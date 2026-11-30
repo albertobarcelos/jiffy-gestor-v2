@@ -269,6 +269,7 @@ export function useNovoPedidoSubmit({
             title?: string
             code?: string
             type?: string
+            details?: { code?: string }
           }
         }
         stack?: string
@@ -280,9 +281,26 @@ export function useNovoPedidoSubmit({
         stack: err?.stack,
       })
       const data = err?.response?.data
-      const code = String(data?.code ?? data?.type ?? data?.title ?? data?.error ?? '')
+      const code = String(
+        data?.details?.code ?? data?.code ?? data?.type ?? data?.title ?? data?.error ?? ''
+      )
       const rawMessage =
         data?.message || data?.error || data?.title || err?.message || 'Erro ao criar pedido'
+
+      const MENSAGENS_AGENDAMENTO: Record<string, string> = {
+        LOJA_FECHADA_SOMENTE_AGENDADO:
+          'A loja está fechada agora. Escolha "Agendar" e um horário disponível.',
+        SLOT_INVALIDO: 'Esse horário não é mais válido. Escolha outro horário.',
+        SLOT_ANTES_DO_LEAD_TIME:
+          'Esse horário é muito próximo. Escolha um horário mais à frente.',
+        AGENDAMENTO_DESABILITADO: 'Agendamento desabilitado para esta loja.',
+        SLOT_LOTADO: 'Esse horário já atingiu o limite de pedidos. Escolha outro horário.',
+      }
+      if (MENSAGENS_AGENDAMENTO[code]) {
+        showToast.error(MENSAGENS_AGENDAMENTO[code])
+        setCurrentStep(1)
+        return
+      }
 
       if (code.includes('GEOLOCALIZACAO_NAO_CONFIGURADA') || /geolocaliza/i.test(rawMessage)) {
         showToast.error(

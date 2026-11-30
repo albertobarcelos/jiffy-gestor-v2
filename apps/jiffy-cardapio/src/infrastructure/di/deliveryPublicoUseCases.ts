@@ -1,5 +1,6 @@
 import { AtualizarNomeClienteDeliveryPublicoUseCase } from '@/src/application/use-cases/delivery-publico/AtualizarNomeClienteDeliveryPublicoUseCase'
 import { BuscarClienteDeliveryPublicoUseCase } from '@/src/application/use-cases/delivery-publico/BuscarClienteDeliveryPublicoUseCase'
+import { BuscarDisponibilidadeDeliveryPublicoUseCase } from '@/src/application/use-cases/delivery-publico/BuscarDisponibilidadeDeliveryPublicoUseCase'
 import { CotarPedidoPublicoUseCase } from '@/src/application/use-cases/delivery-publico/CotarPedidoPublicoUseCase'
 import { ConsultarPedidoDeliveryPublicoUseCase } from '@/src/application/use-cases/delivery-publico/ConsultarPedidoDeliveryPublicoUseCase'
 import { EnviarPedidoPublicoUseCase } from '@/src/application/use-cases/delivery-publico/EnviarPedidoPublicoUseCase'
@@ -12,6 +13,7 @@ import {
   publicDeliveryCatalogoAdapter,
   publicDeliveryClienteAdapter,
   publicDeliveryCotacaoAdapter,
+  publicDeliveryDisponibilidadeAdapter,
   publicDeliveryMeiosPagamentoAdapter,
   publicDeliveryPedidoAdapter,
 } from '@/src/infrastructure/api/adapters/PublicDeliveryApiAdapter'
@@ -54,3 +56,6 @@ export const obterCatalogoPublicoUseCase = new ObterCatalogoPublicoUseCase(
 
 export const listarMeiosPagamentoPublicoUseCase =
   new ListarMeiosPagamentoPublicoUseCase(publicDeliveryMeiosPagamentoAdapter)
+
+export const buscarDisponibilidadeDeliveryPublicoUseCase =
+  new BuscarDisponibilidadeDeliveryPublicoUseCase(publicDeliveryDisponibilidadeAdapter)

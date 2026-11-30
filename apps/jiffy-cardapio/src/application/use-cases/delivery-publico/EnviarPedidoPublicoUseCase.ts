@@ -10,6 +10,7 @@ import {
   type CreatePedidoPublicoInput,
 } from '@/src/application/dto/delivery-publico/DeliveryPublicoDTO'
 import {
+  formatarMensagemErroAgendamento,
   isCotacaoDesatualizadaError,
   isEmpresaDeliveryFechadaError,
 } from '@/src/application/errors/publicDeliveryErrors'
@@ -202,7 +203,9 @@ export class EnviarPedidoPublicoUseCase {
       }
       return {
         ok: false,
-        error: error instanceof Error ? error.message : 'Erro ao enviar pedido',
+        error:
+          formatarMensagemErroAgendamento(error) ??
+          (error instanceof Error ? error.message : 'Erro ao enviar pedido'),
       }
     }
   }

@@ -68,6 +68,9 @@ export function createInitialForm(tipoEntrega: DeliveryTipoEntrega): CheckoutFor
     observacaoPedido: '',
     cpfNotaFiscal: '',
     modoTempo: 'imediato',
+    slotInicio: null,
+    slotFim: null,
+    slotLabel: null,
   }
 }
 

@@ -40,6 +40,8 @@ type DeliveryCheckoutIdentifiqueSeModalProps = {
   lookupStatus: ClienteLookupStatus
   tipoEntrega: DeliveryTipoEntrega
   modoTempo: 'imediato' | 'agendado'
+  /** Janela do slot escolhido, já formatada (ex.: "Hoje, 18:30 – 19:00"). */
+  slotLabel?: string | null
   enderecoCliente: EnderecoClienteDeliveryPublicoDTO | null
   temEnderecosCadastrados: boolean
   quantidadeEnderecos?: number
@@ -53,6 +55,8 @@ type DeliveryCheckoutIdentifiqueSeModalProps = {
   onChangeOpcaoEntrega: (opcao: ModoEntregaOpcao) => void
   onTrocarEndereco: () => void
   onCadastrarEndereco: () => void
+  /** Abre o modal de escolha de data/horário (modo agendado). */
+  onAbrirQuandoModal?: () => void
   /** Cliente no limite de endereços — botão “Novo endereço” visualmente bloqueado. */
   novoEnderecoBloqueado?: boolean
   onSalvarNome: (nome: string) => Promise<void>
@@ -76,6 +80,7 @@ export function DeliveryCheckoutIdentifiqueSeModal({
   lookupStatus,
   tipoEntrega,
   modoTempo,
+  slotLabel = null,
   enderecoCliente,
   temEnderecosCadastrados,
   quantidadeEnderecos = 0,
@@ -87,6 +92,7 @@ export function DeliveryCheckoutIdentifiqueSeModal({
   onChangeOpcaoEntrega,
   onTrocarEndereco,
   onCadastrarEndereco,
+  onAbrirQuandoModal,
   novoEnderecoBloqueado = false,
   onSalvarNome,
   onLimparIdentificacao,
@@ -212,6 +218,12 @@ export function DeliveryCheckoutIdentifiqueSeModal({
         showToast.error('Informe nome e sobrenome')
         return
       }
+    }
+
+    if (modoTempo === 'agendado' && !slotLabel) {
+      showToast.error('Escolha um horário para o agendamento')
+      onAbrirQuandoModal?.()
+      return
     }
 
     setEnviando(true)
@@ -452,6 +464,7 @@ export function DeliveryCheckoutIdentifiqueSeModal({
           <DeliveryCheckoutTipoEntregaOpcoes
             tipoEntrega={tipoEntrega}
             modoTempo={modoTempo}
+            slotLabel={slotLabel}
             enderecoCliente={enderecoCliente}
             temEnderecosCadastrados={temEnderecosCadastrados}
             quantidadeEnderecos={quantidadeEnderecos}
@@ -460,6 +473,7 @@ export function DeliveryCheckoutIdentifiqueSeModal({
             onChangeOpcao={onChangeOpcaoEntrega}
             onTrocarEndereco={onTrocarEndereco}
             onCadastrarEndereco={onCadastrarEndereco}
+            onAbrirQuandoModal={onAbrirQuandoModal}
             novoEnderecoBloqueado={novoEnderecoBloqueado}
           />
         ) : null}

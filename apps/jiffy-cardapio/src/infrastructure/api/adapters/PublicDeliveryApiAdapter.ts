@@ -2,6 +2,7 @@ import type {
   ICatalogoPublicoPort,
   IClienteDeliveryPublicoPort,
   ICotacaoPedidoPublicoPort,
+  IDisponibilidadeDeliveryPublicoPort,
   IMeiosPagamentoPublicoPort,
   IPedidoPublicoPort,
 } from '@/src/application/ports/delivery-publico'
@@ -13,6 +14,7 @@ import {
   criarClienteDeliveryPublico,
   criarPedidoPublico,
   fetchCatalogoPublico,
+  fetchDisponibilidadeDeliveryPublico,
   fetchMeiosPagamentoPublicos,
 } from '@/src/infrastructure/api/publicDeliveryApi'
 
@@ -39,4 +41,8 @@ export const publicDeliveryCatalogoAdapter: ICatalogoPublicoPort = {
 
 export const publicDeliveryMeiosPagamentoAdapter: IMeiosPagamentoPublicoPort = {
   listarPorSlug: slug => fetchMeiosPagamentoPublicos(slug),
+}
+
+export const publicDeliveryDisponibilidadeAdapter: IDisponibilidadeDeliveryPublicoPort = {
+  buscarPorSlug: (slug, params) => fetchDisponibilidadeDeliveryPublico(slug, params),
 }

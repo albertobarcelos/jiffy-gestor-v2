@@ -53,6 +53,11 @@ export const CheckoutFormDataSchema = z.object({
   observacaoPedido: z.string(),
   cpfNotaFiscal: z.string(),
   modoTempo: z.enum(['imediato', 'agendado']),
+  /** ISO 8601. Só preenchido quando `modoTempo === 'agendado'`. */
+  slotInicio: z.string().nullable(),
+  slotFim: z.string().nullable(),
+  /** Rótulo amigável do slot (ex.: "Hoje, 18:30 – 19:00") para exibição sem recalcular. */
+  slotLabel: z.string().nullable(),
 })
 
 export type CheckoutPagamentoItem = z.infer<typeof CheckoutPagamentoItemSchema>

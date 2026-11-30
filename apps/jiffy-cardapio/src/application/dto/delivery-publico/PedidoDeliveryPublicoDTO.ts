@@ -102,6 +102,9 @@ export const PedidoDeliveryPublicoResponseSchema = z.object({
   statusDelivery: statusDeliverySchema,
   tempoTotalEstimadoSegundos: z.number().int().nonnegative().nullable(),
   previsaoEntregaEm: z.string().nullable(),
+  pedidoAgendado: z.boolean().default(false),
+  slotInicio: z.string().nullable().default(null),
+  slotFim: z.string().nullable().default(null),
   documentoCpfCnpj: z.string().nullable(),
   clienteDelivery: z
     .object({

@@ -129,6 +129,8 @@ export interface SalvarTaxaPedidoDeliveryApi {
   cobrancas?: AtualizarCobrancasPedidoDeliveryApi['cobrancas']
 }
 
+export type ModoTempoEntregaApi = 'imediato' | 'agendado'
+
 export interface CriarPedidoDeliveryApiRequest {
   origem: 'GESTOR' | 'JIFFY_DELIVERY'
   tipoEntrega: TipoEntregaDeliveryApi
@@ -143,6 +145,10 @@ export interface CriarPedidoDeliveryApiRequest {
   /** Override no create Gestor. Omitir = backend calcula a cobertura. */
   valorTaxaEntrega?: number
   documentoCpfCnpj?: string | null
+  /** Agendamento — `agendado` exige `slotInicio` (ISO); omitir = comportamento legado (imediato). */
+  modoTempo?: ModoTempoEntregaApi
+  slotInicio?: string
+  slotFim?: string
 }
 
 export interface PedidoDeliveryApiResponse {
@@ -153,6 +159,11 @@ export interface PedidoDeliveryApiResponse {
   dataUltimaModificacao?: string | null
   dataFinalizacao?: string | null
   contextoEntrega?: ContextoEntregaDeliveryApi | null
+  /** Agendamento (venda_delivery). */
+  pedidoAgendado?: boolean
+  slotInicio?: string | null
+  slotFim?: string | null
+  previsaoEntregaEm?: string | null
 }
 
 export type StatusDeliveryApi = EtapaOperacionalDeliveryValor

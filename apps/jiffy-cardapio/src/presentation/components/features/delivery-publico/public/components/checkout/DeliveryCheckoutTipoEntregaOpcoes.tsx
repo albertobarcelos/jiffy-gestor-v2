@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
-import { Bike, /* Clock, */ MapPin, Plus, RefreshCw, Store } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Bike, Clock, MapPin, Plus, RefreshCw, Store } from 'lucide-react'
 import type { EnderecoClienteDeliveryPublicoDTO } from '@/src/application/dto/delivery-publico/DeliveryPublicoDTO'
 import type { GeoJsonPoint } from '@/src/shared/types/geoJsonPoint'
 import type { DeliveryTipoEntrega } from '../../../shared/stores/deliveryPreferenciaEntregaStore'
@@ -27,11 +27,15 @@ type DeliveryCheckoutTipoEntregaOpcoesProps = {
   quantidadeEnderecos?: number
   enderecoEmpresaTexto: string | null
   localizacaoEmpresa?: GeoJsonPoint | null
+  /** Janela do slot escolhido, já formatada (ex.: "Hoje, 18:30 – 19:00"). */
+  slotLabel?: string | null
   onChangeOpcao: (opcao: ModoEntregaOpcao) => void
   /** Abre a lista de endereços cadastrados. */
   onTrocarEndereco: () => void
   /** Abre o formulário de novo endereço. */
   onCadastrarEndereco: () => void
+  /** Abre o modal de escolha de data/horário (modo agendado). */
+  onAbrirQuandoModal?: () => void
   /** Cliente já tem o máximo de endereços — botão fica visualmente bloqueado. */
   novoEnderecoBloqueado?: boolean
 }
@@ -44,23 +48,21 @@ const OPCOES: Array<{
   Icon: typeof Bike
 }> = [
   { key: 'entrega', label: 'Entrega', tipoEntrega: 'entrega', modoTempo: 'imediato', Icon: Bike },
-  // TODO: reativar quando agendamento de entrega estiver disponível
-  // {
-  //   key: 'entrega-agendada',
-  //   label: 'Entrega agendada',
-  //   tipoEntrega: 'entrega',
-  //   modoTempo: 'agendado',
-  //   Icon: Clock,
-  // },
+  {
+    key: 'entrega-agendada',
+    label: 'Entrega agendada',
+    tipoEntrega: 'entrega',
+    modoTempo: 'agendado',
+    Icon: Clock,
+  },
   { key: 'retirada', label: 'Retirada', tipoEntrega: 'retirada', modoTempo: 'imediato', Icon: Store },
-  // TODO: reativar quando agendamento de retirada estiver disponível
-  // {
-  //   key: 'retirada-agendada',
-  //   label: 'Retirada agendada',
-  //   tipoEntrega: 'retirada',
-  //   modoTempo: 'agendado',
-  //   Icon: Clock,
-  // },
+  {
+    key: 'retirada-agendada',
+    label: 'Retirada agendada',
+    tipoEntrega: 'retirada',
+    modoTempo: 'agendado',
+    Icon: Clock,
+  },
 ]
 
 function BotaoSecundarioEndereco({
@@ -100,21 +102,23 @@ export function DeliveryCheckoutTipoEntregaOpcoes({
   quantidadeEnderecos = 0,
   enderecoEmpresaTexto,
   localizacaoEmpresa = null,
+  slotLabel = null,
   onChangeOpcao,
   onTrocarEndereco,
   onCadastrarEndereco,
+  onAbrirQuandoModal,
   novoEnderecoBloqueado = false,
 }: DeliveryCheckoutTipoEntregaOpcoesProps) {
   const isEntrega = tipoEntrega === 'entrega'
   const precisaCadastrarEndereco = isEntrega && !enderecoCliente && !temEnderecosCadastrados
   /** Lista para trocar ou remover — mesmo com 1 endereço. */
   const podeTrocarEndereco = isEntrega && quantidadeEnderecos > 0
+  const agendado = modoTempo === 'agendado'
 
-  // Enquanto agendamento estiver oculto, força modo imediato na UI.
-  useEffect(() => {
-    if (modoTempo !== 'agendado') return
-    onChangeOpcao({ tipoEntrega, modoTempo: 'imediato' })
-  }, [modoTempo, tipoEntrega, onChangeOpcao])
+  const handleSelecionarOpcao = (tipo: DeliveryTipoEntrega, modo: 'imediato' | 'agendado') => {
+    onChangeOpcao({ tipoEntrega: tipo, modoTempo: modo })
+    if (modo === 'agendado') onAbrirQuandoModal?.()
+  }
 
   return (
     <div className="space-y-5">
@@ -127,7 +131,7 @@ export function DeliveryCheckoutTipoEntregaOpcoes({
               <button
                 key={key}
                 type="button"
-                onClick={() => onChangeOpcao({ tipoEntrega: tipo, modoTempo: modo })}
+                onClick={() => handleSelecionarOpcao(tipo, modo)}
                 className="flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-center transition-colors"
                 style={{
                   borderColor: selected ? 'var(--delivery-primary)' : 'var(--delivery-border)',
@@ -148,6 +152,23 @@ export function DeliveryCheckoutTipoEntregaOpcoes({
             )
           })}
         </div>
+
+        {agendado ? (
+          <button
+            type="button"
+            onClick={() => onAbrirQuandoModal?.()}
+            className="mt-3 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3 text-sm font-medium delivery-text-primary"
+            style={{ borderColor: 'var(--delivery-primary)' }}
+          >
+            <span className="flex items-center gap-2">
+              <Clock className="h-4 w-4 shrink-0" style={{ color: 'var(--delivery-primary)' }} aria-hidden />
+              {slotLabel ? `Agendado para ${slotLabel}` : 'Escolher horário'}
+            </span>
+            <span className="text-xs font-semibold" style={{ color: 'var(--delivery-primary)' }}>
+              {slotLabel ? 'Alterar' : 'Escolher'}
+            </span>
+          </button>
+        ) : null}
       </div>
 
       <div className="space-y-3">

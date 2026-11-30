@@ -42,6 +42,9 @@ function formBase(overrides: Partial<CheckoutFormData> = {}): CheckoutFormData {
     observacaoPedido: '',
     cpfNotaFiscal: '',
     modoTempo: 'imediato',
+    slotInicio: null,
+    slotFim: null,
+    slotLabel: null,
     ...overrides,
   }
 }

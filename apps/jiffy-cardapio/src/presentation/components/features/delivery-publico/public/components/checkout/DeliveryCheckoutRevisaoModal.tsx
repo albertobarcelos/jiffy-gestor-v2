@@ -39,6 +39,9 @@ type DeliveryCheckoutRevisaoModalProps = {
   /** `somenteLeitura` = pós-confirmação (sem editar / sem enviar). */
   modo?: 'edicao' | 'somenteLeitura'
   tipoEntrega: DeliveryTipoEntrega
+  modoTempo?: 'imediato' | 'agendado'
+  /** Janela do slot escolhido, já formatada (ex.: "Hoje, 18:30 – 19:00"). */
+  slotLabel?: string | null
   nome: string
   telefone: string
   telefonePaisIso2?: string
@@ -159,6 +162,8 @@ function ProdutoThumb({ imagemUrl, nome }: { imagemUrl: string | null; nome: str
 export function DeliveryCheckoutRevisaoModal({
   modo = 'edicao',
   tipoEntrega,
+  modoTempo = 'imediato',
+  slotLabel = null,
   nome,
   telefone,
   telefonePaisIso2 = DELIVERY_PAIS_TELEFONE_PADRAO,
@@ -366,6 +371,11 @@ export function DeliveryCheckoutRevisaoModal({
           <p className="text-sm font-semibold delivery-text-primary">
             {isEntrega ? 'Entrega' : 'Retirada'}
           </p>
+          {modoTempo === 'agendado' ? (
+            <p className="mt-0.5 text-xs font-medium" style={{ color: 'var(--delivery-primary)' }}>
+              Agendado para {slotLabel ?? 'horário escolhido'}
+            </p>
+          ) : null}
         </LinhaSecao>
 
         <LinhaSecao

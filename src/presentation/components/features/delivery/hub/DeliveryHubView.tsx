@@ -7,6 +7,7 @@ import { useEmpresaDeliveryMe } from '@/src/presentation/hooks/useEmpresaDeliver
 import { useEmpresaMe } from '@/src/presentation/hooks/useEmpresaMe'
 import { useDeliveryHubCadastrosRecomendados } from '@/src/presentation/hooks/useDeliveryHubCadastrosRecomendados'
 import { useFuncionamentoDelivery } from '@/src/presentation/hooks/useFuncionamentoDelivery'
+import { useAgendamentoDeliveryConfig } from '@/src/presentation/hooks/useAgendamentoDeliveryConfig'
 import { useAreasEntregaDelivery } from '@/src/presentation/hooks/useAreasEntregaDelivery'
 import { useRaiosEntregaDelivery } from '@/src/presentation/hooks/useRaiosEntregaDelivery'
 import { useGestaoPath } from '@/src/presentation/hooks/useGestaoPath'
@@ -38,6 +39,7 @@ export function DeliveryHubView({ etapaId = null }: { etapaId?: DeliveryEtapaId 
   const pendencias = empresaDelivery?.pendencias ?? []
 
   const funcionamentoQuery = useFuncionamentoDelivery({ enabled: configurado })
+  const agendamentoQuery = useAgendamentoDeliveryConfig({ enabled: configurado })
   const raiosQuery = useRaiosEntregaDelivery({ enabled: configurado })
   const areasQuery = useAreasEntregaDelivery({ enabled: configurado })
 
@@ -64,14 +66,16 @@ export function DeliveryHubView({ etapaId = null }: { etapaId?: DeliveryEtapaId 
   const refetchCadastros = cadastrosRecomendados.refetch
   const refetchEmpresa = empresaDeliveryQuery.refetch
   const refetchFuncionamento = funcionamentoQuery.refetch
+  const refetchAgendamento = agendamentoQuery.refetch
   const refetchRaios = raiosQuery.refetch
   const refetchAreas = areasQuery.refetch
   const passosExtras = useMemo(
     () => ({
       ...cadastrosRecomendados.extras,
       empresaDeliveryConfigurada: configurado,
+      agendamentoAtivo: agendamentoQuery.data?.aceitaAgendamento ?? false,
     }),
-    [cadastrosRecomendados.extras, configurado]
+    [cadastrosRecomendados.extras, configurado, agendamentoQuery.data]
   )
 
   useEffect(() => {
@@ -102,12 +106,14 @@ export function DeliveryHubView({ etapaId = null }: { etapaId?: DeliveryEtapaId 
       void refetchEmpresa()
       void refetchCadastros()
       void refetchFuncionamento()
+      void refetchAgendamento()
       void refetchRaios()
       void refetchAreas()
     }, 400)
     return () => clearTimeout(timeoutId)
   }, [
     etapaId,
+    refetchAgendamento,
     refetchAreas,
     refetchCadastros,
     refetchEmpresa,

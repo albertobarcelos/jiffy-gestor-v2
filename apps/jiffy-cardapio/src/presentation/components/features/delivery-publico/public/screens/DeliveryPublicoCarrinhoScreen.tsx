@@ -63,6 +63,8 @@ import { formatEmpresaPublicaEndereco } from '../../shared/utils/formatEmpresaPu
 import { formatDeliveryCurrency } from '../../shared/utils/formatDeliveryCurrency'
 import { isTokenCotacaoExpirado, MARGEM_RENOVACAO_TOKEN_COTACAO_MS } from '../../shared/utils/deliveryCheckoutCotacaoUtils'
 import { deliveryPublicoPedidoPath } from '../../shared/utils/deliveryPublicoRoutes'
+import { formatarDataEJanelaSlotDelivery } from '@/src/shared/utils/formatarJanelaSlotDelivery'
+import type { SlotEscolhido } from '../components/checkout/DeliveryCheckoutQuandoModal'
 import { salvarUltimoPedidoPublico } from '../../shared/utils/pedidoConfirmadoStorage'
 import { useLocalizacaoEmpresaPublica } from '../../shared/hooks/useLocalizacaoEmpresaPublica'
 import { DeliveryProdutoModal } from '../components/DeliveryProdutoModal'
@@ -183,6 +185,14 @@ const DeliveryCheckoutForaCoberturaDialog = dynamic(
     }))
 )
 
+const DeliveryCheckoutQuandoModal = dynamic(
+  () =>
+    import('../components/checkout/DeliveryCheckoutQuandoModal').then(m => ({
+      default: m.DeliveryCheckoutQuandoModal,
+    })),
+  { loading: CheckoutModalChunkFallback }
+)
+
 const DeliveryProdutoIndisponivelDialog = dynamic(
   () =>
     import('../components/checkout/DeliveryProdutoIndisponivelDialog').then(m => ({
@@ -226,6 +236,7 @@ export function DeliveryPublicoCarrinhoScreen({
   } | null>(null)
   const [alertaComplementos, setAlertaComplementos] =
     useState<AlertaComplementosCarrinho | null>(null)
+  const [quandoModalAberto, setQuandoModalAberto] = useState(false)
 
   const requestClose = () => setAberto(false)
 
@@ -692,8 +703,15 @@ export function DeliveryPublicoCarrinhoScreen({
   }
 
   const handleEnviarPedido = async () => {
-    if (!lojaAberta) {
-      showToast.error('A loja está fechada no momento. Não é possível finalizar pedidos.')
+    if (!lojaAberta && form.modoTempo !== 'agendado') {
+      showToast.error(
+        'A loja está fechada no momento. Escolha entrega ou retirada agendada para continuar.'
+      )
+      return
+    }
+    if (form.modoTempo === 'agendado' && !form.slotInicio) {
+      showToast.error('Escolha o horário do agendamento para finalizar o pedido.')
+      setQuandoModalAberto(true)
       return
     }
 
@@ -762,11 +780,6 @@ export function DeliveryPublicoCarrinhoScreen({
   }
 
   const handleContinuarCheckout = () => {
-    if (!lojaAberta) {
-      showToast.error('A loja está fechada no momento. Não é possível finalizar pedidos.')
-      return
-    }
-
     const pendentes: AlertaComplementosCarrinho['pendentes'] = []
     const acimaDoMaximo: AlertaComplementosCarrinho['acimaDoMaximo'] = []
 
@@ -825,6 +838,28 @@ export function DeliveryPublicoCarrinhoScreen({
   const handleChangeOpcaoEntrega = (opcao: ModoEntregaOpcao) => {
     updateForm('tipoEntrega', opcao.tipoEntrega)
     updateForm('modoTempo', opcao.modoTempo)
+    if (opcao.modoTempo === 'imediato') {
+      updateForm('slotInicio', null)
+      updateForm('slotFim', null)
+      updateForm('slotLabel', null)
+    }
+  }
+
+  const slotLabelAtual = formatarDataEJanelaSlotDelivery(form.slotInicio, form.slotFim)
+
+  const handleConfirmarSlot = (slot: SlotEscolhido) => {
+    updateForm('slotInicio', slot.slotInicio)
+    updateForm('slotFim', slot.slotFim)
+    updateForm('slotLabel', slot.slotLabel)
+    setQuandoModalAberto(false)
+  }
+
+  const handleEscolherImediatoNoQuando = () => {
+    updateForm('modoTempo', 'imediato')
+    updateForm('slotInicio', null)
+    updateForm('slotFim', null)
+    updateForm('slotLabel', null)
+    setQuandoModalAberto(false)
   }
 
   const handleTelefoneContinuar = async (digits: string) => {
@@ -943,8 +978,8 @@ export function DeliveryPublicoCarrinhoScreen({
                     color: 'var(--delivery-text-primary)',
                   }}
                 >
-                  Loja fechada no momento. Você pode navegar pelo cardápio, mas pedidos estão
-                  indisponíveis.
+                  Loja fechada no momento. Pedidos imediatos indisponíveis — use entrega ou
+                  retirada agendada.
                 </div>
               ) : null}
 
@@ -1012,8 +1047,8 @@ export function DeliveryPublicoCarrinhoScreen({
                 <DeliveryCheckoutFooterActions
                   onVoltar={voltar}
                   onContinuar={handleContinuarCheckout}
-                  continuarDisabled={!lojaAberta}
-                  continuarLabel={lojaAberta ? 'Continuar' : 'Loja fechada'}
+                  continuarDisabled={false}
+                  continuarLabel="Continuar"
                   top={
                     <p className="text-base leading-tight text-neutral-900 @sm:text-lg">
                       <span className="font-semibold">Total da compra:</span>{' '}
@@ -1113,6 +1148,7 @@ export function DeliveryPublicoCarrinhoScreen({
             lookupStatus={clienteLookup.status}
             tipoEntrega={form.tipoEntrega}
             modoTempo={form.modoTempo}
+            slotLabel={slotLabelAtual}
             enderecoCliente={enderecoClienteSelecionado}
             temEnderecosCadastrados={quantidadeEnderecosCliente > 0}
             quantidadeEnderecos={quantidadeEnderecosCliente}
@@ -1125,6 +1161,7 @@ export function DeliveryPublicoCarrinhoScreen({
             onChangeOpcaoEntrega={handleChangeOpcaoEntrega}
             onTrocarEndereco={() => handleTrocarEndereco('identificacao')}
             onCadastrarEndereco={() => handleNovoEnderecoDesdeIdentificacao('identificacao')}
+            onAbrirQuandoModal={() => setQuandoModalAberto(true)}
             novoEnderecoBloqueado={novoEnderecoBloqueado}
             onSalvarNome={salvarNomeCliente}
             onLimparIdentificacao={limparIdentificacaoCliente}
@@ -1200,6 +1237,8 @@ export function DeliveryPublicoCarrinhoScreen({
         {checkoutStep === 'revisao' ? (
           <DeliveryCheckoutRevisaoModal
             tipoEntrega={form.tipoEntrega}
+            modoTempo={form.modoTempo}
+            slotLabel={slotLabelAtual}
             nome={nomeClienteExibicao}
             telefone={telefoneClienteExibicao}
             telefonePaisIso2={form.telefonePaisIso2}
@@ -1246,7 +1285,8 @@ export function DeliveryPublicoCarrinhoScreen({
             slug={slug}
             nomeCliente={pedidoConfirmado.nome}
             tipoEntrega={pedidoConfirmado.tipoEntrega}
-            modoTempo="imediato"
+            modoTempo={pedidoConfirmado.modoTempo}
+            slotLabel={pedidoConfirmado.slotLabel}
             enderecoCliente={pedidoConfirmado.enderecoCliente}
             enderecoEmpresaTexto={pedidoConfirmado.enderecoEmpresaTexto}
             localizacaoEmpresa={pedidoConfirmado.localizacaoEmpresa}
@@ -1264,6 +1304,8 @@ export function DeliveryPublicoCarrinhoScreen({
           <DeliveryCheckoutRevisaoModal
             modo="somenteLeitura"
             tipoEntrega={pedidoConfirmado.tipoEntrega}
+            modoTempo={pedidoConfirmado.modoTempo}
+            slotLabel={pedidoConfirmado.slotLabel}
             nome={pedidoConfirmado.nome}
             telefone={pedidoConfirmado.telefone}
             telefonePaisIso2={DELIVERY_PAIS_TELEFONE_PADRAO}
@@ -1309,6 +1351,22 @@ export function DeliveryPublicoCarrinhoScreen({
           handleContinuarCheckoutFlow()
         }}
       />
+
+      {quandoModalAberto ? (
+        <DeliveryCheckoutQuandoModal
+          open={quandoModalAberto}
+          slug={slug}
+          tipoEntrega={form.tipoEntrega}
+          slotSelecionado={
+            form.slotInicio && form.slotFim && slotLabelAtual
+              ? { slotInicio: form.slotInicio, slotFim: form.slotFim, slotLabel: slotLabelAtual }
+              : null
+          }
+          onClose={() => setQuandoModalAberto(false)}
+          onConfirmar={handleConfirmarSlot}
+          onEscolherImediato={handleEscolherImediatoNoQuando}
+        />
+      ) : null}
 
       <DeliveryProdutoIndisponivelDialog
         open={produtoIndisponivel != null}

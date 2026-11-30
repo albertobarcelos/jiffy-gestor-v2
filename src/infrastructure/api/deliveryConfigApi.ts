@@ -6,6 +6,7 @@ import {
 
 const EMPRESA_ME = '/api/delivery/empresas/me'
 const FUNCIONAMENTO = '/api/delivery/empresas/me/funcionamento'
+const AGENDAMENTO = '/api/delivery/empresas/me/agendamento'
 const RAIOS = '/api/delivery/empresas/me/raios-entrega'
 const AREAS = '/api/delivery/empresas/me/areas-entrega'
 const CANAL_WHATSAPP = '/api/delivery/empresas/me/canal-whatsapp'
@@ -125,6 +126,28 @@ export function postToggleFuncionamentoDelivery(
   token: string
 ): Promise<GestorConfigResult<unknown>> {
   return gestorConfigJson(`${FUNCIONAMENTO}/toggle`, token, { method: 'POST' })
+}
+
+export function getDisponibilidadeDeliveryGestor(
+  token: string,
+  params: { slug: string; tipoEntrega: 'entrega' | 'retirada'; data?: string }
+): Promise<GestorConfigResult<unknown>> {
+  const qs = new URLSearchParams({ slug: params.slug, tipoEntrega: params.tipoEntrega })
+  if (params.data) qs.set('data', params.data)
+  return gestorConfigJson(`/api/delivery/disponibilidade?${qs.toString()}`, token)
+}
+
+export function getAgendamentoDeliveryConfig(
+  token: string
+): Promise<GestorConfigResult<unknown>> {
+  return gestorConfigJson(AGENDAMENTO, token)
+}
+
+export function putAgendamentoDeliveryConfig(
+  token: string,
+  body: unknown
+): Promise<GestorConfigResult<unknown>> {
+  return gestorConfigJson(AGENDAMENTO, token, { method: 'PUT', json: body })
 }
 
 export function listarRaiosEntregaDelivery(

@@ -24,6 +24,7 @@ function concluidoEtapaRecomendada(
   if (etapaId === 'delivery-entregadores') return (extras?.qtdEntregadores ?? 0) > 0
   if (etapaId === 'delivery-meios') return (extras?.qtdMeiosPagamento ?? 0) > 0
   if (etapaId === 'delivery-impressoras') return (extras?.qtdImpressoras ?? 0) > 0
+  if (etapaId === 'delivery-agendamento') return extras?.agendamentoAtivo === true
   return false
 }
 

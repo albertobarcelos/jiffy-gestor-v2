@@ -26,6 +26,7 @@ export type DeliveryEtapaId =
   | 'delivery-nome-cardapio'
   | 'delivery-design'
   | 'delivery-agenda'
+  | 'delivery-agendamento'
   | 'delivery-cobertura'
   | 'delivery-entregadores'
   | 'delivery-meios'
@@ -37,6 +38,7 @@ const DELIVERY_ETAPA_SLUG: Record<DeliveryEtapaId, string> = {
   'delivery-nome-cardapio': 'nome-cardapio',
   'delivery-design': 'design',
   'delivery-agenda': 'agenda',
+  'delivery-agendamento': 'agendamento',
   'delivery-cobertura': 'cobertura',
   'delivery-entregadores': 'entregadores',
   'delivery-meios': 'meios',

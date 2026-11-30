@@ -182,7 +182,10 @@ export function cloneVendaUnificadaDTO(
         ? patch.dataFinalizacaoPreparo
         : venda.dataFinalizacaoPreparo,
       venda.dataFinalizacaoPreparo
-    )
+    ),
+    venda.pedidoAgendado,
+    venda.slotInicio,
+    venda.slotFim
   )
 }
 

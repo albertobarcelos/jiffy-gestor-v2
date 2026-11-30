@@ -115,6 +115,10 @@ export interface PedidoDeliverySummaryApi {
   tipoEntrega: TipoEntregaDeliveryApi
   tempoTotalEstimadoSegundos: number | null
   previsaoEntregaEm: string | null
+  /** Pedido com horário futuro (`modoTempo=agendado`). */
+  pedidoAgendado?: boolean
+  slotInicio?: string | null
+  slotFim?: string | null
   origem: OrigemPedidoDeliveryApi | string
   statusDelivery: StatusDeliveryApi
   valorFinal: number

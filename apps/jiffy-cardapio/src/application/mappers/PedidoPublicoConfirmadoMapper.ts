@@ -11,12 +11,16 @@ import type {
 import type { DeliveryTipoEntrega } from '@/src/domain/types/entrega'
 import type { GeoJsonPoint } from '@/src/shared/types/geoJsonPoint'
 import { formatarEnderecoEmpresa } from '@/src/shared/utils/formatarResumoEndereco'
+import { formatarDataEJanelaSlotDelivery } from '@/src/shared/utils/formatarJanelaSlotDelivery'
 
 export type PedidoPublicoConfirmadoView = {
   id: string
   codigoVenda: string | null
   slug: string
   tipoEntrega: DeliveryTipoEntrega
+  modoTempo: 'imediato' | 'agendado'
+  /** Rótulo pronto da janela agendada (ex.: "18:30 – 19:00"), já formatado. */
+  slotLabel: string | null
   statusDelivery: StatusAcompanhamentoPedido
   transicoesStatus: TransicaoAcompanhamentoPedido[]
   nome: string
@@ -132,6 +136,10 @@ export function mapPedidoDeliveryPublicoParaConfirmado(
     codigoVenda: pedido.codigoVenda.trim() || null,
     slug: pedido.empresa.slug.trim(),
     tipoEntrega,
+    modoTempo: pedido.pedidoAgendado ? 'agendado' : 'imediato',
+    slotLabel: pedido.pedidoAgendado
+      ? formatarDataEJanelaSlotDelivery(pedido.slotInicio, pedido.slotFim)
+      : null,
     statusDelivery: pedido.statusDelivery,
     transicoesStatus: pedido.sequenciaTransicoes.map(transicao => ({
       status: transicao.status,

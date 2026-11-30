@@ -185,6 +185,10 @@ export function montarPedidoPublico(
   const composicao = montarComposicaoPedidoPublico(params)
   if (!composicao.ok) return composicao
 
+  if (params.form.modoTempo === 'agendado' && !params.form.slotInicio) {
+    return { ok: false, error: 'Selecione um horário para o agendamento' }
+  }
+
   const pagamentosGate = validarPagamentosPedidoPublico(params.form.pagamentos, params.total)
   if (!pagamentosGate.ok) return pagamentosGate
 
@@ -204,6 +208,14 @@ export function montarPedidoPublico(
 
   if (composicao.composicao.cpfDocumento) {
     payload.documentoCpfCnpj = composicao.composicao.cpfDocumento
+  }
+
+  payload.modoTempo = params.form.modoTempo
+  if (params.form.modoTempo === 'agendado' && params.form.slotInicio) {
+    payload.slotInicio = params.form.slotInicio
+    if (params.form.slotFim) {
+      payload.slotFim = params.form.slotFim
+    }
   }
 
   // sessionIdPecaTambem: não enviar — backend homolog/prod ainda rejeita o campo.

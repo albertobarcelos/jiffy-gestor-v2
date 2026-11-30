@@ -7,6 +7,7 @@ import { EntregadoresList } from '@/src/presentation/components/features/entrega
 import { MeiosPagamentosList } from '@/src/presentation/components/features/meios-pagamentos/MeiosPagamentosList'
 import { ImpressorasList } from '@/src/presentation/components/features/impressoras/ImpressorasList'
 import { DeliveryAgendaView } from './DeliveryAgendaView'
+import { DeliveryAgendamentoView } from './DeliveryAgendamentoView'
 import { DeliveryDesignEtapaView } from './DeliveryDesignEtapaView'
 
 function DeliveryEtapaPainel({ children }: { children: ReactNode }) {
@@ -59,6 +60,14 @@ export function AgendaDeliveryEtapa() {
   return (
     <DeliveryEtapaPainel>
       <DeliveryAgendaView />
+    </DeliveryEtapaPainel>
+  )
+}
+
+export function AgendamentoDeliveryEtapa() {
+  return (
+    <DeliveryEtapaPainel>
+      <DeliveryAgendamentoView />
     </DeliveryEtapaPainel>
   )
 }

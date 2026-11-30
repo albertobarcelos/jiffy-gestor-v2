@@ -186,6 +186,19 @@ function extrairDataFinalizacaoPreparo(item: Record<string, unknown>): string | 
   ])
 }
 
+function extrairPedidoAgendado(item: Record<string, unknown>): boolean {
+  const raw = item.pedidoAgendado ?? item.pedido_agendado
+  return raw === true || raw === 'true'
+}
+
+function extrairSlotInicio(item: Record<string, unknown>): string | null {
+  return extrairIsoOpcional(item, ['slotInicio', 'slot_inicio'])
+}
+
+function extrairSlotFim(item: Record<string, unknown>): string | null {
+  return extrairIsoOpcional(item, ['slotFim', 'slot_fim'])
+}
+
 function extrairTempoTotalEstimadoSegundos(item: Record<string, unknown>): number | null {
   const raw = item.tempoTotalEstimadoSegundos ?? item.tempo_total_estimado_segundos
   if (raw == null) return null
@@ -421,7 +434,13 @@ export class VendaUnificadaDTO {
     /** Delivery: quando entrou em Em preparo (transição persistida). */
     public readonly dataInicioPreparo?: string | null,
     /** Delivery: quando ficou Pronto (transição persistida). */
-    public readonly dataFinalizacaoPreparo?: string | null
+    public readonly dataFinalizacaoPreparo?: string | null,
+    /** Agendamento — `true` quando o pedido tem horário futuro marcado (`modoTempo=agendado`). */
+    public readonly pedidoAgendado?: boolean,
+    /** Agendamento — início da janela (ISO). */
+    public readonly slotInicio?: string | null,
+    /** Agendamento — fim da janela (ISO). */
+    public readonly slotFim?: string | null
   ) {}
 
   private possuiDocumentoFiscal(): boolean {
@@ -634,7 +653,10 @@ export function mapItemJsonParaVendaUnificadaDTO(v: Record<string, unknown>): Ve
     extrairEtapaKanbanBalcao(v),
     extrairTipoEntregaUnificado(v),
     extrairDataInicioPreparo(v),
-    extrairDataFinalizacaoPreparo(v)
+    extrairDataFinalizacaoPreparo(v),
+    extrairPedidoAgendado(v),
+    extrairSlotInicio(v),
+    extrairSlotFim(v)
   )
 }
 

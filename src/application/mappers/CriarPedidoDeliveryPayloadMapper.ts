@@ -100,5 +100,15 @@ export function buildCriarPedidoDeliveryPayload(
     payload.cobrancas = cobrancas
   }
 
+  if (input.modoTempoDelivery) {
+    payload.modoTempo = input.modoTempoDelivery
+    if (input.modoTempoDelivery === 'agendado' && input.slotInicioDelivery) {
+      payload.slotInicio = input.slotInicioDelivery
+      if (input.slotFimDelivery) {
+        payload.slotFim = input.slotFimDelivery
+      }
+    }
+  }
+
   return payload
 }

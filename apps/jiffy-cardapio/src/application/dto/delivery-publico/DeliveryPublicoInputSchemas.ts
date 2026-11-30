@@ -98,6 +98,10 @@ export const CreatePedidoPublicoInputSchema = z.object({
   produtos: z.array(ProdutoPedidoPublicoInputSchema).min(1),
   cobrancas: z.array(CobrancaPedidoPublicoInputSchema).min(1),
   observacoes: z.array(z.string()).optional(),
+  modoTempo: z.enum(['imediato', 'agendado']).optional(),
+  /** ISO 8601. Obrigatório quando `modoTempo === 'agendado'`. */
+  slotInicio: z.string().optional(),
+  slotFim: z.string().optional(),
 })
 
 export const CriarClienteDeliveryPublicoInputSchema = z.object({

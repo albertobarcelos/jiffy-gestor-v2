@@ -3,6 +3,7 @@ import type { IconType } from 'react-icons'
 import {
   MdCreditCard,
   MdDeliveryDining,
+  MdEventAvailable,
   MdLocationOn,
   MdPalette,
   MdPrint,
@@ -16,6 +17,7 @@ import {
 } from '@/src/shared/constants/configuracoesRoutes'
 import {
   AgendaDeliveryEtapa,
+  AgendamentoDeliveryEtapa,
   CoberturaDeliveryTab,
   DesignDeliveryEtapa,
   EmpresaDeliveryEtapa,
@@ -83,8 +85,20 @@ export const DELIVERY_HUB_ETAPAS: DeliveryEtapaConfig[] = [
     obrigatoria: true,
   },
   {
-    id: 'delivery-cobertura',
+    id: 'delivery-agendamento',
     step: 4,
+    title: 'Agendamento de pedidos',
+    label: 'Agendamento',
+    descricao: 'Permita que o cliente agende o pedido para horário futuro.',
+    path: deliveryHubEtapaPath('delivery-agendamento'),
+    component: AgendamentoDeliveryEtapa,
+    icon: MdEventAvailable,
+    cta: 'Editar',
+    obrigatoria: false,
+  },
+  {
+    id: 'delivery-cobertura',
+    step: 5,
     title: 'Áreas de entrega e Geo da Empresa',
     label: 'Cobertura',
     descricao:
@@ -97,7 +111,7 @@ export const DELIVERY_HUB_ETAPAS: DeliveryEtapaConfig[] = [
   },
   {
     id: 'delivery-entregadores',
-    step: 5,
+    step: 6,
     title: 'Entregadores',
     label: 'Entregadores',
     descricao: 'Quem sai com os pedidos no quadro.',
@@ -109,7 +123,7 @@ export const DELIVERY_HUB_ETAPAS: DeliveryEtapaConfig[] = [
   },
   {
     id: 'delivery-meios',
-    step: 6,
+    step: 7,
     title: 'Meios de pagamento',
     label: 'Pagamento',
     descricao: 'Formas usadas no pedido gestor.',
@@ -121,7 +135,7 @@ export const DELIVERY_HUB_ETAPAS: DeliveryEtapaConfig[] = [
   },
   {
     id: 'delivery-impressoras',
-    step: 7,
+    step: 8,
     title: 'Impressão',
     label: 'Impressão',
     descricao: 'Vínculo das impressoras lógicas neste PC.',

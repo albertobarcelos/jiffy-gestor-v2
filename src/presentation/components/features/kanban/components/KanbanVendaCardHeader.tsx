@@ -10,6 +10,7 @@ import {
   rotuloNumeroVendaKanban,
   type TipoVendaExibicaoCard,
 } from '../utils/kanbanVendaCardViewModel'
+import { resolverPrevisaoEntregaKanbanCardDisplay } from '../utils/kanbanDeliveryCardDisplay'
 import type { Venda } from '../types'
 
 export interface KanbanVendaCardHeaderProps {
@@ -98,6 +99,18 @@ function ClienteValorBlock({
       </div>
       <span className="text-sm font-semibold text-gray-900">{valorFormatado}</span>
     </>
+  )
+}
+
+function BadgeAgendaKanban({ janela }: { janela: string }) {
+  return (
+    <p
+      className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-sky-950"
+      title={`Pedido agendado: ${janela}`}
+    >
+      <span>Agenda</span>
+      <span className="font-bold normal-case tracking-normal">{janela}</span>
+    </p>
   )
 }
 
@@ -198,6 +211,8 @@ export function KanbanVendaCardHeader(props: KanbanVendaCardHeaderProps) {
     ) : null
 
   if (exibirMetaDeliveryKanban) {
+    const previsaoDisplay = resolverPrevisaoEntregaKanbanCardDisplay(venda)
+
     return (
       <div className="flex gap-2 border-b border-gray-100 pb-1.5">
         <div className="min-w-0 flex-1">
@@ -214,6 +229,9 @@ export function KanbanVendaCardHeader(props: KanbanVendaCardHeaderProps) {
               </p>
             ) : null}
           </div>
+          {previsaoDisplay?.kind === 'agendado' ? (
+            <BadgeAgendaKanban janela={previsaoDisplay.label} />
+          ) : null}
           <ClienteValorBlock
             clienteNome={clienteNome}
             valorFormatado={valorFormatado}

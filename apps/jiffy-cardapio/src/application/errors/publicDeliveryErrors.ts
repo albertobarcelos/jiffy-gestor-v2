@@ -67,6 +67,57 @@ export function isEmpresaDeliveryFechadaError(error: unknown): boolean {
   return error.message.toLowerCase().includes('não está aberta')
 }
 
+/** Códigos de erro do agendamento de pedido (backend `ValidarPedidoTempoDelivery`). */
+export const AGENDAMENTO_ERROR_CODES = [
+  'LOJA_FECHADA_SOMENTE_AGENDADO',
+  'SLOT_INVALIDO',
+  'SLOT_ANTES_DO_LEAD_TIME',
+  'AGENDAMENTO_DESABILITADO',
+  'SLOT_LOTADO',
+] as const
+
+export type AgendamentoErrorCode = (typeof AGENDAMENTO_ERROR_CODES)[number]
+
+function extrairCodeDoErroPublico(error: unknown): string | null {
+  if (!(error instanceof PublicDeliveryApiError)) return null
+  const body = error.details
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const raiz = body as Record<string, unknown>
+  const candidatos = [raiz.details, raiz]
+  for (const bloco of candidatos) {
+    if (!bloco || typeof bloco !== 'object' || Array.isArray(bloco)) continue
+    const code = (bloco as Record<string, unknown>).code
+    if (typeof code === 'string') return code
+  }
+  return null
+}
+
+/** Código do erro de agendamento, se a falha vier de `ValidarPedidoTempoDelivery`. */
+export function getAgendamentoErrorCode(error: unknown): AgendamentoErrorCode | null {
+  const code = extrairCodeDoErroPublico(error)
+  return (AGENDAMENTO_ERROR_CODES as readonly string[]).includes(code ?? '')
+    ? (code as AgendamentoErrorCode)
+    : null
+}
+
+export function isAgendamentoError(error: unknown): boolean {
+  return getAgendamentoErrorCode(error) != null
+}
+
+/** Mensagem amigável para o erro de agendamento (fallback: mensagem original do backend). */
+export function formatarMensagemErroAgendamento(error: unknown): string | null {
+  const code = getAgendamentoErrorCode(error)
+  if (!code) return null
+  const mensagens: Record<AgendamentoErrorCode, string> = {
+    LOJA_FECHADA_SOMENTE_AGENDADO: 'A loja está fechada agora. Escolha um horário para agendar.',
+    SLOT_INVALIDO: 'Esse horário não está mais disponível. Escolha outro.',
+    SLOT_ANTES_DO_LEAD_TIME: 'Esse horário é muito próximo. Escolha um horário mais à frente.',
+    AGENDAMENTO_DESABILITADO: 'Agendamento indisponível para esta loja no momento.',
+    SLOT_LOTADO: 'Esse horário já está lotado. Escolha outro.',
+  }
+  return mensagens[code]
+}
+
 function extrairPendenciasDoCorpoErro(body: unknown): string[] {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return []
   const raiz = body as Record<string, unknown>

@@ -10,6 +10,7 @@ import {
   type CoberturaMoradaSelecionadaStatus,
 } from '@/src/presentation/components/features/delivery/components/EntregaClienteSelector'
 import { PedidoInformacoesStep } from '../../PedidoInformacoesStep'
+import { PedidoQuandoDeliveryField } from './PedidoQuandoDeliveryField'
 import { TEMPOS_PREVISTOS_ENTREGA } from '@/src/shared/constants/pedidoForm'
 import {
   TAXA_ENTREGA_SELECT_AUTOMATICA,
@@ -41,6 +42,12 @@ export function PedidoInformacoesStepView() {
     setTelefoneBuscadoEntrega,
     tempoPrevistoMinutos,
     setTempoPrevistoMinutos,
+    modoTempoDelivery,
+    setModoTempoDelivery,
+    slotInicioDelivery,
+    setSlotInicioDelivery,
+    setSlotFimDelivery,
+    setSlotLabelDelivery,
     setEnderecoEntregaCoberturaStatus,
     setEnderecoEntregaCoberturaValorTaxa,
     taxaEntregaId,
@@ -169,6 +176,27 @@ export function PedidoInformacoesStepView() {
             </button>
           </div>
         </div>
+      )}
+
+      {pedidoDeliveryGestor && (
+        <PedidoQuandoDeliveryField
+          tipoAtendimento={pedidoComEntrega ? 'entrega' : 'retirada'}
+          modoTempo={modoTempoDelivery}
+          slotInicio={slotInicioDelivery}
+          onChangeModoTempo={modo => {
+            setModoTempoDelivery(modo)
+            if (modo === 'imediato') {
+              setSlotInicioDelivery(null)
+              setSlotFimDelivery(null)
+              setSlotLabelDelivery(null)
+            }
+          }}
+          onChangeSlot={slot => {
+            setSlotInicioDelivery(slot?.inicio ?? null)
+            setSlotFimDelivery(slot?.fim ?? null)
+            setSlotLabelDelivery(slot?.label ?? null)
+          }}
+        />
       )}
 
       <div className="rounded-lg border-2 border-primary/20 bg-gray-50 p-3">

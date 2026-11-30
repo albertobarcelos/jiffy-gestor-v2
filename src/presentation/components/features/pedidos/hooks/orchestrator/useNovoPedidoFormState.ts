@@ -12,6 +12,7 @@ import type {
   StatusVenda,
   TipoAtendimentoDelivery,
 } from '../../types'
+import type { ModoTempoEntregaDelivery } from '@/src/application/dto/CriarVendaGestorDTO'
 import { useNovoPedidoCatalogo } from '../useNovoPedidoCatalogo'
 import { useNovoPedidoDetalhe } from '../useNovoPedidoDetalhe'
 
@@ -51,6 +52,10 @@ export function useNovoPedidoFormState(tipoInicioPedido: 'balcao' | 'delivery') 
   const [telefoneBuscaEntrega, setTelefoneBuscaEntrega] = useState('')
   const [telefoneBuscadoEntrega, setTelefoneBuscadoEntrega] = useState<string | null>(null)
   const [tempoPrevistoMinutos, setTempoPrevistoMinutos] = useState<number>(45)
+  const [modoTempoDelivery, setModoTempoDelivery] = useState<ModoTempoEntregaDelivery>('imediato')
+  const [slotInicioDelivery, setSlotInicioDelivery] = useState<string | null>(null)
+  const [slotFimDelivery, setSlotFimDelivery] = useState<string | null>(null)
+  const [slotLabelDelivery, setSlotLabelDelivery] = useState<string | null>(null)
   const [taxaEntregaId, setTaxaEntregaId] = useState<string>('')
   const [clienteEntregaVinculado, setClienteEntregaVinculado] = useState<{
     id: string
@@ -130,6 +135,14 @@ export function useNovoPedidoFormState(tipoInicioPedido: 'balcao' | 'delivery') 
     setTelefoneBuscadoEntrega,
     tempoPrevistoMinutos,
     setTempoPrevistoMinutos,
+    modoTempoDelivery,
+    setModoTempoDelivery,
+    slotInicioDelivery,
+    setSlotInicioDelivery,
+    slotFimDelivery,
+    setSlotFimDelivery,
+    slotLabelDelivery,
+    setSlotLabelDelivery,
     taxaEntregaId,
     setTaxaEntregaId,
     clienteEntregaVinculado,

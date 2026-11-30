@@ -27,6 +27,7 @@ import type {
   ComplementosTabsModalState,
 } from '@/src/presentation/components/features/complementos/ComplementosTabsModal'
 import type { ModalLancamentoProdutoPainelConfirmPayload, ModalLancamentoProdutoPainelModo } from '../components/ModalLancamentoProdutoPainel'
+import type { ModoTempoEntregaDelivery } from '@/src/application/dto/CriarVendaGestorDTO'
 import type {
   AbaDetalhesPedido,
   ComplementoSelecionado,
@@ -209,6 +210,14 @@ export interface NovoPedidoEntregaSlice {
   setTelefoneBuscadoEntrega: Dispatch<SetStateAction<string | null>>
   tempoPrevistoMinutos: number
   setTempoPrevistoMinutos: Dispatch<SetStateAction<number>>
+  modoTempoDelivery: ModoTempoEntregaDelivery
+  setModoTempoDelivery: Dispatch<SetStateAction<ModoTempoEntregaDelivery>>
+  slotInicioDelivery: string | null
+  setSlotInicioDelivery: Dispatch<SetStateAction<string | null>>
+  slotFimDelivery: string | null
+  setSlotFimDelivery: Dispatch<SetStateAction<string | null>>
+  slotLabelDelivery: string | null
+  setSlotLabelDelivery: Dispatch<SetStateAction<string | null>>
   taxaEntregaId: string
   setTaxaEntregaId: Dispatch<SetStateAction<string>>
   taxaEntregaSelecionada: Taxa | null

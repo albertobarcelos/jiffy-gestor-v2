@@ -9,6 +9,11 @@ import type {
   GetPecaTambemPublicoResponseDTO,
 } from '@/src/application/dto/delivery-publico/DeliveryPublicoDTO'
 import {
+  parseDisponibilidadeDeliveryPublicoResponse,
+  type DisponibilidadeDeliveryPublicoDTO,
+} from '@/src/application/dto/delivery-publico/DisponibilidadeDeliveryPublicoDTO'
+import type { BuscarDisponibilidadeDeliveryPublicoParams } from '@/src/application/ports/delivery-publico'
+import {
   parsePedidoDeliveryPublicoResponse,
   type PedidoDeliveryPublicoDTO,
 } from '@/src/application/dto/delivery-publico/PedidoDeliveryPublicoDTO'
@@ -25,10 +30,14 @@ import {
 import { normalizarSlugPublico } from '@/src/application/delivery-publico/normalizarSlugPublico'
 
 export {
+  AGENDAMENTO_ERROR_CODES,
   CotacaoDesatualizadaPublicDeliveryError,
   EMPRESA_DELIVERY_FECHADA_CODE,
   extrairMensagensPendenciasCatalogo,
+  formatarMensagemErroAgendamento,
   formatarMensagemErroCotacaoPublica,
+  getAgendamentoErrorCode,
+  isAgendamentoError,
   isCotacaoDesatualizadaError,
   isEmpresaDeliveryFechadaError,
   isEmpresaDeliveryIndisponivel,
@@ -36,6 +45,7 @@ export {
   isPublicDeliverySlugNotFound,
   MSG_FORA_COBERTURA_ENTREGA_PUBLICA,
   PublicDeliveryApiError,
+  type AgendamentoErrorCode,
 } from '@/src/application/errors/publicDeliveryErrors'
 
 function parseErrorMessageFromBody(body: unknown, status: number): string {
@@ -164,6 +174,24 @@ export async function fetchPecaTambemPublico(
     )
   }
   return body as GetPecaTambemPublicoResponseDTO
+}
+
+export async function fetchDisponibilidadeDeliveryPublico(
+  slug: string,
+  params: BuscarDisponibilidadeDeliveryPublicoParams
+): Promise<DisponibilidadeDeliveryPublicoDTO> {
+  const search = new URLSearchParams()
+  search.set('tipoEntrega', params.tipoEntrega)
+  if (params.data) search.set('data', params.data)
+  const slugLimpo = normalizarSlugPublico(slug) || slug.trim()
+  const url = `/api/public/delivery/disponibilidade/${encodeURIComponent(slugLimpo)}?${search.toString()}`
+
+  const res = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } })
+  const body = await parseErrorBody(res)
+  if (!res.ok) {
+    throw new PublicDeliveryApiError(parseErrorMessageFromBody(body, res.status), res.status, body)
+  }
+  return parseDisponibilidadeDeliveryPublicoResponse(body)
 }
 
 export async function cotarPedidoPublico(
