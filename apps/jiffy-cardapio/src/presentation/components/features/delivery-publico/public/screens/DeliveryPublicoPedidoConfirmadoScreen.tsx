@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DeliveryCheckoutRevisaoModal } from '../components/checkout/DeliveryCheckoutRevisaoModal'
 import { DeliveryCheckoutShell } from '../components/checkout/DeliveryCheckoutShell'
@@ -9,6 +9,8 @@ import { DeliveryThemeScope } from '../../shared/components/DeliveryThemeScope'
 import { DeliveryButton } from '../../shared/components/DeliveryButton'
 import { usePedidoDeliveryPublico } from '@/src/presentation/hooks/usePedidoDeliveryPublico'
 import { usePublicDeliveryCatalogInfinite } from '@/src/presentation/hooks/usePublicDeliveryCatalog'
+import { useDisponibilidadeDeliveryPublica } from '@/src/presentation/hooks/useDisponibilidadeDeliveryPublica'
+import { formatarDataEJanelaSlotDelivery } from '@/src/shared/utils/formatarJanelaSlotDelivery'
 import {
   DeliveryWhatsAppFab,
   telefoneWhatsAppCanalConectado,
@@ -36,6 +38,19 @@ export function DeliveryPublicoPedidoConfirmadoScreen({
   const telefoneWhatsApp = telefoneWhatsAppCanalConectado(
     catalogQuery.data?.pages[0]?.canalWhatsApp
   )
+  const disponibilidadeQuery = useDisponibilidadeDeliveryPublica(
+    slug,
+    { tipoEntrega: pedido?.tipoEntrega ?? 'entrega' },
+    Boolean(pedido?.modoTempo === 'agendado')
+  )
+  const slotLabelAgendado = useMemo(() => {
+    if (!pedido || pedido.modoTempo !== 'agendado') return null
+    return (
+      formatarDataEJanelaSlotDelivery(pedido.slotInicio, pedido.slotFim, {
+        timeZone: disponibilidadeQuery.data?.timezone ?? null,
+      }) ?? pedido.slotLabel
+    )
+  }, [pedido, disponibilidadeQuery.data?.timezone])
   const [view, setView] = useState<View>('sucesso')
   const [direction, setDirection] = useState<1 | -1>(1)
   const interacaoLiberadaRef = useRef(false)
@@ -133,7 +148,8 @@ export function DeliveryPublicoPedidoConfirmadoScreen({
               slug={slug}
               nomeCliente={pedido.nome}
               tipoEntrega={pedido.tipoEntrega}
-              modoTempo="imediato"
+              modoTempo={pedido.modoTempo}
+              slotLabel={slotLabelAgendado}
               enderecoCliente={pedido.enderecoCliente}
               enderecoEmpresaTexto={pedido.enderecoEmpresaTexto}
               localizacaoEmpresa={pedido.localizacaoEmpresa}
@@ -149,6 +165,8 @@ export function DeliveryPublicoPedidoConfirmadoScreen({
             <DeliveryCheckoutRevisaoModal
               modo="somenteLeitura"
               tipoEntrega={pedido.tipoEntrega}
+              modoTempo={pedido.modoTempo}
+              slotLabel={slotLabelAgendado}
               nome={pedido.nome}
               telefone={pedido.telefone}
               telefonePaisIso2={DELIVERY_PAIS_TELEFONE_PADRAO}

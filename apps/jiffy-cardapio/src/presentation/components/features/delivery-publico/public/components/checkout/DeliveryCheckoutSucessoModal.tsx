@@ -121,15 +121,38 @@ export function DeliveryCheckoutSucessoModal({
             {orientacao}
           </p>
 
-          {codigoVenda ? (
+          {codigoVenda || modoTempo === 'agendado' ? (
             <div
-              className="mt-2 w-full rounded-xl border px-3 py-2"
-              style={{ borderColor: 'var(--delivery-border)' }}
+              className={`mt-2 grid w-full gap-2 ${
+                codigoVenda && modoTempo === 'agendado' ? 'grid-cols-2' : 'grid-cols-1'
+              }`}
             >
-              <p className="text-xs delivery-text-secondary">Código do pedido</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums delivery-text-primary">
-                {codigoVenda}
-              </p>
+              {codigoVenda ? (
+                <div
+                  className="rounded-xl border px-3 py-2 text-left"
+                  style={{ borderColor: 'var(--delivery-border)' }}
+                >
+                  <p className="text-xs delivery-text-secondary">Código do pedido</p>
+                  <p className="mt-0.5 text-base font-semibold tabular-nums delivery-text-primary sm:text-lg">
+                    {codigoVenda}
+                  </p>
+                </div>
+              ) : null}
+
+              {modoTempo === 'agendado' ? (
+                <div
+                  className="rounded-xl border px-3 py-2 text-left"
+                  style={{ borderColor: 'var(--delivery-border)' }}
+                  role="status"
+                >
+                  <p className="text-xs delivery-text-secondary">
+                    {isEntrega ? 'Entrega agendada' : 'Retirada agendada'}
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold leading-snug delivery-text-primary sm:text-base">
+                    {slotLabel ?? 'Horário combinado'}
+                  </p>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -140,16 +163,6 @@ export function DeliveryCheckoutSucessoModal({
               transicoesStatus={transicoesStatus}
             />
           </div>
-
-          {modoTempo === 'agendado' ? (
-            <p className="mt-2 text-sm font-medium delivery-text-primary">
-              {slotLabel
-                ? `Agendado para ${slotLabel}`
-                : isEntrega
-                  ? 'A entrega será conforme o horário combinado.'
-                  : 'A retirada será conforme o horário combinado.'}
-            </p>
-          ) : null}
 
           {enderecoResumo ? (
             <div

@@ -40,12 +40,13 @@ function gerarDatasAgendamento(anchorIso: string, diasAntecedenciaMax: number): 
     const value = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(
       data.getDate()
     ).padStart(2, '0')}`
+    const diaMes = diaMesFmt.format(data)
     const label =
       i === 0
-        ? 'Hoje'
+        ? `Hoje ${diaMes}`
         : i === 1
-          ? 'Amanhã'
-          : `${diasSemanaFmt.format(data).replace('.', '')} ${diaMesFmt.format(data)}`
+          ? `Amanhã ${diaMes}`
+          : `${diasSemanaFmt.format(data).replace('.', '')} ${diaMes}`
     tabs.push({ value, label })
   }
   return tabs

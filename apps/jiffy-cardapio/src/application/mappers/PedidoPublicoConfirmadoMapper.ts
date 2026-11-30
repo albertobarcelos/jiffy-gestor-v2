@@ -19,8 +19,12 @@ export type PedidoPublicoConfirmadoView = {
   slug: string
   tipoEntrega: DeliveryTipoEntrega
   modoTempo: 'imediato' | 'agendado'
-  /** Rótulo pronto da janela agendada (ex.: "18:30 – 19:00"), já formatado. */
+  /** Rótulo pronto da janela agendada (ex.: "Hoje, 18:30 – 19:00"), já formatado. */
   slotLabel: string | null
+  /** ISO do início do slot — para reformatar no fuso da loja na UI. */
+  slotInicio: string | null
+  /** ISO do fim do slot. */
+  slotFim: string | null
   statusDelivery: StatusAcompanhamentoPedido
   transicoesStatus: TransicaoAcompanhamentoPedido[]
   nome: string
@@ -137,6 +141,8 @@ export function mapPedidoDeliveryPublicoParaConfirmado(
     slug: pedido.empresa.slug.trim(),
     tipoEntrega,
     modoTempo: pedido.pedidoAgendado ? 'agendado' : 'imediato',
+    slotInicio: pedido.pedidoAgendado ? pedido.slotInicio : null,
+    slotFim: pedido.pedidoAgendado ? pedido.slotFim : null,
     slotLabel: pedido.pedidoAgendado
       ? formatarDataEJanelaSlotDelivery(pedido.slotInicio, pedido.slotFim)
       : null,

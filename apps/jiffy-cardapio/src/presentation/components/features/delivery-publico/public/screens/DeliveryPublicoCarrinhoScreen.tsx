@@ -64,6 +64,7 @@ import { formatDeliveryCurrency } from '../../shared/utils/formatDeliveryCurrenc
 import { isTokenCotacaoExpirado, MARGEM_RENOVACAO_TOKEN_COTACAO_MS } from '../../shared/utils/deliveryCheckoutCotacaoUtils'
 import { deliveryPublicoPedidoPath } from '../../shared/utils/deliveryPublicoRoutes'
 import { formatarDataEJanelaSlotDelivery } from '@/src/shared/utils/formatarJanelaSlotDelivery'
+import { useDisponibilidadeDeliveryPublica } from '@/src/presentation/hooks/useDisponibilidadeDeliveryPublica'
 import type { SlotEscolhido } from '../components/checkout/DeliveryCheckoutQuandoModal'
 import { salvarUltimoPedidoPublico } from '../../shared/utils/pedidoConfirmadoStorage'
 import { useLocalizacaoEmpresaPublica } from '../../shared/hooks/useLocalizacaoEmpresaPublica'
@@ -845,7 +846,19 @@ export function DeliveryPublicoCarrinhoScreen({
     }
   }
 
-  const slotLabelAtual = formatarDataEJanelaSlotDelivery(form.slotInicio, form.slotFim)
+  const disponibilidadeQuery = useDisponibilidadeDeliveryPublica(
+    slug,
+    { tipoEntrega: form.tipoEntrega },
+    form.modoTempo === 'agendado'
+  )
+  const timezoneLoja = disponibilidadeQuery.data?.timezone ?? null
+
+  // Label da API já vem no fuso da loja; reformatação ISO sem timeZone
+  // deslocava 1h no fuso do navegador (ex.: 18:00 → 19:00).
+  const slotLabelAtual = formatarDataEJanelaSlotDelivery(form.slotInicio, form.slotFim, {
+    timeZone: timezoneLoja,
+    janelaLabel: form.slotLabel,
+  })
 
   const handleConfirmarSlot = (slot: SlotEscolhido) => {
     updateForm('slotInicio', slot.slotInicio)

@@ -72,20 +72,42 @@ describe('kanbanDeliveryCardDisplay', () => {
 
   it('formata a janela do slot só quando o pedido é agendado', () => {
     expect(
-      formatarAgendaSlotDelivery(true, '2026-06-15T18:30:00.000Z', '2026-06-15T19:00:00.000Z')
-    ).toMatch(/\d{2}:\d{2} – \d{2}:\d{2}/)
-    expect(formatarAgendaSlotDelivery(false, '2026-06-15T18:30:00.000Z', null)).toBeNull()
+      formatarAgendaSlotDelivery(
+        true,
+        '2026-06-15T22:00:00.000Z',
+        '2026-06-15T22:15:00.000Z',
+        'America/Cuiaba'
+      )
+    ).toBe('15/06, 18:00 – 18:15')
+    expect(formatarAgendaSlotDelivery(false, '2026-06-15T22:00:00.000Z', null)).toBeNull()
     expect(formatarAgendaSlotDelivery(true, null, null)).toBeNull()
+  })
+
+  it('usa o fuso da loja (não o do navegador) ao formatar agenda', () => {
+    // 22:00 UTC = 18:00 em America/Cuiaba (UTC-4) e 19:00 em America/Sao_Paulo (UTC-3)
+    expect(
+      formatarAgendaSlotDelivery(
+        true,
+        '2026-03-10T22:00:00.000Z',
+        '2026-03-10T22:15:00.000Z',
+        'America/Cuiaba'
+      )
+    ).toBe('10/03, 18:00 – 18:15')
   })
 
   it('resolve o display do header: agendado tem prioridade sobre o texto de previsão', () => {
     const agendado = criarVendaDelivery({
       pedidoAgendado: true,
-      slotInicio: '2026-06-15T18:30:00.000Z',
-      slotFim: '2026-06-15T19:00:00.000Z',
+      slotInicio: '2026-06-15T22:00:00.000Z',
+      slotFim: '2026-06-15T22:15:00.000Z',
       previsaoEntregaEm: '2026-06-15T10:45:00.000Z',
     })
-    expect(resolverPrevisaoEntregaKanbanCardDisplay(agendado)).toMatchObject({ kind: 'agendado' })
+    expect(
+      resolverPrevisaoEntregaKanbanCardDisplay(agendado, 'America/Cuiaba')
+    ).toMatchObject({
+      kind: 'agendado',
+      label: '15/06, 18:00 – 18:15',
+    })
 
     const imediato = criarVendaDelivery({
       pedidoAgendado: false,

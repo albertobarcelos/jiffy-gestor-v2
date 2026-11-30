@@ -1,5 +1,5 @@
 import { formatarHoraPrevisaoEntrega } from '@/src/application/mappers/PedidoDisplayMapper'
-import { formatarJanelaSlotDelivery } from '@/src/shared/utils/formatarJanelaSlotDelivery'
+import { formatarDataEJanelaSlotDelivery } from '@/src/shared/utils/formatarJanelaSlotDelivery'
 import type { FluxoPagamentoEntrega } from '@/src/domain/types/vendaDetalhe'
 import type {
   CobrancaKanbanDeliveryResumo,
@@ -23,14 +23,15 @@ export function formatarPrevisaoEntregaKanbanCard(venda: VendaUnificadaDTO): str
   return null
 }
 
-/** Janela do horário agendado (ex.: "18:30 – 19:00"), ou `null` quando o pedido não é agendado. */
+/** Data + janela do horário agendado no fuso da loja (ex.: "Hoje 30/11, 18:30 – 19:00"). */
 export function formatarAgendaSlotDelivery(
   pedidoAgendado: boolean | null | undefined,
   slotInicio: string | null | undefined,
-  slotFim: string | null | undefined
+  slotFim: string | null | undefined,
+  timeZone?: string | null
 ): string | null {
   if (!pedidoAgendado || !slotInicio) return null
-  return formatarJanelaSlotDelivery(slotInicio, slotFim)
+  return formatarDataEJanelaSlotDelivery(slotInicio, slotFim, { timeZone })
 }
 
 /** Exibição de previsão/agenda no header do card: `agendado` ganha badge "Agenda"; `texto` é o rótulo simples de hoje. */
@@ -39,9 +40,15 @@ export type PrevisaoEntregaKanbanCardDisplay =
   | { kind: 'texto'; label: string }
 
 export function resolverPrevisaoEntregaKanbanCardDisplay(
-  venda: VendaUnificadaDTO
+  venda: VendaUnificadaDTO,
+  timeZone?: string | null
 ): PrevisaoEntregaKanbanCardDisplay | null {
-  const agenda = formatarAgendaSlotDelivery(venda.pedidoAgendado, venda.slotInicio, venda.slotFim)
+  const agenda = formatarAgendaSlotDelivery(
+    venda.pedidoAgendado,
+    venda.slotInicio,
+    venda.slotFim,
+    timeZone
+  )
   if (agenda) return { kind: 'agendado', label: agenda }
 
   const texto = formatarPrevisaoEntregaKanbanCard(venda)

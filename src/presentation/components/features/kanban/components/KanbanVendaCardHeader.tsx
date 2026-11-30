@@ -3,6 +3,7 @@
 import Tooltip from '@mui/material/Tooltip'
 import { MdEdit } from 'react-icons/md'
 import { TipoVendaIcon } from '@/src/presentation/components/features/vendas/TipoVendaIcon'
+import { useEmpresaMe } from '@/src/presentation/hooks/useEmpresaMe'
 import { StatusFiscalBadge } from '../../fiscal/StatusFiscalBadge'
 import { fiscalKanbanPodeReemitirAposCooldown } from '../rules/vendasKanban.rules'
 import {
@@ -175,6 +176,7 @@ export function KanbanVendaCardHeader(props: KanbanVendaCardHeaderProps) {
     ocultarIconeTipoVenda = false,
   } = props
 
+  const { timezoneAgregacao } = useEmpresaMe()
   const codigoVenda = codigoVendaKanban(venda)
   const linhaVenda = rotuloNumeroVendaKanban(venda)
 
@@ -211,7 +213,10 @@ export function KanbanVendaCardHeader(props: KanbanVendaCardHeaderProps) {
     ) : null
 
   if (exibirMetaDeliveryKanban) {
-    const previsaoDisplay = resolverPrevisaoEntregaKanbanCardDisplay(venda)
+    const previsaoDisplay = resolverPrevisaoEntregaKanbanCardDisplay(
+      venda,
+      timezoneAgregacao
+    )
 
     return (
       <div className="flex gap-2 border-b border-gray-100 pb-1.5">
