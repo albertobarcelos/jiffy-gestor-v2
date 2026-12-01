@@ -51,6 +51,7 @@ export const UpdateMenuProdutoInputSchema = z.object({
   grupoProdutoId: z.string().optional(),
   gruposComplementosIds: z.array(z.string()).optional(),
   imageId: z.string().nullable().optional(),
+  tempoPreparoMinutos: z.number().int().min(0).max(24 * 60).nullable().optional(),
 })
 
 export const UpdateMenuProdutosBatchBodySchema = z.object({

@@ -1,7 +1,10 @@
 ﻿'use client'
 
 import { Button } from '@/src/presentation/components/ui/button'
+import { Input } from '@/src/presentation/components/ui/input'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
+import { sxEntradaCompactaProduto } from '@/src/presentation/components/features/produtos/NovoProduto/produtoFormMuiSx'
+import { TEMPO_PREPARO_MINUTOS_MAX } from '@/src/shared/utils/tempoPreparoMinutos'
 
 interface ConfiguracoesGeraisStepProps {
   favorito: boolean
@@ -16,6 +19,8 @@ interface ConfiguracoesGeraisStepProps {
   onPermiteAlterarPrecoChange: (value: boolean) => void
   incideTaxa: boolean
   onIncideTaxaChange: (value: boolean) => void
+  tempoPreparoMinutos: string
+  onTempoPreparoMinutosChange: (value: string) => void
   grupoComplementosIds: string[]
   onGrupoComplementosIdsChange: (value: string[]) => void
   impressorasIds: string[]
@@ -49,6 +54,8 @@ export function ConfiguracoesGeraisStep({
   onPermiteAlterarPrecoChange,
   incideTaxa,
   onIncideTaxaChange,
+  tempoPreparoMinutos,
+  onTempoPreparoMinutosChange,
   ativo,
   onAtivoChange,
   canManageAtivo = false,
@@ -102,6 +109,30 @@ export function ConfiguracoesGeraisStep({
             ))}
 
           </div>
+        </div>
+
+        <div className="mt-4 rounded-lg border border-[#E6E9F4] bg-gradient-to-b from-[#F9FAFF] to-white px-3 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.08)]">
+          <h4 className="mb-1 text-sm font-semibold text-primary-text">Operação</h4>
+          <p className="mb-3 text-xs text-secondary-text">
+            Tempo médio usado como padrão nos cardápios (pode ser personalizado por menu).
+          </p>
+          <Input
+            label="Tempo médio de preparo (minutos)"
+            size="small"
+            value={tempoPreparoMinutos}
+            onChange={e => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
+              onTempoPreparoMinutosChange(digits)
+            }}
+            placeholder="Ex.: 30"
+            className="max-w-xs bg-white"
+            sx={sxEntradaCompactaProduto}
+            inputProps={{
+              inputMode: 'numeric',
+              'aria-label': 'Tempo médio de preparo em minutos',
+            }}
+            helperText={`Opcional. Máximo ${TEMPO_PREPARO_MINUTOS_MAX} minutos. Deixe vazio se não definido.`}
+          />
         </div>
 
         {!hideStepFooter ? (

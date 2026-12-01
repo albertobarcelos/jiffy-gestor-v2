@@ -164,7 +164,8 @@ export class Produto {
     private readonly unidadeMedida: UnidadeMedidaProduto = 'UN',
     private readonly menus?: ProdutoMenuResumo[],
     private readonly imagemUrl?: string | null,
-    private readonly imageId?: string | null
+    private readonly imageId?: string | null,
+    private readonly tempoPreparoMinutos?: number | null
   ) {}
 
   static create(
@@ -196,7 +197,8 @@ export class Produto {
     unidadeMedida?: UnidadeMedidaProduto,
     menus?: ProdutoMenuResumo[],
     imagemUrl?: string | null,
-    imageId?: string | null
+    imageId?: string | null,
+    tempoPreparoMinutos?: number | null
   ): Produto {
     if (!id || !nome) {
       throw new Error('ID e nome são obrigatórios')
@@ -231,7 +233,8 @@ export class Produto {
       normalizarUnidadeMedidaProduto(unidadeMedida),
       menus,
       imagemUrl ?? null,
-      imageId ?? null
+      imageId ?? null,
+      tempoPreparoMinutos ?? null
     )
   }
 
@@ -353,7 +356,13 @@ export class Produto {
       })(),
       parseImageIdProdutoIndex(
         data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
-      )
+      ),
+      (() => {
+        const raw = data.tempoPreparoMinutos
+        if (raw == null || raw === '') return null
+        const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw), 10)
+        return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : null
+      })()
     )
   }
 
@@ -415,6 +424,10 @@ export class Produto {
 
   incideTaxaAtivo(): boolean {
     return this.incideTaxa === true
+  }
+
+  getTempoPreparoMinutos(): number | null {
+    return this.tempoPreparoMinutos ?? null
   }
 
   isAtivoDelivery(): boolean {
@@ -564,6 +577,7 @@ export class Produto {
       menus: this.menus ?? [],
       imagemUrl: this.imagemUrl ?? null,
       imageId: this.getImageId(),
+      tempoPreparoMinutos: this.tempoPreparoMinutos ?? null,
     }
   }
 }

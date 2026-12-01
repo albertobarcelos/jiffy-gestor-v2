@@ -47,6 +47,10 @@ import {
   syncCadastroComMenuPrincipalAtivo,
 } from '@/src/domain/policies/produto/syncCadastroComMenuPrincipal'
 import { ncmCestDoBlocoFiscal } from '@/src/domain/policies/produto/ncmCestDoBlocoFiscal'
+import {
+  formatTempoPreparoMinutosInput,
+  parseTempoPreparoMinutosInput,
+} from '@/src/shared/utils/tempoPreparoMinutos'
 
 /** Snapshot serializado por `getFormSnapshot` — deve permanecer alinhado a esse método. */
 interface BaselineSnapshotProduto {
@@ -62,6 +66,7 @@ interface BaselineSnapshotProduto {
   abreComplementos: boolean
   permiteAlterarPreco: boolean
   incideTaxa: boolean
+  tempoPreparoMinutos: string
   ativo: boolean
   grupoComplementosIds: string[]
   impressorasIds: string[]
@@ -104,6 +109,7 @@ function seedFormFromProduto(produto: Produto, isCopy: boolean) {
     abreComplementos: produto.abreComplementosAtivo(),
     permiteAlterarPreco: produto.permiteAlterarPrecoAtivo(),
     incideTaxa: produto.incideTaxaAtivo(),
+    tempoPreparoMinutos: formatTempoPreparoMinutosInput(produto.getTempoPreparoMinutos()),
     ativo: produto.isAtivo(),
     grupoComplementosIds: produto.getGruposComplementos().map(g => g.id),
     impressorasIds: produto.getImpressoras().map(i => i.id),
@@ -343,6 +349,16 @@ function montarPatchParcialEdicaoProduto(
     delta.incideTaxa = bodyCompleto.incideTaxa
   }
 
+  const tempoNovo =
+    bodyCompleto.tempoPreparoMinutos === undefined
+      ? undefined
+      : (bodyCompleto.tempoPreparoMinutos as number | null)
+  const tempoBaseParsed = parseTempoPreparoMinutosInput(base.tempoPreparoMinutos ?? '')
+  const tempoBase = tempoBaseParsed === 'invalid' ? null : tempoBaseParsed
+  if (tempoNovo !== undefined && tempoNovo !== tempoBase) {
+    delta.tempoPreparoMinutos = tempoNovo
+  }
+
   if (!arraysIdsIguais(bodyCompleto.gruposComplementosIds as unknown[], base.grupoComplementosIds)) {
     delta.gruposComplementosIds = bodyCompleto.gruposComplementosIds
   }
@@ -536,6 +552,9 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
       () => formSeed?.permiteAlterarPreco ?? false
     )
     const [incideTaxa, setIncideTaxa] = useState(() => formSeed?.incideTaxa ?? false)
+    const [tempoPreparoMinutos, setTempoPreparoMinutos] = useState(
+      () => formSeed?.tempoPreparoMinutos ?? ''
+    )
     const [ativo, setAtivo] = useState(() => formSeed?.ativo ?? true)
     const [grupoComplementosIds, setGrupoComplementosIds] = useState<string[]>(
       () => formSeed?.grupoComplementosIds ?? []
@@ -703,6 +722,7 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
         abreComplementos,
         permiteAlterarPreco,
         incideTaxa,
+        tempoPreparoMinutos,
         ativo,
         grupoComplementosIds: [...grupoComplementosIds].sort(),
         impressorasIds: [...impressorasIds].sort(),
@@ -725,6 +745,7 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
       abreComplementos,
       permiteAlterarPreco,
       incideTaxa,
+      tempoPreparoMinutos,
       ativo,
       grupoComplementosIds,
       impressorasIds,
@@ -851,6 +872,13 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
           abreComplementos: produto.abreComplementos === true,
           permiteAlterarPreco: produto.permiteAlterarPreco === true,
           incideTaxa: produto.incideTaxa === true,
+          tempoPreparoMinutos: formatTempoPreparoMinutosInput(
+            typeof produto.tempoPreparoMinutos === 'number'
+              ? produto.tempoPreparoMinutos
+              : produto.tempoPreparoMinutos == null
+                ? null
+                : Number.parseInt(String(produto.tempoPreparoMinutos), 10)
+          ),
           // Mesma semântica que `setAtivo(produto.ativo !== false)` — unknown precisa virar boolean explícito
           ativo: produto.ativo !== false,
           grupoComplementosIds: [...gruposIds].map(id => String(id)).sort(),
@@ -979,6 +1007,15 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
             setAbreComplementos(produto.abreComplementos === true)
             setPermiteAlterarPreco(produto.permiteAlterarPreco === true)
             setIncideTaxa(produto.incideTaxa === true)
+            setTempoPreparoMinutos(
+              formatTempoPreparoMinutosInput(
+                typeof produto.tempoPreparoMinutos === 'number'
+                  ? produto.tempoPreparoMinutos
+                  : produto.tempoPreparoMinutos == null
+                    ? null
+                    : Number.parseInt(String(produto.tempoPreparoMinutos), 10)
+              )
+            )
             setAtivo(produto.ativo !== false)
             const gruposIds = idsDeRelacaoProduto(produto.gruposComplementos)
             setGrupoComplementosIds(gruposIds)
@@ -1683,6 +1720,12 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
           })
         }
 
+        const tempoPreparoParsed = parseTempoPreparoMinutosInput(tempoPreparoMinutos)
+        if (tempoPreparoParsed === 'invalid') {
+          showToast.error('Informe um tempo de preparo válido em minutos')
+          return
+        }
+
         const body: Record<string, unknown> = {
           nome: nomeProduto,
           descricao: descricaoProduto,
@@ -1696,6 +1739,7 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
           permiteDesconto,
           permiteAlterarPreco,
           incideTaxa,
+          tempoPreparoMinutos: tempoPreparoParsed,
           gruposComplementosIds: gruposComplementosIdsFinal,
           impressorasIds: impressorasIdsFinal,
           ...(ncmCompatBody ? { ncm: ncmCompatBody } : {}),
@@ -2265,6 +2309,8 @@ const NovoProdutoContent = forwardRef<NovoProdutoHandle, NovoProdutoProps>(
               onPermiteAlterarPrecoChange={setPermiteAlterarPreco}
               incideTaxa={incideTaxa}
               onIncideTaxaChange={setIncideTaxa}
+              tempoPreparoMinutos={tempoPreparoMinutos}
+              onTempoPreparoMinutosChange={setTempoPreparoMinutos}
               grupoComplementosIds={grupoComplementosIds}
               onGrupoComplementosIdsChange={setGrupoComplementosIds}
               impressorasIds={impressorasIds}

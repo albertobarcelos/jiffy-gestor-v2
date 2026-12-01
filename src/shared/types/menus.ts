@@ -110,6 +110,12 @@ export interface MenuProduto {
   abreComplementos?: boolean
   permiteAlterarPreco?: boolean
   incideTaxa?: boolean
+  /** Override neste cardápio; null = herdar do produto base. */
+  tempoPreparoMinutos?: number | null
+  /** Valor do cadastro base (para UI de herança). */
+  tempoPreparoMinutosBase?: number | null
+  /** Resolvido: override ?? base. */
+  tempoPreparoMinutosEfetivo?: number | null
 }
 
 export interface PaginatedMenusResponse {
@@ -154,6 +160,8 @@ export interface UpdateMenuProdutoInput {
   abreComplementos?: boolean
   permiteAlterarPreco?: boolean
   incideTaxa?: boolean
+  /** Override neste cardápio; `null` volta a herdar do base. */
+  tempoPreparoMinutos?: number | null
 }
 
 export interface UpdateMenuProdutosBatchInput {

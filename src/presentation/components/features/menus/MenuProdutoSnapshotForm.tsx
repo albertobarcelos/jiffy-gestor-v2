@@ -45,6 +45,11 @@ import {
 import { ProdutoFormWithPreviewLayout } from '@/src/presentation/components/features/produtos/preview/ProdutoFormWithPreviewLayout'
 import { parsePrecoPreviewFromInput } from '@/src/presentation/components/features/produtos/preview/produtoPreviewModel'
 import type { ProdutoPreviewImageUpload } from '@/src/presentation/components/features/produtos/preview/ProdutoSimplePreviewCard'
+import {
+  formatTempoPreparoMinutosInput,
+  parseTempoPreparoMinutosInput,
+  resolverTempoPreparoMinutosEfetivo,
+} from '@/src/shared/utils/tempoPreparoMinutos'
 
 export type MenuProdutoSnapshotHandle = {
   isDirty: () => boolean
@@ -179,6 +184,12 @@ export const MenuProdutoSnapshotForm = forwardRef<
   )
   const [ativo, setAtivo] = useState(produto.ativo)
   const [favorito, setFavorito] = useState(produto.favorito)
+  const [personalizarTempoPreparo, setPersonalizarTempoPreparo] = useState(
+    () => produto.tempoPreparoMinutos != null
+  )
+  const [tempoPreparoMinutos, setTempoPreparoMinutos] = useState(() =>
+    formatTempoPreparoMinutosInput(produto.tempoPreparoMinutos)
+  )
   const snapshotPreco = useMemo(
     () => snapshotPrecoDoForm(valor, valorPromocional, promocaoAtiva, modoPromocao),
     [valor, valorPromocional, promocaoAtiva, modoPromocao]
@@ -195,6 +206,8 @@ export const MenuProdutoSnapshotForm = forwardRef<
     setModoPromocao(produtoTemPromocaoPreenchida(next.valorPromocional))
     setAtivo(next.ativo)
     setFavorito(next.favorito)
+    setPersonalizarTempoPreparo(next.tempoPreparoMinutos != null)
+    setTempoPreparoMinutos(formatTempoPreparoMinutosInput(next.tempoPreparoMinutos))
   }, [])
 
   const ativarPromocao = useCallback(() => {
@@ -336,11 +349,18 @@ export const MenuProdutoSnapshotForm = forwardRef<
     setValorPromocional(formatCurrencyFromNumber(promo))
   }
 
+  const tempoPreparoOverrideAtual = personalizarTempoPreparo
+    ? parseTempoPreparoMinutosInput(tempoPreparoMinutos)
+    : null
+
   const isDirty = useCallback(() => {
     const valorNum = parseCurrency(valor)
     const promoNum = modoPromocao ? parseCurrency(valorPromocional) : 0
     const promoBase = Number(produto.valorPromocional ?? 0)
     const promoAtivaEfetiva = modoPromocao ? promocaoAtiva : false
+    const tempoSalvo = produto.tempoPreparoMinutos ?? null
+    const tempoForm =
+      tempoPreparoOverrideAtual === 'invalid' ? tempoSalvo : tempoPreparoOverrideAtual
     return (
       categoriaDirty ||
       nome.trim() !== produto.nome ||
@@ -349,7 +369,8 @@ export const MenuProdutoSnapshotForm = forwardRef<
       (Number.isFinite(promoNum) ? promoNum : -1) !== promoBase ||
       promoAtivaEfetiva !== (produto.promocaoAtiva === true) ||
       ativo !== produto.ativo ||
-      favorito !== produto.favorito
+      favorito !== produto.favorito ||
+      tempoForm !== tempoSalvo
     )
   }, [
     categoriaDirty,
@@ -361,6 +382,7 @@ export const MenuProdutoSnapshotForm = forwardRef<
     promocaoAtiva,
     ativo,
     favorito,
+    tempoPreparoOverrideAtual,
     produto,
   ])
 
@@ -393,6 +415,15 @@ export const MenuProdutoSnapshotForm = forwardRef<
         return false
       }
       showToast.error('O preço promocional precisa ser menor que o preço normal')
+      return false
+    }
+
+    if (personalizarTempoPreparo && tempoPreparoOverrideAtual === 'invalid') {
+      showToast.error('Informe um tempo de preparo válido em minutos')
+      return false
+    }
+    if (personalizarTempoPreparo && tempoPreparoOverrideAtual == null) {
+      showToast.error('Informe o tempo de preparo ou desative a personalização')
       return false
     }
 
@@ -430,6 +461,9 @@ export const MenuProdutoSnapshotForm = forwardRef<
         produtoId: produto.produtoId,
         input: {
           ...snapshot,
+          tempoPreparoMinutos: personalizarTempoPreparo
+            ? (tempoPreparoOverrideAtual as number)
+            : null,
           ...(grupoMudou ? { grupoProdutoId: grupoProdutoIdSelecionado } : {}),
         },
       })
@@ -460,6 +494,8 @@ export const MenuProdutoSnapshotForm = forwardRef<
     descricao,
     ativo,
     favorito,
+    personalizarTempoPreparo,
+    tempoPreparoOverrideAtual,
     produto.produtoId,
     menuId,
     grupo?.grupoBase.id,
@@ -685,6 +721,55 @@ export const MenuProdutoSnapshotForm = forwardRef<
                 className="justify-end"
               />
             </div>
+
+            <div className="rounded-lg border border-[#E6E9F4] bg-white/80 px-3 py-3">
+              <JiffyIconSwitch
+                checked={personalizarTempoPreparo}
+                onChange={e => {
+                  const checked = e.target.checked
+                  setPersonalizarTempoPreparo(checked)
+                  if (!checked) {
+                    setTempoPreparoMinutos('')
+                  } else if (!tempoPreparoMinutos.trim()) {
+                    setTempoPreparoMinutos(
+                      formatTempoPreparoMinutosInput(produto.tempoPreparoMinutosBase)
+                    )
+                  }
+                }}
+                label="Personalizar tempo de preparo neste cardápio"
+                labelPosition="end"
+                bordered={false}
+                size="sm"
+                className="justify-start"
+              />
+              {personalizarTempoPreparo ? (
+                <Input
+                  label="Tempo de preparo (minutos)"
+                  size="small"
+                  value={tempoPreparoMinutos}
+                  onChange={e =>
+                    setTempoPreparoMinutos(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="Ex.: 30"
+                  className="mt-3 max-w-xs bg-white"
+                  sx={sxEntradaCompactaProduto}
+                  inputProps={{ inputMode: 'numeric' }}
+                />
+              ) : (
+                <p className="mt-2 text-sm text-secondary-text">
+                  {(() => {
+                    const herdado = resolverTempoPreparoMinutosEfetivo(
+                      null,
+                      produto.tempoPreparoMinutosBase
+                    )
+                    return herdado != null
+                      ? `Herdado do cadastro base: ${herdado} min`
+                      : 'Herdado do cadastro base: não definido'
+                  })()}
+                </p>
+              )}
+            </div>
+
             {onRemoverDesteCardapio ? (
               <button
                 type="button"

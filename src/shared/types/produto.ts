@@ -12,6 +12,8 @@ export type ProdutoPatch = Partial<{
   permiteAlterarPreco: boolean
   incideTaxa: boolean
   ativoDelivery: boolean
+  /** Tempo médio de preparo em minutos; `null` limpa o valor. */
+  tempoPreparoMinutos: number | null
   /** PATCH do cadastro base — backend espera `grupoId`. */
   grupoId: string
   /** Apenas atualização otimista no cache; não enviar à API. */
