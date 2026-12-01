@@ -344,9 +344,9 @@ export function PainelEdicaoProdutoLinhaPedido({
             Desconto/Acréscimo
           </div>
           <div className="flex min-h-24 flex-col items-center gap-1">
-            <div className="flex w-full items-center justify-between gap-4">
-              <div className="flex min-w-[100px] flex-col items-center gap-1">
-                <span className="text-xs text-gray-600">
+            <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+              <div className="flex min-w-0 flex-col items-center gap-1">
+                <span className="text-center text-xs text-gray-600">
                   {ehAcrescimo ? 'Acréscimo' : 'Desconto'}
                 </span>
                 <Switch
@@ -360,9 +360,11 @@ export function PainelEdicaoProdutoLinhaPedido({
                 />
               </div>
 
-              <div className="max-w-[100px] flex-1">
-                <Input
+              <div className="flex shrink-0 items-center gap-1">
+                <input
                   type="text"
+                  inputMode="decimal"
+                  aria-label={ehPorcentagem ? 'Valor em porcentagem' : 'Valor em reais'}
                   value={valorDescontoAcrescimo}
                   onChange={e => {
                     let valorStr = e.target.value.replace(/\./g, '').replace(',', '').replace(/\D/g, '')
@@ -383,22 +385,18 @@ export function PainelEdicaoProdutoLinhaPedido({
                   disabled={
                     (ehAcrescimo && !permiteAcrescimo) || (!ehAcrescimo && !permiteDesconto)
                   }
-                  className="w-full text-center"
                   placeholder={ehPorcentagem ? '0' : '0,00'}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      padding: '4px 8px',
-                      '& input': {
-                        padding: '4px 8px',
-                        textAlign: 'center',
-                      },
-                    },
-                  }}
+                  className="h-12 w-[5.75rem] rounded-lg border border-gray-300 bg-white px-1 text-center text-lg font-semibold tabular-nums text-gray-900 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:bg-gray-50 disabled:text-gray-500"
                 />
+                {ehPorcentagem ? (
+                  <span className="text-sm font-semibold text-gray-600" aria-hidden>
+                    %
+                  </span>
+                ) : null}
               </div>
 
-              <div className="flex min-w-[100px] flex-col items-center gap-1">
-                <span className="text-xs text-gray-600">
+              <div className="flex min-w-0 flex-col items-center gap-1">
+                <span className="text-center text-xs text-gray-600">
                   {ehPorcentagem ? 'Porcentagem' : 'Valor Fixo'}
                 </span>
                 <Switch

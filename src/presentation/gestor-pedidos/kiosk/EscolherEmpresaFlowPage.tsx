@@ -22,6 +22,7 @@ import {
 } from './empresasAcessoApi'
 import { lerEmpresasLoginFlow } from './empresasLoginFlow'
 import { lerUltimaEmpresaKiosk } from './ultimaEmpresaKiosk'
+import { useFlagsDeliveryKiosk } from './useFlagsDeliveryKiosk'
 
 function siglaEmpresa(nome: string): string {
   const parts = nome.trim().split(/\s+/).filter(Boolean)
@@ -37,14 +38,14 @@ function siglaEmpresa(nome: string): string {
 export function EscolherEmpresaFlowPage() {
   const router = useRouter()
   const hubEmpresas = useAuthStore(s => s.hubEmpresas)
-  const identityAuth = useAuthStore(s => s.identityAuth)
+  const userId = useAuthStore(s => s.identityAuth?.getUser().getId() ?? s.hubEmpresasUserId)
   const logoutHub = useAuthStore(s => s.logoutHub)
   const isRehydrated = useAuthStore(s => s.isRehydrated)
-  const identityOk = Boolean(identityAuth && !identityAuth.isExpired())
   const [buscaInput, setBuscaInput] = useState('')
   const [busca, setBusca] = useState('')
   const [items, setItems] = useState<LoginEmpresaSnapshot[]>([])
   const [hasNext, setHasNext] = useState(false)
+  const [nextOffset, setNextOffset] = useState(0)
   const [total, setTotal] = useState(0)
   const [visiveis, setVisiveis] = useState(PAGE_SIZE_EMPRESAS_FLOW)
   const [listaPronta, setListaPronta] = useState(false)
@@ -90,28 +91,24 @@ export function EscolherEmpresaFlowPage() {
     if (doStore.length > 0) return doStore
     return lerEmpresasLoginFlow().filter(e => Boolean(e.id) && !e.bloqueado)
   }, [hubEmpresas])
+  const { visiveis: locaisDelivery } = useFlagsDeliveryKiosk(locais, userId)
   const lastId = lerUltimaEmpresaKiosk()?.empresaId ?? null
 
   const aplicarListaLocal = useCallback(
     (termo: string, limite: number) => {
-      const filtradas = filtrarEmpresasFlow(locais, termo, lastId)
+      const filtradas = filtrarEmpresasFlow(locaisDelivery, termo, lastId)
       setItems(filtradas.slice(0, limite))
       setHasNext(limite < filtradas.length)
       setTotal(filtradas.length)
       setListaPronta(true)
     },
-    [lastId, locais]
+    [lastId, locaisDelivery]
   )
 
   const carregarDaApi = useCallback(
     async (offset: number, termo: string, append: boolean) => {
       const bearer = bearerRef.current ?? (await ensureHubBearerToken())?.token ?? null
       if (!bearer) {
-        if (locais.length > 0) {
-          fonteRef.current = 'local'
-          aplicarListaLocal(termo, PAGE_SIZE_EMPRESAS_FLOW)
-          return
-        }
         irAoLogin()
         return
       }
@@ -125,6 +122,7 @@ export function EscolherEmpresaFlowPage() {
         })
         setItems(prev => (append ? [...prev, ...paginaApi.items] : paginaApi.items))
         setHasNext(paginaApi.hasNext)
+        setNextOffset(paginaApi.nextOffset)
         setTotal(paginaApi.count)
         setListaPronta(true)
       } catch (e) {
@@ -132,30 +130,21 @@ export function EscolherEmpresaFlowPage() {
         const status =
           typeof (e as { status?: number }).status === 'number' ? (e as { status: number }).status : 0
         if (falhouSessao(status, message)) return
-        if (locais.length > 0) {
-          fonteRef.current = 'local'
-          aplicarListaLocal(termo, PAGE_SIZE_EMPRESAS_FLOW)
-          return
-        }
         setErro(message)
         setListaPronta(true)
       } finally {
         setCarregandoMais(false)
       }
     },
-    [aplicarListaLocal, falhouSessao, irAoLogin, locais.length]
+    [falhouSessao, irAoLogin]
   )
 
   useEffect(() => {
     if (!isRehydrated) return
     setErro(null)
     setVisiveis(PAGE_SIZE_EMPRESAS_FLOW)
+    setNextOffset(0)
     if (locais.length > 0) {
-      fonteRef.current = 'local'
-      aplicarListaLocal(busca, PAGE_SIZE_EMPRESAS_FLOW)
-      return
-    }
-    if (identityOk) {
       fonteRef.current = 'local'
       aplicarListaLocal(busca, PAGE_SIZE_EMPRESAS_FLOW)
       return
@@ -164,7 +153,7 @@ export function EscolherEmpresaFlowPage() {
     setItems([])
     setListaPronta(false)
     void carregarDaApi(0, busca, false)
-  }, [aplicarListaLocal, busca, carregarDaApi, identityOk, isRehydrated, locais.length])
+  }, [aplicarListaLocal, busca, carregarDaApi, isRehydrated, locais.length])
 
   useEffect(() => {
     if (fonteRef.current !== 'local') return
@@ -190,8 +179,8 @@ export function EscolherEmpresaFlowPage() {
       setVisiveis(n => n + PAGE_SIZE_EMPRESAS_FLOW)
       return
     }
-    void carregarDaApi(items.length, busca, true)
-  }, [busca, carregandoMais, carregarDaApi, hasNext, items.length])
+    void carregarDaApi(nextOffset, busca, true)
+  }, [busca, carregandoMais, carregarDaApi, hasNext, nextOffset])
 
   useEffect(() => {
     if (!listaPronta) return
@@ -282,7 +271,7 @@ export function EscolherEmpresaFlowPage() {
             </p>
           ) : null}
 
-          {!listaPronta ? (
+          {!listaPronta || (pagina.length === 0 && hasNext && !erro) ? (
             <div className="flex justify-center py-10">
               <JiffyLoading />
             </div>
@@ -290,13 +279,13 @@ export function EscolherEmpresaFlowPage() {
             <div className="rounded-xl bg-white px-4 py-10 text-center text-sm text-secondary-text shadow-sm">
               {busca
                 ? `Nenhuma empresa encontrada para “${busca}”.`
-                : 'Nenhuma empresa disponível nesta conta.'}
+                : 'Nenhuma loja com delivery configurado nesta conta.'}
             </div>
           ) : (
             <>
               <p className="mb-2 text-xs text-secondary-text">
                 {pagina.length}
-                {total > pagina.length ? ` de ${total}` : ''}
+                {hasNext ? '+' : ''}
               </p>
               <ul className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-primary/10">
                 {pagina.map(empresa => {

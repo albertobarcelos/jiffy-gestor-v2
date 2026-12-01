@@ -224,7 +224,7 @@ function MoradaCard({
     : 'Endereço indisponível'
   return (
     <div
-      className={`flex items-start justify-between gap-2 rounded-lg border-2 p-3 transition-colors ${
+      className={`flex w-full min-w-0 items-start justify-between gap-2 overflow-hidden rounded-lg border-2 p-3 transition-colors ${
         selecionada
           ? 'border-primary bg-primary/5'
           : 'border-gray-200 bg-white hover:border-primary/40'
@@ -232,7 +232,7 @@ function MoradaCard({
     >
       <button
         type="button"
-        className="flex flex-1 items-start gap-2 text-left"
+        className="flex min-w-0 flex-1 items-start gap-2 text-left"
         onClick={onSelecionar}
       >
         <MdLocationOn
@@ -240,7 +240,7 @@ function MoradaCard({
             selecionada ? 'text-primary' : 'text-gray-400'
           }`}
         />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p
             className={`text-sm font-semibold capitalize ${
               selecionada ? 'text-primary' : 'text-gray-800'
@@ -248,7 +248,7 @@ function MoradaCard({
           >
             {etiqueta}
           </p>
-          <p className="truncate text-xs text-gray-500">{linhaResumo}</p>
+          <p className="break-words text-xs leading-snug text-gray-500">{linhaResumo}</p>
           {exigirGeo ? (
             <div className="mt-1 space-y-0.5">
               {localizando ? (
@@ -1122,7 +1122,7 @@ export function EntregaClienteSelector({
   ])
 
   return (
-    <div className="relative space-y-3">
+    <div className="relative min-w-0 space-y-3">
       {/* Bloqueia a área enquanto busca o cliente/endereços, garantindo o carregamento completo. */}
       {(buscando || buscandoCliente) && (
         <div className="absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/70">
@@ -1133,11 +1133,11 @@ export function EntregaClienteSelector({
         </div>
       )}
 
-      {/* Antes da validação: só telefone (linha inteira). Depois: nome à esquerda, telefone à direita */}
-      <div className={buscaRealizada ? 'grid grid-cols-2 gap-2' : 'block'}>
-        {/* Nome do cliente — só aparece após a validação do telefone (coluna esquerda) */}
+      {/* Nome e telefone sempre empilhados: o seletor vive em painel estreito (viewport lg não vale). */}
+      <div className={buscaRealizada ? 'grid grid-cols-1 gap-2' : 'block'}>
+        {/* Nome do cliente — só aparece após a validação do telefone */}
         {buscaRealizada && (
-          <div>
+          <div className="min-w-0">
             <Label className="mb-1 block text-sm font-medium text-gray-700">Nome do cliente</Label>
             <div className="relative">
               <MdPerson
@@ -1262,13 +1262,13 @@ export function EntregaClienteSelector({
           </div>
         )}
 
-        {/* Telefone + busca — linha inteira antes da validação; coluna direita depois */}
-        <div className={buscaRealizada ? '' : 'w-full'}>
+        {/* Telefone + busca */}
+        <div className={buscaRealizada ? 'min-w-0' : 'w-full min-w-0'}>
           <Label className="mb-1 block text-sm font-medium text-gray-700">
             Telefone do cliente
           </Label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
+          <div className="flex min-w-0 gap-2">
+            <div className="relative min-w-0 flex-1">
               <MdPhone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input
                 ref={telefoneInputRef}

@@ -4,6 +4,7 @@ import { MdPerson } from 'react-icons/md'
 import type { AbaDetalhesPedido } from '../types'
 import { NOVO_PEDIDO_SHELL_PADDING_X_CLASS } from '../layout/novoPedidoShellLayout'
 import { PedidoDetalhesTabs } from './PedidoDetalhesTabs'
+import { useNovoPedidoCompacto } from '../hooks/useNovoPedidoCompacto'
 import { NovoPedidoStepper } from './NovoPedidoStepper'
 
 interface NovoPedidoHeaderProps {
@@ -33,6 +34,7 @@ export function NovoPedidoHeader({
   podeExibirAbaDadosEntrega,
   tipoInicioPedido,
 }: NovoPedidoHeaderProps) {
+  const compacto = useNovoPedidoCompacto()
   const deveMostrarAbas = currentStep === 4 && !isLoadingVenda
 
   const titulo = modoEdicaoProdutos
@@ -47,7 +49,7 @@ export function NovoPedidoHeader({
     <div className={`${NOVO_PEDIDO_SHELL_PADDING_X_CLASS} min-w-0 py-2`}>
       <div className="flex min-w-0 items-center justify-between gap-2">
         <h1 className="min-w-0 truncate text-lg font-semibold sm:text-2xl">{titulo}</h1>
-        {nomeUsuario ? (
+        {nomeUsuario && !compacto ? (
           <div className="flex min-w-0 max-w-[45%] items-center justify-end gap-1.5 text-sm">
             <MdPerson className="h-4 w-4 shrink-0 text-primary" aria-hidden />
             <span className="truncate font-semibold text-primary">{nomeUsuario}</span>
@@ -61,6 +63,7 @@ export function NovoPedidoHeader({
             currentStep={currentStep}
             modoVisualizacao={modoVisualizacao}
             tipoInicioPedido={tipoInicioPedido}
+            compacto={compacto}
           />
         </div>
       ) : null}
