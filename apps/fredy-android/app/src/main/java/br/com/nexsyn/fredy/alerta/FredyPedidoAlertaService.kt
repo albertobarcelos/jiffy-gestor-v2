@@ -8,8 +8,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -19,7 +17,7 @@ import br.com.nexsyn.fredy.MainActivity
 import br.com.nexsyn.fredy.R
 
 class FredyPedidoAlertaService : Service() {
-    private var player: MediaPlayer? = null
+    private lateinit var audio: PedidoNovoAudio
     private var alarmeAtivo = false
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -27,6 +25,7 @@ class FredyPedidoAlertaService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        audio = PedidoNovoAudio(this)
         garantirCanais()
         promoverForeground(
             notificacaoPresenca(),
@@ -81,32 +80,13 @@ class FredyPedidoAlertaService : Service() {
     }
 
     private fun tocarWav(loop: Boolean) {
-        pararPlayer()
-        val novo = MediaPlayer.create(this, R.raw.pedido_novo) ?: return
-        novo.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
-        novo.isLooping = loop
-        novo.setVolume(1f, 1f)
-        if (!loop) {
-            novo.setOnCompletionListener {
-                if (!alarmeAtivo) pararPlayer()
-            }
+        audio.tocar(loop) {
+            if (!alarmeAtivo) audio.parar()
         }
-        player = novo
-        novo.start()
     }
 
     private fun pararPlayer() {
-        runCatching {
-            player?.setOnCompletionListener(null)
-            if (player?.isPlaying == true) player?.stop()
-            player?.release()
-        }
-        player = null
+        if (::audio.isInitialized) audio.parar()
     }
 
     private fun adquirirWakeLock() {

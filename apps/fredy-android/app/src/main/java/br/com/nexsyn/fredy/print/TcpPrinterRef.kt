@@ -36,6 +36,18 @@ object TcpPrinterRefParser {
         }
     }
 
+    /** IPv4 literal, sem DNS — no 4G o resolver às vezes segura o connect. */
+    fun inetAddress(host: String): java.net.InetAddress {
+        if (ipv4Valido(host)) {
+            val partes = host.split('.')
+            return java.net.InetAddress.getByAddress(
+                host,
+                ByteArray(4) { i -> partes[i].toInt().toByte() },
+            )
+        }
+        return java.net.InetAddress.getByName(host)
+    }
+
     private fun portaValida(raw: String): Int? {
         val port = raw.toIntOrNull() ?: return null
         return port.takeIf { it in 1..65535 }

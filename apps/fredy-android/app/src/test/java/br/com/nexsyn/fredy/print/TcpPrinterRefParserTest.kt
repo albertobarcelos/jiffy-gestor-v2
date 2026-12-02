@@ -36,4 +36,11 @@ class TcpPrinterRefParserTest {
         assertNull(TcpPrinterRefParser.parse("EPSON TM-T20"))
         assertNull(TcpPrinterRefParser.parse("192.168.1.0001"))
     }
+
+    @Test
+    fun inetAddressIpv4NaoDependeDeDns() {
+        val addr = TcpPrinterRefParser.inetAddress("192.168.1.50")
+        assertEquals("192.168.1.50", addr.hostAddress)
+        assertEquals(false, addr.isLoopbackAddress)
+    }
 }

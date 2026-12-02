@@ -25,6 +25,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import br.com.nexsyn.fredy.alerta.FredyPedidoAlertaService
 import br.com.nexsyn.fredy.print.PrintJobParser
+import br.com.nexsyn.fredy.print.RedeLan
 import br.com.nexsyn.fredy.print.TcpPrintService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,9 @@ import java.net.URI
 
 class MainActivity : ComponentActivity() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val printService = TcpPrintService()
+    private val printService by lazy {
+        TcpPrintService(redesLan = { RedeLan.listarOuPedir(applicationContext) })
+    }
     private lateinit var webView: WebView
     private var ultimoTickHapticoMs = 0L
     private val pedirNotificacao = registerForActivityResult(
@@ -125,6 +128,10 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /**
+     * Única permissão runtime: notificação (Android 13+). Tocar WAV do app não pede
+     * READ_MEDIA_AUDIO nem microfone — esses diálogos não liberam o alarme.
+     */
     private fun pedirPermissaoNotificacaoOuIniciarPresenca() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
