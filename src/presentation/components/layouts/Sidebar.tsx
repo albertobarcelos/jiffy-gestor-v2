@@ -31,8 +31,6 @@ export function Sidebar() {
     if (
       pathname === '/relatorios-vendas' ||
       pathname?.startsWith('/relatorios-vendas/') ||
-      pathname === '/relatorios-produtos-vendidos' ||
-      pathname?.startsWith('/relatorios-produtos-vendidos/') ||
       pathname === '/vendas/relatorio-entregas' ||
       pathname?.startsWith('/vendas/relatorio-entregas/')
     ) {
@@ -137,7 +135,6 @@ export function Sidebar() {
         icon: '📊',
         children: [
           { name: 'Vendas PDV', path: '/relatorios-vendas', icon: '📄' },
-          { name: 'Produtos vendidos', path: '/relatorios-produtos-vendidos', icon: '🛒' },
           { name: 'Entregas', path: '/vendas/relatorio-entregas', icon: '🛵' },
         ],
       },
