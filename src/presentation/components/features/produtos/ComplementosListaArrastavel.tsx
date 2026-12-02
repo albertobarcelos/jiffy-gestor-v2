@@ -141,7 +141,8 @@ export function LinhaArrastavel({
     disabled,
   })
   const style = {
-    transform: CSS.Transform.toString(transform),
+    // Sem scaleX/scaleY: com a sublista aberta a linha fica mais alta e a escala estica o nome do grupo.
+    transform: CSS.Translate.toString(transform),
     transition,
   }
   const Tag = as
@@ -162,13 +163,31 @@ export function AlcaArraste({
   attributes,
   listeners,
   disabled = false,
-}: Pick<ArrasteControle, 'attributes' | 'listeners'> & { label: string; disabled?: boolean }) {
+  onBeforeDrag,
+}: Pick<ArrasteControle, 'attributes' | 'listeners'> & {
+  label: string
+  disabled?: boolean
+  /** Roda antes do sensor medir a linha — dá para recolher a sublista ainda no pointerdown. */
+  onBeforeDrag?: () => void
+}) {
   return (
     <button
       type="button"
       {...attributes}
       {...listeners}
       disabled={disabled}
+      onPointerDown={event => {
+        onBeforeDrag?.()
+        listeners?.onPointerDown?.(event)
+      }}
+      onTouchStart={event => {
+        onBeforeDrag?.()
+        listeners?.onTouchStart?.(event)
+      }}
+      onKeyDown={event => {
+        onBeforeDrag?.()
+        listeners?.onKeyDown?.(event)
+      }}
       className="flex shrink-0 cursor-grab touch-manipulation items-center rounded p-1 text-secondary-text active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30"
       title="Arraste para reordenar"
       style={{ touchAction: 'none' }}
