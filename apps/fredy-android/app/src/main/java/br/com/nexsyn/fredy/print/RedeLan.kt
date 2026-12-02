@@ -4,27 +4,9 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Wi-Fi e cabo. No Android, bind em IP local NÃO escolhe a interface (no Windows sim).
- * A forma estável é o [Network] da ConnectivityManager, inclusive via requestNetwork.
- */
+/** Wi-Fi e cabo já conectados. O socket que imprimiu usa a rede desta lista. */
 object RedeLan {
-    fun listarOuPedir(context: Context, esperaMs: Long = 2_500): List<Network> {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return emptyList()
-        val ja = listar(cm)
-        if (ja.isNotEmpty()) return ja
-        return listOfNotNull(
-            pedir(cm, NetworkCapabilities.TRANSPORT_WIFI, esperaMs),
-            pedir(cm, NetworkCapabilities.TRANSPORT_ETHERNET, esperaMs),
-        )
-    }
-
     fun listar(context: Context): List<Network> {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return emptyList()
@@ -51,29 +33,5 @@ object RedeLan {
         for (network in cm.allNetworks) considerar(network)
 
         return candidatos.entries.sortedBy { it.value }.map { it.key }
-    }
-
-    private fun pedir(cm: ConnectivityManager, transporte: Int, esperaMs: Long): Network? {
-        val latch = CountDownLatch(1)
-        val holder = AtomicReference<Network>()
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                holder.compareAndSet(null, network)
-                latch.countDown()
-            }
-        }
-        val pedido = NetworkRequest.Builder()
-            .addTransportType(transporte)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
-        return try {
-            cm.requestNetwork(pedido, callback)
-            latch.await(esperaMs, TimeUnit.MILLISECONDS)
-            holder.get()
-        } catch (_: Exception) {
-            null
-        } finally {
-            runCatching { cm.unregisterNetworkCallback(callback) }
-        }
     }
 }

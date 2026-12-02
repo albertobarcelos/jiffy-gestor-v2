@@ -2,8 +2,12 @@ package br.com.nexsyn.fredy
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.VibrationEffect
@@ -38,10 +42,20 @@ import java.net.URI
 class MainActivity : ComponentActivity() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val printService by lazy {
-        TcpPrintService(redesLan = { RedeLan.listarOuPedir(applicationContext) })
+        TcpPrintService(redesLan = { RedeLan.listar(applicationContext) })
     }
     private lateinit var webView: WebView
     private var ultimoTickHapticoMs = 0L
+    private var avisoNearby: AlertDialog? = null
+    private val pedirDispositivosPorPerto = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { resultado ->
+        if (resultado.values.all { it }) pedirConfirmacaoRedeSePrecisar()
+        else mostrarAvisoDispositivosPorPerto()
+    }
+    private val pedirConfirmacaoRede = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { pedirNotificacaoSePrecisar() }
     private val pedirNotificacao = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { iniciarPresenca() }
@@ -116,7 +130,7 @@ class MainActivity : ComponentActivity() {
             "FredyAndroid",
         )
 
-        pedirPermissaoNotificacaoOuIniciarPresenca()
+        pedirDispositivosPorPertoSePrecisar()
         webView.loadUrl(urlQuadro())
     }
 
@@ -129,10 +143,77 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Única permissão runtime: notificação (Android 13+). Tocar WAV do app não pede
-     * READ_MEDIA_AUDIO nem microfone — esses diálogos não liberam o alarme.
+     * O Android bloqueia a impressora na rede na instalação e só tira o bloqueio
+     * quando alguma permissão muda. O interruptor pode estar ligado e a rede seguir presa
+     * até desligar e ligar. Pedir de novo a permissão que ainda falta dispara essa mudança.
+     * Não trava a impressão se o cliente recusar.
      */
-    private fun pedirPermissaoNotificacaoOuIniciarPresenca() {
+    private fun pedirDispositivosPorPertoSePrecisar() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            pedirNotificacaoSePrecisar()
+            return
+        }
+        val faltando = permissoesRedeFaltando()
+        if (faltando.isEmpty()) {
+            pedirConfirmacaoRedeSePrecisar()
+            return
+        }
+        pedirDispositivosPorPerto.launch(faltando.toTypedArray())
+    }
+
+    private fun pedirConfirmacaoRedeSePrecisar() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !concedida(Manifest.permission.BLUETOOTH_CONNECT)) {
+            pedirConfirmacaoRede.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            return
+        }
+        pedirNotificacaoSePrecisar()
+    }
+
+    private fun permissoesRedeFaltando(): List<String> {
+        val faltando = ArrayList<String>()
+        if (!concedida(Manifest.permission.NEARBY_WIFI_DEVICES)) {
+            faltando.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+        if (permissaoExiste(PERMISSAO_REDE_LOCAL) && !concedida(PERMISSAO_REDE_LOCAL)) {
+            faltando.add(PERMISSAO_REDE_LOCAL)
+        }
+        return faltando
+    }
+
+    private fun concedida(permissao: String): Boolean {
+        return ContextCompat.checkSelfPermission(this, permissao) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun permissaoExiste(nome: String): Boolean {
+        return try {
+            packageManager.getPermissionInfo(nome, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    private fun mostrarAvisoDispositivosPorPerto() {
+        if (permissoesRedeFaltando().isEmpty() || avisoNearby?.isShowing == true) return
+        avisoNearby = AlertDialog.Builder(this)
+            .setTitle("Dispositivos por perto")
+            .setMessage(
+                "Para imprimir na Wi-Fi, permita Dispositivos por perto. " +
+                    "Se o aviso do Android não aparecer, abra Permissões e ligue essa opção.",
+            )
+            .setPositiveButton("Abrir configurações") { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    },
+                )
+            }
+            .setNegativeButton("Agora não") { _, _ -> pedirNotificacaoSePrecisar() }
+            .setOnDismissListener { avisoNearby = null }
+            .show()
+    }
+
+    private fun pedirNotificacaoSePrecisar() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
@@ -209,6 +290,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val PERMISSAO_REDE_LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
         private const val SCRIPT_MARCA_CASCO =
             "window.__JIFFY_FREDY_ANDROID__=true;window.__JIFFY_FLOW_KIOSK__=true;"
     }

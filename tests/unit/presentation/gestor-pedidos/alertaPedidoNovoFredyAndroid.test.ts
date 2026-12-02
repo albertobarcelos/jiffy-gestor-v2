@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { montarResumoNotificacaoPedidoNovo } from '@/src/presentation/gestor-pedidos/som/alertaPedidoNovoFredyAndroid'
 
 describe('montarResumoNotificacaoPedidoNovo', () => {
-  it('usa número e nome do cliente', () => {
+  it('usa número, nome curto, tipo, valor e canal como na lista', () => {
     expect(
       montarResumoNotificacaoPedidoNovo({
         numeroVenda: 42,
         clienteNome: 'Maria Silva',
+        tipoAtendimento: 'entrega',
+        valorFinal: 35.9,
+        origem: 'IFOOD',
       })
     ).toEqual({
-      titulo: 'Pedido nº 42',
-      texto: 'Maria Silva',
+      titulo: '42 · Maria S.',
+      texto: 'Entrega · R$ 35,90 · iFood',
     })
   })
 

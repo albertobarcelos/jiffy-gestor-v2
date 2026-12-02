@@ -6,8 +6,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 object TcpPrintErros {
-    fun alcance(host: String, port: Int, causa: Throwable?, dicaRede: String? = null): String {
-        val alvo = "$host:$port"
+    fun alcance(host: String, port: Int, causa: Throwable?): String {
         val detalhe = when (causa) {
             is SocketTimeoutException -> "Tempo esgotado."
             is NoRouteToHostException -> "Sem rota até a impressora."
@@ -16,10 +15,9 @@ object TcpPrintErros {
             else -> null
         }
         return buildString {
-            append("Não deu para alcançar $alvo.")
+            append("Não deu para alcançar $host:$port.")
             if (detalhe != null) append(" $detalhe")
-            if (!dicaRede.isNullOrBlank()) append(" $dicaRede")
-            append(" Confira o IP e a porta, e se o aparelho está na mesma Wi-Fi da impressora — não no 4G.")
+            append(" Confira o IP, a porta e a permissão Dispositivos por perto.")
         }
     }
 }

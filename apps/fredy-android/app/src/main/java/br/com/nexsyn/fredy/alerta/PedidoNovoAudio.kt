@@ -6,15 +6,21 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import br.com.nexsyn.fredy.R
 
 class PedidoNovoAudio(private val context: Context) {
+    private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
     private var foco: AudioFocusRequest? = null
+    private var repetir = false
+    private val repetirDepois = Runnable { repetirDoInicio() }
 
     fun tocar(loop: Boolean, aoTerminar: () -> Unit = {}) {
         parar()
+        repetir = loop
         val attrs = atributosAlarme()
         val am = context.getSystemService(AudioManager::class.java)
         if (am != null) {
@@ -32,10 +38,14 @@ class PedidoNovoAudio(private val context: Context) {
         try {
             novo.setAudioAttributes(attrs)
             novo.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            novo.isLooping = loop
+            novo.isLooping = false
             novo.setVolume(1f, 1f)
-            if (!loop) {
-                novo.setOnCompletionListener { aoTerminar() }
+            novo.setOnCompletionListener {
+                if (repetir) {
+                    handler.postDelayed(repetirDepois, PAUSA_ENTRE_REPETICOES_MS)
+                } else {
+                    aoTerminar()
+                }
             }
             novo.setOnErrorListener { _, what, extra ->
                 Log.w(TAG, "MediaPlayer erro what=$what extra=$extra")
@@ -54,6 +64,8 @@ class PedidoNovoAudio(private val context: Context) {
     }
 
     fun parar() {
+        repetir = false
+        handler.removeCallbacks(repetirDepois)
         runCatching {
             player?.setOnCompletionListener(null)
             player?.setOnErrorListener(null)
@@ -97,6 +109,15 @@ class PedidoNovoAudio(private val context: Context) {
         am.requestAudioFocus(null, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
     }
 
+    private fun repetirDoInicio() {
+        val atual = player ?: return
+        if (!repetir) return
+        runCatching {
+            atual.seekTo(0)
+            atual.start()
+        }
+    }
+
     private fun soltarFoco() {
         val am = context.getSystemService(AudioManager::class.java) ?: return
         val req = foco
@@ -108,5 +129,6 @@ class PedidoNovoAudio(private val context: Context) {
 
     companion object {
         private const val TAG = "FredyAlerta"
+        private const val PAUSA_ENTRE_REPETICOES_MS = 6_000L
     }
 }

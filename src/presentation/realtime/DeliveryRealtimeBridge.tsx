@@ -159,6 +159,9 @@ export function DeliveryRealtimeBridge() {
           montarResumoNotificacaoPedidoNovo({
             numeroVenda: card.numeroVenda,
             clienteNome: card.cliente?.nome,
+            tipoAtendimento: card.tipoAtendimento(),
+            valorFinal: card.valorFinal,
+            origem: card.origem,
           })
         )
       }
