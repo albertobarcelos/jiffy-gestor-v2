@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import type { LoginEmpresaSnapshot } from '@/src/domain/types/LoginEmpresaSnapshot'
 import {
-  filtrarEmpresasOcultandoSemDelivery,
+  filtrarEmpresasComDeliveryConfirmado,
   idsDeliveryPendentes,
   mesclarFlagsDelivery,
+  opcoesEmpresaKioskDoCache,
 } from '@/src/presentation/gestor-pedidos/kiosk/cacheEmpresasDeliveryKiosk'
 
-const emp = (id: string): LoginEmpresaSnapshot => ({
+const emp = (id: string, bloqueado = false): LoginEmpresaSnapshot => ({
   id,
   nomeFantasia: id,
   cnpj: '00',
-  bloqueado: false,
+  bloqueado,
 })
 
 describe('cacheEmpresasDeliveryKiosk', () => {
-  it('esconde só o que já sabemos sem delivery; desconhecido continua visível', () => {
+  it('só lista lojas já confirmadas com delivery', () => {
     const lista = [emp('a'), emp('b'), emp('c')]
     expect(
-      filtrarEmpresasOcultandoSemDelivery(lista, { b: false, a: true }).map(e => e.id)
-    ).toEqual(['a', 'c'])
+      filtrarEmpresasComDeliveryConfirmado(lista, { b: false, a: true }).map(e => e.id)
+    ).toEqual(['a'])
   })
 
   it('pede só ids ainda sem flag', () => {
@@ -30,5 +31,12 @@ describe('cacheEmpresasDeliveryKiosk', () => {
     expect(
       mesclarFlagsDelivery({ a: true }, ['b', 'c'], new Set(['c']))
     ).toEqual({ a: true, b: false, c: true })
+  })
+
+  it('no drop usa o cache e mantém a loja atual mesmo sem flag', () => {
+    const lista = [emp('atual'), emp('com'), emp('sem'), emp('bloq', true)]
+    expect(
+      opcoesEmpresaKioskDoCache(lista, { com: true, sem: false }, 'atual').map(e => e.id)
+    ).toEqual(['atual', 'com'])
   })
 })

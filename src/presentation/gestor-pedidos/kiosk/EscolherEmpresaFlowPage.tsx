@@ -72,16 +72,6 @@ export function EscolherEmpresaFlowPage() {
   )
 
   useEffect(() => {
-    if (!isRehydrated || listaPronta) return
-    const t = window.setTimeout(() => {
-      if (listaPronta) return
-      setErro('Não foi possível carregar as empresas. Entre novamente.')
-      setListaPronta(true)
-    }, 4000)
-    return () => window.clearTimeout(t)
-  }, [isRehydrated, listaPronta])
-
-  useEffect(() => {
     const t = window.setTimeout(() => setBusca(buscaInput.trim()), 300)
     return () => window.clearTimeout(t)
   }, [buscaInput])
@@ -91,8 +81,22 @@ export function EscolherEmpresaFlowPage() {
     if (doStore.length > 0) return doStore
     return lerEmpresasLoginFlow().filter(e => Boolean(e.id) && !e.bloqueado)
   }, [hubEmpresas])
-  const { visiveis: locaisDelivery } = useFlagsDeliveryKiosk(locais, userId)
+  const { visiveis: locaisDelivery, pronto: flagsProntas } = useFlagsDeliveryKiosk(
+    locais,
+    userId
+  )
   const lastId = lerUltimaEmpresaKiosk()?.empresaId ?? null
+
+  useEffect(() => {
+    if (!isRehydrated || listaPronta) return
+    if (locais.length > 0 && !flagsProntas) return
+    const t = window.setTimeout(() => {
+      if (listaPronta) return
+      setErro('Não foi possível carregar as empresas. Entre novamente.')
+      setListaPronta(true)
+    }, 4000)
+    return () => window.clearTimeout(t)
+  }, [flagsProntas, isRehydrated, listaPronta, locais.length])
 
   const aplicarListaLocal = useCallback(
     (termo: string, limite: number) => {
@@ -146,6 +150,11 @@ export function EscolherEmpresaFlowPage() {
     setNextOffset(0)
     if (locais.length > 0) {
       fonteRef.current = 'local'
+      if (!flagsProntas) {
+        setListaPronta(false)
+        setItems([])
+        return
+      }
       aplicarListaLocal(busca, PAGE_SIZE_EMPRESAS_FLOW)
       return
     }
@@ -153,12 +162,13 @@ export function EscolherEmpresaFlowPage() {
     setItems([])
     setListaPronta(false)
     void carregarDaApi(0, busca, false)
-  }, [aplicarListaLocal, busca, carregarDaApi, isRehydrated, locais.length])
+  }, [aplicarListaLocal, busca, carregarDaApi, flagsProntas, isRehydrated, locais.length])
 
   useEffect(() => {
     if (fonteRef.current !== 'local') return
+    if (!flagsProntas) return
     aplicarListaLocal(busca, visiveis)
-  }, [aplicarListaLocal, busca, visiveis])
+  }, [aplicarListaLocal, busca, flagsProntas, visiveis])
 
   const pagina = useMemo(() => items.filter(e => !e.bloqueado), [items])
 

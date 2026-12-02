@@ -12,7 +12,7 @@ class TcpPrintService(
 
     fun imprimir(job: PrintJob): Resultado {
         val dest = TcpPrinterRefParser.parse(job.printerName)
-            ?: return Resultado.erro("No Android a impressora precisa ser de rede (IP e porta 9100).")
+            ?: return Resultado.erro("No Android a impressora precisa ser de rede (IP e porta).")
 
         val agora = System.currentTimeMillis()
         limparVelhos(agora)

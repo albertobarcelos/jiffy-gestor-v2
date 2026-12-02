@@ -20,6 +20,7 @@ import { PedidoCarrinhoQtdStepper } from './PedidoCarrinhoQtdStepper'
 import {
   ACAO_REMOVER_CLASS,
   CARRINHO_PRODUTOS_GRID_CLASS,
+  COMPLEMENTO_CARRINHO_COMPACTO_DESNIVEL_CLASS,
   COMPLEMENTO_CARRINHO_NOME_DESLOCAMENTO_CLASS,
 } from './pedidoCarrinhoLayout'
 
@@ -55,7 +56,7 @@ export function PedidoCarrinhoLinhaComplemento({
     longPressComplementoTimeoutRef,
   } = useNovoPedidoUIContext()
 
-  const compKey = `comp-${index}-${complemento.grupoId}-${complemento.id}`
+  const compKey = `comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`
   const qtdCompKey = `qtd-${compKey}`
   const controle = controleQuantidadeComplementoNaLinha(
     produto.quantidade,
@@ -220,7 +221,7 @@ export function PedidoCarrinhoLinhaComplemento({
   if (compacto) {
     return (
       <div
-        className={`flex items-center gap-2 rounded px-2 py-1 ${fundoLinha} cursor-pointer`}
+        className={`flex items-center gap-2 ${COMPLEMENTO_CARRINHO_COMPACTO_DESNIVEL_CLASS} ${fundoLinha} cursor-pointer`}
         {...longPress}
       >
         <div className="shrink-0">{qtdStepper}</div>
@@ -266,12 +267,12 @@ export function PedidoCarrinhoLinhaComplemento({
         </span>
       </div>
       <div aria-hidden />
-      <div aria-hidden />
       <div className="min-w-0">
         <span className="block truncate px-1 text-right text-xs leading-tight tabular-nums text-gray-600">
           {formatarValorComplemento(complemento.valor, complemento.tipoImpactoPreco)}
         </span>
       </div>
+      <div aria-hidden />
       <div aria-hidden />
       {botaoRemover}
     </div>

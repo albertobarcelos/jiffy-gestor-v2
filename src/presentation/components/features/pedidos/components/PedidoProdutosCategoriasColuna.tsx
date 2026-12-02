@@ -1,5 +1,6 @@
 'use client'
 
+import { buscaCatalogoVendaAtiva } from '@/src/domain/policies/pedido/CatalogoVendaPolicy'
 import { DinamicIcon } from '@/src/shared/utils/iconRenderer'
 import { useFaixaChipsScroll } from '@/src/presentation/hooks/useFaixaChipsScroll'
 import { useNovoPedidoFormContext } from '../context/NovoPedidoFormContext'
@@ -25,7 +26,7 @@ export function PedidoProdutosCategoriasColuna({
     tipoInicioPedido,
   } = useNovoPedidoFormContext()
 
-  const emBusca = buscaProdutoTexto.length >= 2
+  const emBusca = buscaCatalogoVendaAtiva(buscaProdutoTexto)
   const faixa = variante === 'faixa'
   const faixaScroll = useFaixaChipsScroll('data-grupo-id', grupoSelecionadoId)
   const { toque, confirmarToque, estaTocado } = usePedidoToque()

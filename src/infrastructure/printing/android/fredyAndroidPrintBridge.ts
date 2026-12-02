@@ -5,6 +5,11 @@ import { erroImpressao, logImpressao } from '@/src/shared/utils/logImpressaoDeli
 
 export type FredyAndroidPonte = {
   imprimirJob: (json: string, callbackId: string) => void
+  vibrarLeve?: () => void
+  tocarSomPedidoNovo?: () => void
+  avisarPedidoNovo?: (titulo: string, texto: string) => void
+  iniciarAlarmePedidoNovo?: (titulo: string, texto: string) => void
+  pararAlarmePedidoNovo?: () => void
 }
 
 type JanelaComPonte = Window & {
@@ -17,7 +22,7 @@ const pendentes = new Map<string, (resultado: PrintDeliveryCupomResult) => void>
 const MSG_SEM_PONTE =
   'O Fredy neste aparelho não conseguiu falar com a impressora. Feche e abra o app de novo.'
 const MSG_SO_TCP =
-  'No Android a impressora precisa ser de rede (IP e porta 9100). Abra Configurações e informe o IP.'
+  'No Android a impressora precisa ser de rede (IP e porta). Abra Configurações e informe o IP e a porta.'
 const MSG_TIMEOUT = 'A impressora de rede não respondeu. Confira o IP e se ela está na mesma Wi-Fi.'
 
 function janela(): JanelaComPonte | null {

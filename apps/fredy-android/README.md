@@ -26,4 +26,4 @@ gestorUrl=http://10.0.2.2:5550
 
 ## Impressão
 
-O Gestor chama `window.FredyAndroid.imprimirJob(json, callbackId)`. O Kotlin renderiza ESC/POS e abre TCP na 9100. Tablet e impressora na mesma LAN.
+O Gestor chama `window.FredyAndroid.imprimirJob(json, callbackId)`. O Kotlin renderiza ESC/POS e abre TCP no IP e na porta do vínculo (`tcp://IP:PORTA`). Tablet e impressora na mesma LAN.

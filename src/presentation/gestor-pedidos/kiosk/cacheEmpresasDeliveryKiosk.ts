@@ -45,11 +45,28 @@ export function gravarFlagsDeliveryKiosk(userId: string | null, flags: FlagsDeli
   }
 }
 
-export function filtrarEmpresasOcultandoSemDelivery(
+/** Só lojas já confirmadas com delivery. Desconhecido não entra na lista. */
+export function filtrarEmpresasComDeliveryConfirmado(
   empresas: readonly LoginEmpresaSnapshot[],
   flags: FlagsDeliveryKiosk
 ): LoginEmpresaSnapshot[] {
-  return empresas.filter(empresa => flags[empresa.id] !== false)
+  return empresas.filter(empresa => flags[empresa.id] === true)
+}
+
+/**
+ * Drop da toolbar: cache local, sem sonda. A loja atual continua visível
+ * mesmo se a flag ainda não estiver gravada.
+ */
+export function opcoesEmpresaKioskDoCache(
+  empresas: readonly LoginEmpresaSnapshot[],
+  flags: FlagsDeliveryKiosk,
+  empresaAtualId: string | null
+): LoginEmpresaSnapshot[] {
+  return empresas.filter(empresa => {
+    if (!empresa.id || empresa.bloqueado) return false
+    if (empresaAtualId && empresa.id === empresaAtualId) return true
+    return flags[empresa.id] === true
+  })
 }
 
 export function idsDeliveryPendentes(

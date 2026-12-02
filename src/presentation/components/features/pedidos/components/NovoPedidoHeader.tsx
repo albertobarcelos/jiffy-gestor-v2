@@ -6,6 +6,7 @@ import { NOVO_PEDIDO_SHELL_PADDING_X_CLASS } from '../layout/novoPedidoShellLayo
 import { PedidoDetalhesTabs } from './PedidoDetalhesTabs'
 import { useNovoPedidoCompacto } from '../hooks/useNovoPedidoCompacto'
 import { NovoPedidoStepper } from './NovoPedidoStepper'
+import { PedidoDetalhesReimprimirCabecalho } from './detalhes/PedidoDetalhesReimprimirCabecalho'
 
 interface NovoPedidoHeaderProps {
   modoVisualizacao?: boolean
@@ -49,12 +50,15 @@ export function NovoPedidoHeader({
     <div className={`${NOVO_PEDIDO_SHELL_PADDING_X_CLASS} min-w-0 py-2`}>
       <div className="flex min-w-0 items-center justify-between gap-2">
         <h1 className="min-w-0 truncate text-lg font-semibold sm:text-2xl">{titulo}</h1>
-        {nomeUsuario && !compacto ? (
-          <div className="flex min-w-0 max-w-[45%] items-center justify-end gap-1.5 text-sm">
-            <MdPerson className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span className="truncate font-semibold text-primary">{nomeUsuario}</span>
-          </div>
-        ) : null}
+        <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
+          <PedidoDetalhesReimprimirCabecalho />
+          {nomeUsuario && !compacto ? (
+            <div className="flex min-w-0 max-w-[45%] items-center justify-end gap-1.5 text-sm">
+              <MdPerson className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              <span className="truncate font-semibold text-primary">{nomeUsuario}</span>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {mostrarStepper ? (

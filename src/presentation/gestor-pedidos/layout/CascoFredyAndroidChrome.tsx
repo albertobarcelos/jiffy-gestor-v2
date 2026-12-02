@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect } from 'react'
+import { obterPonteFredyAndroid } from '@/src/infrastructure/printing/android/fredyAndroidPrintBridge'
 import { useCascoFredyAndroid } from '@/src/presentation/gestor-pedidos/kiosk/useCascoFredyAndroid'
+import { instalarToqueHapticoFredyAndroid } from '@/src/presentation/gestor-pedidos/kiosk/toqueHapticoFredyAndroid'
 import { aplicarClasseCascoFredyNoDocumento } from './classeHtmlCascoFredyAndroid'
 
 /**
@@ -13,7 +15,12 @@ export function CascoFredyAndroidChrome() {
 
   useEffect(() => {
     aplicarClasseCascoFredyNoDocumento(ativo)
-    return () => aplicarClasseCascoFredyNoDocumento(false)
+    if (!ativo) return () => aplicarClasseCascoFredyNoDocumento(false)
+    const limparHaptico = instalarToqueHapticoFredyAndroid(obterPonteFredyAndroid())
+    return () => {
+      limparHaptico()
+      aplicarClasseCascoFredyNoDocumento(false)
+    }
   }, [ativo])
 
   return null

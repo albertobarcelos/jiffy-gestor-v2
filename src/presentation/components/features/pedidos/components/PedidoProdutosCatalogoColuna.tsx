@@ -83,7 +83,7 @@ export function PedidoProdutosCatalogoColuna({
             </Label>
             {isLoadingCatalogo ? (
               <PedidoCatalogoGradeSkeleton compacto={compacto} />
-            ) : !emBusca && produtosError ? (
+            ) : produtosError ? (
               <div className="flex flex-1 items-center justify-center py-4 text-center text-red-500">
                 Erro ao carregar produtos:{' '}
                 {produtosError instanceof Error ? produtosError.message : 'Erro desconhecido'}

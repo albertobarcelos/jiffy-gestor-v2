@@ -53,9 +53,9 @@ export function PedidoProdutosCarrinhoColuna({ compacto = false }: { compacto?: 
       >
         <div className="scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain rounded-lg border bg-gray-50">
           {produtos.length > 0 ? (
-            <div className={compacto ? 'p-1.5 pb-4' : 'p-2'}>
+            <div className={compacto ? 'p-1 pb-4' : 'p-2'}>
               {compacto ? null : <PedidoCarrinhoCabecalho />}
-              <div className={compacto ? 'space-y-2' : 'space-y-1'}>
+              <div className="space-y-1">
                 {produtos.map((produto, index) => (
                   <PedidoCarrinhoLinhaProduto
                     key={index}

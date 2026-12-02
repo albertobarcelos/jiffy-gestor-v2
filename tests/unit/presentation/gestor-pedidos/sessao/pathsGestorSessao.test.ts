@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   mesmaRotaLocal,
   pathHubComSinalGestor,
+  pathLoginComSinalGestor,
   pathWhatsAppKiosk,
 } from '@/src/presentation/gestor-pedidos/sessao/pathsGestorSessao'
 
@@ -38,6 +39,26 @@ describe('pathHubComSinalGestor', () => {
     expect(pathHubComSinalGestor({ hasTauri: false, search: '?gestor' })).toBe(
       '/pedidos/empresas?gestor'
     )
+  })
+})
+
+describe('pathLoginComSinalGestor', () => {
+  it('no ERP web vai a /login', () => {
+    expect(pathLoginComSinalGestor({ hasTauri: false, search: '', pathname: '/minhas-empresas' })).toBe(
+      '/login'
+    )
+  })
+
+  it('no Fredy e na lista do kiosk vai a /login?gestor', () => {
+    expect(pathLoginComSinalGestor({ hasTauri: true, search: '' })).toBe('/login?gestor')
+    expect(pathLoginComSinalGestor({ hasTauri: false, search: '?gestor' })).toBe('/login?gestor')
+    expect(
+      pathLoginComSinalGestor({
+        hasTauri: false,
+        search: '',
+        pathname: '/pedidos/empresas',
+      })
+    ).toBe('/login?gestor')
   })
 })
 

@@ -5,7 +5,7 @@ import type { LoginEmpresaSnapshot } from '@/src/domain/types/LoginEmpresaSnapsh
 import { ensureHubBearerToken } from '@/src/presentation/utils/ensureHubBearerToken'
 import { fetchIdsEmpresasComDelivery } from './empresasAcessoApi'
 import {
-  filtrarEmpresasOcultandoSemDelivery,
+  filtrarEmpresasComDeliveryConfirmado,
   gravarFlagsDeliveryKiosk,
   idsDeliveryPendentes,
   lerFlagsDeliveryKiosk,
@@ -13,17 +13,16 @@ import {
   type FlagsDeliveryKiosk,
 } from './cacheEmpresasDeliveryKiosk'
 
-const ATRASO_IDLE_MS = 2500
-
 /**
- * Filtro leve: cache local na hora, rede só para ids ainda desconhecidos
- * (depois do quadro assentar, ou quando o utilizador abre a troca).
+ * Lista do kiosk: cache na hora; se faltar flag, loading + uma sonda
+ * (no máximo um punhado de lojas). Sem mostrar e depois esconder.
  */
 export function useFlagsDeliveryKiosk(
   empresas: readonly LoginEmpresaSnapshot[],
   userId: string | null
 ) {
   const [flags, setFlags] = useState<FlagsDeliveryKiosk>(() => lerFlagsDeliveryKiosk(userId))
+  const [falhou, setFalhou] = useState(false)
   const empresasRef = useRef(empresas)
   empresasRef.current = empresas
   const flagsRef = useRef(flags)
@@ -32,11 +31,17 @@ export function useFlagsDeliveryKiosk(
 
   useEffect(() => {
     setFlags(lerFlagsDeliveryKiosk(userId))
+    setFalhou(false)
   }, [userId])
 
-  const visiveis = useMemo(
-    () => filtrarEmpresasOcultandoSemDelivery(empresas, flags),
+  const pendentes = useMemo(
+    () => idsDeliveryPendentes(empresas, flags),
     [empresas, flags]
+  )
+  const pronto = empresas.length === 0 || pendentes.length === 0 || falhou
+  const visiveis = useMemo(
+    () => (pronto ? filtrarEmpresasComDeliveryConfirmado(empresas, flags) : []),
+    [empresas, flags, pronto]
   )
 
   const confirmarPendentes = useCallback(async () => {
@@ -46,14 +51,18 @@ export function useFlagsDeliveryKiosk(
     emCursoRef.current = true
     try {
       const bearer = (await ensureHubBearerToken())?.token ?? null
-      if (!bearer) return
+      if (!bearer) {
+        setFalhou(true)
+        return
+      }
       const comDelivery = await fetchIdsEmpresasComDelivery({ bearer, ids: missing })
       const next = mesclarFlagsDelivery(flagsRef.current, missing, comDelivery)
       flagsRef.current = next
       setFlags(next)
       gravarFlagsDeliveryKiosk(userId, next)
+      setFalhou(false)
     } catch {
-      /* mantém o que já está visível */
+      setFalhou(true)
     } finally {
       emCursoRef.current = false
     }
@@ -61,11 +70,8 @@ export function useFlagsDeliveryKiosk(
 
   useEffect(() => {
     if (idsDeliveryPendentes(empresas, flags).length === 0) return
-    const t = window.setTimeout(() => {
-      void confirmarPendentes()
-    }, ATRASO_IDLE_MS)
-    return () => window.clearTimeout(t)
+    void confirmarPendentes()
   }, [confirmarPendentes, empresas, flags])
 
-  return { visiveis, confirmarPendentes }
+  return { visiveis, pronto, confirmarPendentes }
 }

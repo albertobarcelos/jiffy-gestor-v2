@@ -183,10 +183,13 @@ export function PedidoCarrinhoLinhaProduto({
   const descLabel = formatarDescontoAcrescimo(produto)
 
   if (compacto) {
+    const temComplementos = produto.complementos.length > 0
     return (
-      <div className="space-y-0">
+      <div className={`overflow-hidden rounded-lg border border-gray-100 ${fundoLinha}`}>
         <div
-          className={`flex items-start gap-2 rounded-lg border border-gray-100 p-2 ${fundoLinha} cursor-pointer`}
+          className={`flex cursor-pointer items-start gap-2 px-2 pt-1.5 ${
+            temComplementos ? 'pb-0' : 'pb-1.5'
+          }`}
           {...longPress}
         >
           <div className="shrink-0 pt-0.5">{qtdStepper}</div>
@@ -204,7 +207,7 @@ export function PedidoCarrinhoLinhaProduto({
               {produto.nome}
             </span>
             <p className="mt-0.5 truncate text-[11px] text-gray-500">
-              {[unidLabel, descLabel, permiteAlterarPreco ? null : valorUnitarioExibicao]
+              {[unidLabel, permiteAlterarPreco ? null : valorUnitarioExibicao, descLabel]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -286,7 +289,7 @@ export function PedidoCarrinhoLinhaProduto({
               />
             ) : null}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
+          <div className="flex shrink-0 flex-col items-end">
             <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-gray-900">
               R$ {formatarNumeroComMilhar(totalProdutoComComplementos)}
             </span>
@@ -338,21 +341,25 @@ export function PedidoCarrinhoLinhaProduto({
           </div>
         </div>
         {produto.observacao?.trim() ? (
-          <p className={`break-words px-2 pb-1 text-[11px] leading-tight text-gray-500 ${fundoLinha}`}>
+          <p className="break-words px-2 pb-1 text-[11px] leading-tight text-gray-500">
             Obs: {produto.observacao.trim()}
           </p>
         ) : null}
-        {produto.complementos.map((complemento, compIndex) => (
-          <PedidoCarrinhoLinhaComplemento
-            key={`comp-${index}-${complemento.grupoId}-${complemento.id}`}
-            produto={produto}
-            index={index}
-            complemento={complemento}
-            compIndex={compIndex}
-            unidadeMedida={unidadeMedida}
-            compacto
-          />
-        ))}
+        {temComplementos ? (
+          <div className="pb-1">
+            {produto.complementos.map((complemento, compIndex) => (
+              <PedidoCarrinhoLinhaComplemento
+                key={`comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`}
+                produto={produto}
+                index={index}
+                complemento={complemento}
+                compIndex={compIndex}
+                unidadeMedida={unidadeMedida}
+                compacto
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
     )
   }
@@ -381,11 +388,6 @@ export function PedidoCarrinhoLinhaProduto({
         <div>
           <span className="block text-center text-xs text-gray-600">
             {formatarUnidadeMedidaProdutoExibicao(unidadeMedida)}
-          </span>
-        </div>
-        <div>
-          <span className="block truncate text-right text-xs text-gray-600">
-            {formatarDescontoAcrescimo(produto)}
           </span>
         </div>
         <div className="min-w-0">
@@ -490,6 +492,11 @@ export function PedidoCarrinhoLinhaProduto({
           )}
         </div>
         <div>
+          <span className="block truncate text-right text-xs text-gray-600">
+            {formatarDescontoAcrescimo(produto)}
+          </span>
+        </div>
+        <div>
           <span className="block whitespace-nowrap px-1 text-right text-xs font-semibold tabular-nums text-gray-900">
             R$ {formatarNumeroComMilhar(totalProdutoComComplementos)}
           </span>
@@ -563,7 +570,7 @@ export function PedidoCarrinhoLinhaProduto({
 
       {produto.complementos.map((complemento, compIndex) => (
         <PedidoCarrinhoLinhaComplemento
-          key={`comp-${index}-${complemento.grupoId}-${complemento.id}`}
+          key={`comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`}
           produto={produto}
           index={index}
           complemento={complemento}

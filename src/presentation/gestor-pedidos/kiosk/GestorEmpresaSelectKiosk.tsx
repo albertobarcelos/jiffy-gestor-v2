@@ -13,6 +13,10 @@ import { entrarEmpresaGestorNaAba } from '@/src/presentation/gestor-pedidos/sess
 import { estaNaMesmaRotaLocal } from '@/src/presentation/gestor-pedidos/sessao/pathsGestorSessao'
 import { parseEmpresaSlugFromPath } from '@/src/shared/utils/gestaoRoutes'
 import { resolverEmpresaInicialKiosk } from './ultimaEmpresaKiosk'
+import {
+  lerFlagsDeliveryKiosk,
+  opcoesEmpresaKioskDoCache,
+} from './cacheEmpresasDeliveryKiosk'
 
 /**
  * Só o casco Windows (`?gestor` / Tauri). O ERP web continua a escolher empresa no hub.
@@ -29,8 +33,13 @@ export function GestorEmpresaSelectKiosk() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
 
   const opcoes = useMemo(
-    () => (hubEmpresas ?? []).filter(e => Boolean(e.id) && !e.bloqueado),
-    [hubEmpresas]
+    () =>
+      opcoesEmpresaKioskDoCache(
+        hubEmpresas ?? [],
+        lerFlagsDeliveryKiosk(userId),
+        empresaId
+      ),
+    [empresaId, hubEmpresas, userId]
   )
 
   const selecionada = opcoes.find(e => e.id === empresaId)
