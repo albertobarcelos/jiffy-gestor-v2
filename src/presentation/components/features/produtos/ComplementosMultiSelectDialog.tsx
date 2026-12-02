@@ -9,6 +9,7 @@ import {
   forwardRef,
   useImperativeHandle,
 } from 'react'
+import { flushSync } from 'react-dom'
 import {
   Dialog,
   DialogContent,
@@ -960,6 +961,18 @@ export const ComplementosMultiSelectDialog = forwardRef<
     })
   }, [])
 
+  /** Fecha a sublista antes do sensor medir a linha, senão a altura impede passar o último grupo. */
+  const recolherGrupoAntesDeArrastar = useCallback((grupoId: string) => {
+    flushSync(() => {
+      setExpandedGrupoIds(prev => {
+        if (!prev.has(grupoId)) return prev
+        const next = new Set(prev)
+        next.delete(grupoId)
+        return next
+      })
+    })
+  }, [])
+
   /** Complementos do grupo: no snapshot do menu o GET não traz a lista aninhada. */
   useEffect(() => {
     for (const grupoId of expandedGrupoIds) {
@@ -1889,6 +1902,11 @@ export const ComplementosMultiSelectDialog = forwardRef<
                               attributes={arrasteGrupo.attributes}
                               listeners={arrasteGrupo.listeners}
                               disabled={reordenandoChave !== null}
+                              onBeforeDrag={
+                                expandido
+                                  ? () => recolherGrupoAntesDeArrastar(grupo.id)
+                                  : undefined
+                              }
                             />
                           ) : null}
                           <button
