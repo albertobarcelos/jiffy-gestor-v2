@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiClient, ApiError } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 const upstreamLogoPath = '/api/v1/empresas/me/logo-impressao'
 
@@ -26,10 +27,10 @@ export async function GET(request: NextRequest) {
 
     const upstream = await fetch(`${base}${upstreamLogoPath}`, {
       method: 'GET',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         Authorization: `Bearer ${validation.tokenInfo.token}`,
         Accept: 'image/png,*/*',
-      },
+      }),
     })
 
     if (upstream.status === 404) {
@@ -76,9 +77,9 @@ export async function DELETE(request: NextRequest) {
 
     const upstream = await fetch(`${base}${upstreamLogoPath}`, {
       method: 'DELETE',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         Authorization: `Bearer ${validation.tokenInfo.token}`,
-      },
+      }),
     })
 
     if (upstream.status === 204 || upstream.status === 404) {

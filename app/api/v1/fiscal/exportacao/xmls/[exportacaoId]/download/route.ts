@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiError } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 type RouteContext = { params: Promise<{ exportacaoId: string }> }
 
@@ -26,10 +27,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
     const response = await fetch(url, {
       method: 'GET',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         Authorization: `Bearer ${tokenInfo.token}`,
         Accept: 'application/json, */*',
-      },
+      }),
       redirect: 'manual',
     })
 

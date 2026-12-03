@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiError } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 /**
  * GET /api/importacao/modelo
@@ -27,10 +28,10 @@ export async function GET(request: NextRequest) {
     // (não podemos usar ApiClient pois ele espera JSON, e aqui precisamos de blob)
     const response = await fetch(`${baseUrl}/api/v1/importacao/modelo`, {
       method: 'GET',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         Authorization: `Bearer ${tokenInfo.token}`,
         Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      },
+      }),
     })
 
     if (!response.ok) {

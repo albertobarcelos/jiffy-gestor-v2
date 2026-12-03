@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getTokenInfo } from '@/src/shared/utils/getTokenInfo'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 // ✅ Arquitetura correta: Frontend → Next.js API Route → jiffy-backend → App-Services → FiscalGateway → FiscalService
 // Produtos fiscais são gerenciados pelos App-Services de produto no jiffy-backend
@@ -26,9 +27,9 @@ export async function GET(req: NextRequest) {
     // ✅ Arquitetura correta: Frontend → Next.js API Route → jiffy-backend → App-Services → FiscalGateway → FiscalService
     const response = await fetch(`${BACKEND_URL}/api/v1/fiscal/produtos-fiscais`, {
       method: 'GET',
-      headers: {
+      headers: headersInitProxyJiffy(req, {
         Authorization: `Bearer ${tokenInfo.token}`,
-      },
+      }),
     })
 
     console.error('[PRODUTOS-FISCAIS] 📥 Fiscal service respondeu:', response.status)
@@ -115,10 +116,10 @@ export async function POST(req: NextRequest) {
     // ✅ Arquitetura correta: Frontend → Next.js API Route → jiffy-backend → App-Services → FiscalGateway → FiscalService
     const response = await fetch(`${BACKEND_URL}/api/v1/fiscal/produtos-fiscais`, {
       method: 'POST',
-      headers: {
+      headers: headersInitProxyJiffy(req, {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${tokenInfo.token}`,
-      },
+      }),
       body: JSON.stringify(body),
     })
 

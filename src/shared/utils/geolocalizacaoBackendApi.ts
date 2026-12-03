@@ -107,9 +107,16 @@ async function fetchGeolocalizacaoBackend(
   signal?: AbortSignal
 ): Promise<{ ok: true; data: unknown } | { ok: false; status: number; data: unknown }> {
   const url = `${baseUrlGeolocalizacaoBackend()}${path}?${params.toString()}`
+  const headers = new Headers({ Accept: 'application/json' })
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const { aplicarHeadersProxyJiffy } = await import(
+      '@/src/infrastructure/api/headersProxyJiffy'
+    )
+    aplicarHeadersProxyJiffy(headers)
+  }
   const response = await fetch(url, {
     method: 'GET',
-    headers: { Accept: 'application/json' },
+    headers,
     signal,
   })
   const data = await response.json().catch(() => ({}))
