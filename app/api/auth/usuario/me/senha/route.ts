@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiError } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 import { senhaGestorEhValida, SENHA_GESTOR_MENSAGEM_ERRO } from '@/src/shared/utils/senhaGestorRules'
 
 const bodySchema = z
@@ -45,10 +46,10 @@ export async function PATCH(request: NextRequest) {
 
     const upstream = await fetch(`${apiUrl}/api/v1/usuarios/me/senha`, {
       method: 'PATCH',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
-      },
+      }),
       body: JSON.stringify({ password: parsed.data.password }),
     })
 

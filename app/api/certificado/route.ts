@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getTokenInfo } from '@/src/shared/utils/getTokenInfo'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_EXTERNAL_API_BASE_URL
 
@@ -45,10 +46,10 @@ export async function POST(req: NextRequest) {
     // Enviar para o jiffy-backend
     const response = await fetch(`${BACKEND_URL}/api/v1/fiscal/certificados`, {
       method: 'POST',
-      headers: {
+      headers: headersInitProxyJiffy(req, {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${tokenInfo.token}`,
-      },
+      }),
       body: JSON.stringify(requestBody),
     })
 
@@ -122,9 +123,9 @@ export async function GET(req: NextRequest) {
 
     const response = await fetch(`${BACKEND_URL}/api/v1/fiscal/certificados/me`, {
       method: 'GET',
-      headers: {
+      headers: headersInitProxyJiffy(req, {
         Authorization: `Bearer ${tokenInfo.token}`,
-      },
+      }),
     })
 
     // Tratar "nenhum certificado encontrado" como sucesso (data: null)
@@ -219,9 +220,9 @@ export async function DELETE(req: NextRequest) {
       `${BACKEND_URL}/api/v1/fiscal/certificados/me`,
       {
         method: 'DELETE',
-        headers: {
+        headers: headersInitProxyJiffy(req, {
           Authorization: `Bearer ${tokenInfo.token}`,
-        },
+        }),
       }
     )
 

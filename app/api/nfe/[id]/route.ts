@@ -1,5 +1,6 @@
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { NextRequest, NextResponse } from 'next/server'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 /**
  * GET /api/nfe/[id]
@@ -44,9 +45,9 @@ export async function GET(
 
     const response = await fetch(url, {
       method: 'GET',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         Authorization: `Bearer ${tokenInfo.token}`,
-      },
+      }),
     })
 
     if (!response.ok) {

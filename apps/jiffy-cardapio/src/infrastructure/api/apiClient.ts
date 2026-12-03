@@ -111,9 +111,26 @@ export class ApiClient {
     const isFormData =
       typeof FormData !== 'undefined' && options.body instanceof FormData
 
-    const defaultHeaders: HeadersInit = {
-      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-      Accept: 'application/json',
+    const requestHeaders = new Headers()
+    if (!isFormData) {
+      requestHeaders.set('Content-Type', 'application/json')
+    }
+    requestHeaders.set('Accept', 'application/json')
+    if (options.headers) {
+      new Headers(options.headers).forEach((value, key) => {
+        requestHeaders.set(key, value)
+      })
+    }
+    if (typeof process !== 'undefined' && process.versions?.node) {
+      const { aplicarHeadersProxyJiffyNoServidor } = await import(
+        '@/src/infrastructure/api/headersProxyJiffy'
+      )
+      const nextRevalidate = (
+        options as RequestInit & { next?: { revalidate?: number | false } }
+      ).next?.revalidate
+      await aplicarHeadersProxyJiffyNoServidor(requestHeaders, {
+        skipIpDoContexto: nextRevalidate !== undefined,
+      })
     }
 
     // Timeout de 30 segundos para evitar espera indefinida se backend externo estiver lento
@@ -137,10 +154,7 @@ export class ApiClient {
         // Default no-store: rotas autenticadas não podem compartilhar cache entre empresas.
         // GET público (catálogo) passa `next.revalidate` — a URL já inclui o slug.
         ...(next ? { next } : { cache: options.cache ?? 'no-store' }),
-        headers: {
-          ...defaultHeaders,
-          ...options.headers,
-        },
+        headers: requestHeaders,
         // Só adicionar signal se não houver um já definido
         ...(controller ? { signal: controller.signal } : {}),
       })
