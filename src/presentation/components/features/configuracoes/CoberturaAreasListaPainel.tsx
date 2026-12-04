@@ -2,6 +2,7 @@
 
 import { MdDeleteOutline } from 'react-icons/md'
 import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
+import type { AreaRascunhoCriacaoCobertura } from '@/src/presentation/components/features/configuracoes/coberturaAreasDraft'
 import { CampoPrazoInline } from '@/src/presentation/components/features/configuracoes/CampoPrazoInline'
 import { CampoTaxaInline } from '@/src/presentation/components/features/configuracoes/CampoTaxaInline'
 import { CoberturaBotaoSalvarTaxasLote } from '@/src/presentation/components/features/configuracoes/CoberturaBotaoSalvarTaxasLote'
@@ -12,6 +13,7 @@ import type { DestaqueCobertura } from '@/src/shared/utils/coberturaMapaDestaque
 
 export type CoberturaAreasListaPainelProps = {
   areas: AreaEntregaDTO[]
+  rascunhos: AreaRascunhoCriacaoCobertura[]
   carregando: boolean
   salvando: boolean
   salvandoLote: boolean
@@ -26,6 +28,11 @@ export type CoberturaAreasListaPainelProps = {
   onPrazoChange: (areaId: string, value: string) => void
   onToggleAtivo: (areaId: string, ativo: boolean) => void
   onSalvarNome: (area: AreaEntregaDTO, nome: string) => Promise<void>
+  onNomeRascunhoChange: (id: string, nome: string) => void
+  onTaxaRascunhoChange: (id: string, valorTaxa: string) => void
+  onPrazoRascunhoChange: (id: string, tempoEntrega: string) => void
+  onAtivoRascunhoChange: (id: string, ativo: boolean) => void
+  onExcluirRascunho: (id: string) => void
   onExcluir: (area: AreaEntregaDTO) => void
   onSalvarLote: () => void
   onDestacar: (destaque: DestaqueCobertura | null) => void
@@ -33,6 +40,7 @@ export type CoberturaAreasListaPainelProps = {
 
 export function CoberturaAreasListaPainel({
   areas,
+  rascunhos,
   carregando,
   salvando,
   salvandoLote,
@@ -47,6 +55,11 @@ export function CoberturaAreasListaPainel({
   onPrazoChange,
   onToggleAtivo,
   onSalvarNome,
+  onNomeRascunhoChange,
+  onTaxaRascunhoChange,
+  onPrazoRascunhoChange,
+  onAtivoRascunhoChange,
+  onExcluirRascunho,
   onExcluir,
   onSalvarLote,
   onDestacar,
@@ -71,13 +84,61 @@ export function CoberturaAreasListaPainel({
           </div>
         ) : (
           <>
-            {areas.length === 0 ? (
+            {areas.length === 0 && rascunhos.length === 0 ? (
               <p className="p-4 text-center text-xs text-secondary-text">
                 Nenhuma área salva. Use o polígono ou o círculo à direita. A área pode ficar fora do
                 raio e tem nome e taxa próprios.
               </p>
             ) : (
               <div>
+                {rascunhos.map((rascunho, index) => (
+                  <div
+                    key={rascunho.id}
+                    className="grid grid-cols-[minmax(3.2rem,0.9fr)_minmax(3.1rem,1fr)_minmax(2.6rem,0.8fr)_1.4rem_auto] items-center gap-1 bg-primary/5 px-3 py-2 text-sm"
+                  >
+                    <input
+                      aria-label="Nome da área nova"
+                      value={rascunho.nome}
+                      disabled={salvando}
+                      onChange={event => onNomeRascunhoChange(rascunho.id, event.target.value)}
+                      className="w-full min-w-0 rounded-md border border-gray-200 bg-white px-1 py-1 text-xs text-primary-text outline-none focus:border-primary disabled:opacity-50"
+                    />
+                    <CampoTaxaInline
+                      label={`Taxa da área nova ${rascunho.nome.trim() || rascunho.id}`}
+                      value={rascunho.valorTaxa}
+                      disabled={salvando}
+                      autoFocus={index === rascunhos.length - 1}
+                      onChange={value => onTaxaRascunhoChange(rascunho.id, value)}
+                    />
+                    <CampoPrazoInline
+                      label={`Prazo da área nova ${rascunho.nome.trim() || rascunho.id}`}
+                      value={rascunho.tempoEntrega}
+                      disabled={salvando}
+                      onChange={value => onPrazoRascunhoChange(rascunho.id, value)}
+                    />
+                    <JiffyIconSwitch
+                      checked={rascunho.ativo}
+                      onChange={e => onAtivoRascunhoChange(rascunho.id, e.target.checked)}
+                      disabled={salvando}
+                      size="xs"
+                      inputProps={{
+                        'aria-label': `Ativar área ${rascunho.nome.trim() || 'nova'}`,
+                      }}
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onExcluirRascunho(rascunho.id)}
+                        disabled={salvando}
+                        className="rounded-lg p-1.5 text-secondary-text hover:bg-red-50 hover:text-red-600"
+                        aria-label="Descartar área nova"
+                        title="Descartar área nova"
+                      >
+                        <MdDeleteOutline className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
                 {areas.map(area => (
                   <div
                     key={area.id}

@@ -37,13 +37,74 @@ describe('montarSalvarAreasCobertura', () => {
       prazosAreaDraft: {},
       ativosAreaDraft: {},
       geometriasAreaDraft: {},
-      areasCriacaoDraft: [{ id: 'r1', paths, forma: 'circulo' }],
+      areasCriacaoDraft: [
+        {
+          id: 'r1',
+          paths,
+          forma: 'circulo',
+          nome: 'Centro',
+          valorTaxa: '12,50',
+          tempoEntrega: '30',
+          ativo: true,
+        },
+      ],
     })
     expect(resultado.ok).toBe(true)
     if (!resultado.ok) return
     expect(resultado.patches).toHaveLength(0)
     expect(resultado.criacoes).toHaveLength(1)
     expect(resultado.criacoes[0].area.type).toBe('Polygon')
+    expect(resultado.criacoes[0].nome).toBe('Centro')
+    expect(resultado.criacoes[0].valorTaxa).toBe(12.5)
+    expect(resultado.criacoes[0].tempoEntregaInMinutes).toBe(30)
+    expect(resultado.criacoes[0].ativo).toBe(true)
+  })
+
+  it('exige nome e taxa no rascunho antes de criar', () => {
+    const paths = pathsDeCirculo({ lat: -23.55, lng: -46.63 }, 400)
+    const semNome = montarSalvarAreasCobertura({
+      areas: [],
+      taxasAreaDraft: {},
+      prazosAreaDraft: {},
+      ativosAreaDraft: {},
+      geometriasAreaDraft: {},
+      areasCriacaoDraft: [
+        {
+          id: 'r1',
+          paths,
+          forma: 'poligono',
+          nome: '  ',
+          valorTaxa: '8',
+          tempoEntrega: '45',
+          ativo: true,
+        },
+      ],
+    })
+    expect(semNome.ok).toBe(false)
+    if (semNome.ok) return
+    expect(semNome.erro).toMatch(/nome/i)
+
+    const semTaxa = montarSalvarAreasCobertura({
+      areas: [],
+      taxasAreaDraft: {},
+      prazosAreaDraft: {},
+      ativosAreaDraft: {},
+      geometriasAreaDraft: {},
+      areasCriacaoDraft: [
+        {
+          id: 'r1',
+          paths,
+          forma: 'poligono',
+          nome: 'Norte',
+          valorTaxa: '',
+          tempoEntrega: '45',
+          ativo: true,
+        },
+      ],
+    })
+    expect(semTaxa.ok).toBe(false)
+    if (semTaxa.ok) return
+    expect(semTaxa.erro).toMatch(/taxa/i)
   })
 
   it('rejeita taxa inválida', () => {
@@ -65,8 +126,24 @@ describe('removerDraftCriacaoPorId', () => {
   it('remove só o rascunho persistido', () => {
     const paths = pathsDeCirculo({ lat: -23.55, lng: -46.63 }, 400)
     const drafts = [
-      { id: 'r1', paths, forma: 'circulo' as const },
-      { id: 'r2', paths, forma: 'poligono' as const },
+      {
+        id: 'r1',
+        paths,
+        forma: 'circulo' as const,
+        nome: '',
+        valorTaxa: '',
+        tempoEntrega: '45',
+        ativo: true,
+      },
+      {
+        id: 'r2',
+        paths,
+        forma: 'poligono' as const,
+        nome: '',
+        valorTaxa: '',
+        tempoEntrega: '45',
+        ativo: false,
+      },
     ]
     expect(removerDraftCriacaoPorId(drafts, 'r1').map(d => d.id)).toEqual(['r2'])
   })

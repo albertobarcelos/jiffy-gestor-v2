@@ -1258,6 +1258,7 @@ export function CoberturaDeliveryTab() {
             ) : painelAba === 'areas' ? (
               <CoberturaAreasListaPainel
                 areas={areas}
+                rascunhos={areasPainel.areasCriacaoDraft}
                 carregando={areasQuery.isPending}
                 salvando={salvando}
                 salvandoLote={areasPainel.salvandoLoteAreas}
@@ -1276,6 +1277,11 @@ export function CoberturaDeliveryTab() {
                 }
                 onToggleAtivo={areasPainel.handleToggleAreaAtivo}
                 onSalvarNome={areasPainel.handleSalvarNomeArea}
+                onNomeRascunhoChange={areasPainel.handleNomeRascunhoChange}
+                onTaxaRascunhoChange={areasPainel.handleTaxaRascunhoChange}
+                onPrazoRascunhoChange={areasPainel.handlePrazoRascunhoChange}
+                onAtivoRascunhoChange={areasPainel.handleAtivoRascunhoChange}
+                onExcluirRascunho={areasPainel.handleApagarAreaRascunho}
                 onExcluir={areasPainel.setAreaExcluindo}
                 onSalvarLote={() => void areasPainel.handleSalvarTaxasAreasLote()}
                 onDestacar={destacarNaLista}

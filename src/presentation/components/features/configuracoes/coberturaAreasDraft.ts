@@ -13,12 +13,17 @@ import {
   parseTaxaDraftCobertura,
 } from '@/src/presentation/components/features/configuracoes/coberturaPainelAbas'
 
-/** Área desenhada ainda não persistida — só grava no Salvar do painel. */
+/** Área desenhada ainda não persistida — nome e taxa entram no Salvar do painel. */
 export type AreaRascunhoCriacaoCobertura = {
   id: string
   paths: LatLngLiteral[]
   /** Origem do desenho — círculos entram na edição por raio após salvar. */
   forma?: 'circulo' | 'poligono'
+  nome: string
+  valorTaxa: string
+  /** Minutos, já preenchido com o padrão e editável antes do Salvar. */
+  tempoEntrega: string
+  ativo: boolean
 }
 
 export type PatchAreaCobertura = {
@@ -29,6 +34,10 @@ export type PatchAreaCobertura = {
 export type GeometriaCriacaoArea = {
   id: string
   area: GeoJsonPolygon
+  nome: string
+  valorTaxa: number
+  tempoEntregaInMinutes: number
+  ativo: boolean
 }
 
 export type ResultadoMontagemAreasCobertura =
@@ -110,15 +119,39 @@ export function montarSalvarAreasCobertura(params: {
 
   const criacoes: GeometriaCriacaoArea[] = []
   for (const draft of areasCriacaoDraft) {
+    const nome = draft.nome.trim()
+    if (!nome) {
+      return { ok: false, erro: 'Informe o nome da área nova.' }
+    }
+    const brutoTaxa = draft.valorTaxa.trim()
+    if (!brutoTaxa) {
+      return { ok: false, erro: `Informe a taxa de ${nome}.` }
+    }
+    const valorTaxa = parseTaxaDraftCobertura(brutoTaxa)
+    if (valorTaxa === null) {
+      return { ok: false, erro: `Taxa inválida em ${nome}.` }
+    }
+    const brutoPrazo = draft.tempoEntrega.trim()
+    const tempoEntregaInMinutes = parsePrazoDraftCobertura(brutoPrazo)
+    if (!brutoPrazo || tempoEntregaInMinutes === null) {
+      return {
+        ok: false,
+        erro: `Prazo inválido em ${nome}. Use minutos inteiros.`,
+      }
+    }
     try {
       criacoes.push({
         id: draft.id,
+        nome,
+        valorTaxa,
+        tempoEntregaInMinutes,
+        ativo: draft.ativo,
         area: latLngPathsToGeoJsonPolygon(draft.paths),
       })
     } catch (error) {
       return {
         ok: false,
-        erro: error instanceof Error ? error.message : 'Geometria inválida em área nova.',
+        erro: error instanceof Error ? error.message : `Geometria inválida em ${nome}.`,
       }
     }
   }
@@ -145,9 +178,7 @@ export function mensagemSucessoSalvarAreasCobertura(params: {
   const mudouAtivo = patches.some(p => p.input.ativo !== undefined)
 
   if (criadas > 0 && patches.length === 0) {
-    return criadas === 1
-      ? 'Área criada. Clique no nome para editar.'
-      : `${criadas} áreas criadas. Clique no nome para editar.`
+    return criadas === 1 ? 'Área criada.' : `${criadas} áreas criadas.`
   }
   if (criadas > 0) return 'Cobertura das áreas atualizada.'
   if (mudouGeometria && !mudouTaxa && !mudouPrazo && !mudouAtivo) {

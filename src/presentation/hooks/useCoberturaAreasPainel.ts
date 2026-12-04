@@ -182,11 +182,22 @@ export function useCoberturaAreasPainel({
         typeof crypto !== 'undefined' && 'randomUUID' in crypto
           ? `rascunho-${crypto.randomUUID()}`
           : `rascunho-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      setAreasCriacaoDraft(prev => [...prev, { id, paths, forma }])
+      setAreasCriacaoDraft(prev => [
+        ...prev,
+        {
+          id,
+          paths,
+          forma,
+          nome: `Área ${areas.length + prev.length + 1}`,
+          valorTaxa: '',
+          tempoEntrega: String(TEMPO_PADRAO_AREA_NOVA),
+          ativo: true,
+        },
+      ])
       onIrParaAbaAreas()
       limparDesenhoEmAndamento()
     },
-    [limparDesenhoEmAndamento, onIrParaAbaAreas]
+    [areas.length, limparDesenhoEmAndamento, onIrParaAbaAreas]
   )
 
   const handlePoligonoDesenhado = useCallback(
@@ -225,6 +236,26 @@ export function useCoberturaAreasPainel({
 
   const handleApagarAreaRascunho = useCallback((id: string) => {
     setAreasCriacaoDraft(prev => prev.filter(item => item.id !== id))
+  }, [])
+
+  const handleNomeRascunhoChange = useCallback((id: string, nome: string) => {
+    setAreasCriacaoDraft(prev => prev.map(item => (item.id === id ? { ...item, nome } : item)))
+  }, [])
+
+  const handleTaxaRascunhoChange = useCallback((id: string, valorTaxa: string) => {
+    setAreasCriacaoDraft(prev =>
+      prev.map(item => (item.id === id ? { ...item, valorTaxa } : item))
+    )
+  }, [])
+
+  const handlePrazoRascunhoChange = useCallback((id: string, tempoEntrega: string) => {
+    setAreasCriacaoDraft(prev =>
+      prev.map(item => (item.id === id ? { ...item, tempoEntrega } : item))
+    )
+  }, [])
+
+  const handleAtivoRascunhoChange = useCallback((id: string, ativo: boolean) => {
+    setAreasCriacaoDraft(prev => prev.map(item => (item.id === id ? { ...item, ativo } : item)))
   }, [])
 
   const handleApagarAreaNoMapa = useCallback(
@@ -314,11 +345,11 @@ export function useCoberturaAreasPainel({
       for (let index = 0; index < criacoes.length; index++) {
         const criacao = criacoes[index]
         await criarAreaMutation.mutateAsync({
-          nome: `Área ${areas.length + index + 1}`,
+          nome: criacao.nome,
           area: criacao.area,
-          valorTaxa: 8,
-          tempoEntregaInMinutes: TEMPO_PADRAO_AREA_NOVA,
-          ativo: true,
+          valorTaxa: criacao.valorTaxa,
+          tempoEntregaInMinutes: criacao.tempoEntregaInMinutes,
+          ativo: criacao.ativo,
         })
         criadas += 1
         // Remove já persistido — retry não duplica se o lote falhar depois.
@@ -413,6 +444,10 @@ export function useCoberturaAreasPainel({
     handleAreaArrastada,
     handleAreaRascunhoArrastada,
     handleApagarAreaRascunho,
+    handleNomeRascunhoChange,
+    handleTaxaRascunhoChange,
+    handlePrazoRascunhoChange,
+    handleAtivoRascunhoChange,
     handleApagarAreaNoMapa,
     handleToggleAreaAtivo,
     handleSalvarTaxasAreasLote,
