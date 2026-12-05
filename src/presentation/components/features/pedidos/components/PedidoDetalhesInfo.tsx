@@ -8,7 +8,7 @@ interface PedidoDetalhesInfoProps extends HTMLAttributes<HTMLDivElement> {
 
 export function PedidoDetalhesInfo({ children, className = '', ...props }: PedidoDetalhesInfoProps) {
   return (
-    <div className={`rounded-lg border bg-gray-50 px-4 ${className}`.trim()} {...props}>
+    <div className={`min-w-0 rounded-lg border bg-gray-50 px-3 sm:px-4 ${className}`.trim()} {...props}>
       {children}
     </div>
   )

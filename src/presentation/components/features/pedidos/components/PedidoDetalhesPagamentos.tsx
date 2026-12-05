@@ -12,7 +12,7 @@ export function PedidoDetalhesPagamentos({
   ...props
 }: PedidoDetalhesPagamentosProps) {
   return (
-    <div className={`rounded-lg border bg-white px-4 ${className}`.trim()} {...props}>
+    <div className={`min-w-0 rounded-lg border bg-white px-3 sm:px-4 ${className}`.trim()} {...props}>
       {children}
     </div>
   )

@@ -12,11 +12,11 @@ interface PedidoKanbanProgressoEntregaProps {
 }
 
 const ETAPAS_PROGRESSO = [
-  { id: 'criado', label: 'Criado' },
-  { id: 'preparo', label: 'Preparo' },
-  { id: 'pronto', label: 'Pronto' },
-  { id: 'em-rota', label: 'Em Rota / Retirada' },
-  { id: 'previsao', label: 'Previsão' },
+  { id: 'criado', label: 'Criado', labelCurto: 'Criado' },
+  { id: 'preparo', label: 'Preparo', labelCurto: 'Preparo' },
+  { id: 'pronto', label: 'Pronto', labelCurto: 'Pronto' },
+  { id: 'em-rota', label: 'Em Rota / Retirada', labelCurto: 'Rota' },
+  { id: 'previsao', label: 'Previsão', labelCurto: 'Previsão' },
 ] as const
 
 function resolverIndiceEtapaColuna(colunaAtual: ColunaKanbanId): number {
@@ -64,7 +64,8 @@ export function PedidoKanbanProgressoEntrega({
             key={etapa.id}
             className="px-0.5 text-center text-[8px] font-normal leading-tight text-secondary"
           >
-            {etapa.label}
+            <span className="sm:hidden">{etapa.labelCurto}</span>
+            <span className="hidden sm:inline">{etapa.label}</span>
           </span>
         ))}
       </div>

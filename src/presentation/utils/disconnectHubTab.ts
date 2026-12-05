@@ -1,9 +1,6 @@
 import { SESSION_STORAGE_HUB_LOGOUT_SELF } from '@/src/shared/constants/sessionCoordinator'
-import { isSinalKioskGestorPedidos } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
-import {
-  lerSinalGestorDoBrowser,
-  urlLoginDaSessaoAtual,
-} from '@/src/presentation/gestor-pedidos/sessao/pathsGestorSessao'
+import { kioskNesteBrowser } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
+import { urlLoginDaSessaoAtual } from '@/src/presentation/gestor-pedidos/sessao/pathsGestorSessao'
 
 type DisconnectHubOpts = {
   logoutHub: () => Promise<void>
@@ -11,7 +8,8 @@ type DisconnectHubOpts = {
 
 /**
  * Logout do hub (identidade): remove cookie + estado; sincroniza outras guias via persist.
- * Nesta guia tenta `window.close()`; se o browser não fechar, fallback `/login`.
+ * Fredy / kiosk vai direto ao `/login?gestor` (sem close nem atraso).
+ * No ERP web tenta `window.close()`; se o browser não fechar, fallback `/login`.
  */
 export async function disconnectHubTab({ logoutHub }: DisconnectHubOpts): Promise<void> {
   try {
@@ -20,19 +18,24 @@ export async function disconnectHubTab({ logoutHub }: DisconnectHubOpts): Promis
     /* noop */
   }
 
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
+  const irDiretoAoLoginFredy = kioskNesteBrowser(pathname)
+  const dest = urlLoginDaSessaoAtual()
+
   try {
     await logoutHub()
   } catch (e) {
     console.error('disconnectHubTab:', e)
   }
 
-  if (isSinalKioskGestorPedidos(lerSinalGestorDoBrowser())) {
-    try {
-      sessionStorage.removeItem(SESSION_STORAGE_HUB_LOGOUT_SELF)
-    } catch {
-      /* noop */
-    }
-    window.location.assign(urlLoginDaSessaoAtual())
+  try {
+    sessionStorage.removeItem(SESSION_STORAGE_HUB_LOGOUT_SELF)
+  } catch {
+    /* noop */
+  }
+
+  if (irDiretoAoLoginFredy) {
+    window.location.assign(dest)
     return
   }
 
@@ -43,13 +46,8 @@ export async function disconnectHubTab({ logoutHub }: DisconnectHubOpts): Promis
   }
 
   window.setTimeout(() => {
-    try {
-      sessionStorage.removeItem(SESSION_STORAGE_HUB_LOGOUT_SELF)
-    } catch {
-      /* noop */
-    }
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-      window.location.assign(urlLoginDaSessaoAtual())
+      window.location.assign(dest)
     }
   }, 250)
 }

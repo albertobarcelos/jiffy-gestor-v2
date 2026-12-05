@@ -54,11 +54,11 @@ export function useSecureTenantInfiniteQuery<TData, TPageParam = number>(
   return useInfiniteQuery<TData, Error, InfiniteData<TData>, readonly unknown[], TPageParam>({
     ...options,
     queryKey,
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       if (!token || !empresaId) {
         throw new Error('Sessão de empresa não encontrada')
       }
-      return queryFn({ token, empresaId }, pageParam as TPageParam)
+      return queryFn({ token, empresaId, signal }, pageParam as TPageParam)
     },
     enabled,
   })

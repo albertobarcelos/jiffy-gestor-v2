@@ -2,11 +2,14 @@
 
 import { useEffect, useMemo } from 'react'
 import {
-  coletarMeiosDasPaginas,
-  unirMeiosPedidoManual,
+  filtrarMeiosPedidoManual,
+  filtroListagemMeiosPedidoManual,
 } from '@/src/application/meios-pagamentos/resolverFiltroMeiosPagamentoNovoPedido'
+import type { TipoAtendimentoDelivery } from '@/src/domain/types/vendaDetalhe'
 import { useMeiosPagamentoInfinite } from '@/src/presentation/hooks/useMeiosPagamento'
 import { ordenarMeiosPagamentoPadrao } from '@/src/shared/utils/corFormaPagamentoFiscal'
+
+const PAGINA_MEIOS_PEDIDO = 100
 
 function esgotarPaginas(query: {
   enabled: boolean
@@ -19,21 +22,17 @@ function esgotarPaginas(query: {
 }
 
 /**
- * Meios do pedido manual: entrega OU retirada.
- * Busca os dois canais, esgota as páginas e une por id — não perde meio na página 2.
+ * Meios do pedido manual: uma listagem, um canal.
+ * Balcão → Terminal (`ativo=true`). Delivery → só entrega ou só retirada.
  */
-export function useMeiosPagamentoPedidoManual(enabled: boolean) {
-  const entrega = useMeiosPagamentoInfinite({
-    limit: 100,
-    ativoEntregaDelivery: true,
-    ativoDelivery: true,
-    enabled,
-    refetchOnWindowFocus: false,
-  })
-  const retirada = useMeiosPagamentoInfinite({
-    limit: 100,
-    ativoRetiradaDelivery: true,
-    ativoDelivery: true,
+export function useMeiosPagamentoPedidoManual(
+  enabled: boolean,
+  tipoAtendimento?: TipoAtendimentoDelivery | null
+) {
+  const filtro = filtroListagemMeiosPedidoManual(tipoAtendimento)
+  const listagem = useMeiosPagamentoInfinite({
+    limit: PAGINA_MEIOS_PEDIDO,
+    ...filtro,
     enabled,
     refetchOnWindowFocus: false,
   })
@@ -41,35 +40,20 @@ export function useMeiosPagamentoPedidoManual(enabled: boolean) {
   useEffect(() => {
     esgotarPaginas({
       enabled,
-      hasNextPage: Boolean(entrega.hasNextPage),
-      isFetchingNextPage: entrega.isFetchingNextPage,
-      fetchNextPage: entrega.fetchNextPage,
+      hasNextPage: Boolean(listagem.hasNextPage),
+      isFetchingNextPage: listagem.isFetchingNextPage,
+      fetchNextPage: listagem.fetchNextPage,
     })
-  }, [enabled, entrega.hasNextPage, entrega.isFetchingNextPage, entrega.fetchNextPage])
+  }, [enabled, listagem.hasNextPage, listagem.isFetchingNextPage, listagem.fetchNextPage])
 
-  useEffect(() => {
-    esgotarPaginas({
-      enabled,
-      hasNextPage: Boolean(retirada.hasNextPage),
-      isFetchingNextPage: retirada.isFetchingNextPage,
-      fetchNextPage: retirada.fetchNextPage,
-    })
-  }, [enabled, retirada.hasNextPage, retirada.isFetchingNextPage, retirada.fetchNextPage])
-
-  const meiosPagamento = useMemo(
-    () =>
-      ordenarMeiosPagamentoPadrao(
-        unirMeiosPedidoManual(
-          coletarMeiosDasPaginas(entrega.data?.pages),
-          coletarMeiosDasPaginas(retirada.data?.pages)
-        )
-      ),
-    [entrega.data, retirada.data]
-  )
+  const meiosPagamento = useMemo(() => {
+    const brutos = (listagem.data?.pages ?? []).flatMap(page => page.meiosPagamento ?? [])
+    return ordenarMeiosPagamentoPadrao(filtrarMeiosPedidoManual(brutos, tipoAtendimento))
+  }, [listagem.data, tipoAtendimento])
 
   return {
     meiosPagamento,
-    isPending: entrega.isPending || retirada.isPending,
-    isFetching: entrega.isFetching || retirada.isFetching,
+    isPending: enabled && listagem.isPending,
+    isFetching: enabled && listagem.isFetching,
   }
 }
