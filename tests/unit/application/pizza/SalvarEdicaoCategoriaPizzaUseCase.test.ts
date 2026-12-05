@@ -159,4 +159,39 @@ describe('SalvarEdicaoCategoriaPizzaUseCase', () => {
       })
     )
   })
+
+  it('dispara massas e bordas em paralelo com os tamanhos, sem esperar um pelo outro', async () => {
+    let massasEmVoo = false
+    let bordasEmVoo = false
+    let liberarMassas!: () => void
+    let liberarBordas!: () => void
+
+    const criarGrupoMassas = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          massasEmVoo = true
+          liberarMassas = resolve
+        })
+    )
+    const criarGrupoBordas = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          bordasEmVoo = true
+          liberarBordas = resolve
+        })
+    )
+    const gateway = createGatewayMock({ criarGrupoMassas, criarGrupoBordas })
+    const useCase = new SalvarEdicaoCategoriaPizzaUseCase(gateway)
+    const pending = useCase.execute({ token: 't', draft: createDraft() })
+
+    await vi.waitFor(() => {
+      expect(massasEmVoo).toBe(true)
+      expect(bordasEmVoo).toBe(true)
+      expect(gateway.atualizarTamanho).toHaveBeenCalled()
+    })
+
+    liberarMassas()
+    liberarBordas()
+    await pending
+  })
 })

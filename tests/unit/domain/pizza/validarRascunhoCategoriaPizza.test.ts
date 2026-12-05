@@ -36,7 +36,7 @@ describe('validarRascunhoCategoriaPizza', () => {
 })
 
 describe('CategoriaPizza', () => {
-  it('grava ativo e ativoLocal, sem canal delivery inventado', () => {
+  it('grava ativo, impressoras e ativoLocal, sem canal delivery inventado', () => {
     const categoria = CategoriaPizza.create({
       id: 'cat-1',
       nome: 'PIZZAS',
@@ -46,6 +46,10 @@ describe('CategoriaPizza', () => {
       regraPrecoMultiplosSabores: 'proporcional',
       ativoLocal: true,
       ativo: true,
+      permiteDesconto: true,
+      permiteAcrescimo: false,
+      impressorasIds: ['imp-1'],
+      imagemUrl: null,
       dataCriacao: '2026-01-01T00:00:00.000Z',
       dataAtualizacao: '2026-01-01T00:00:00.000Z',
     })
@@ -53,6 +57,18 @@ describe('CategoriaPizza', () => {
     const json = categoria.toJSON()
     expect(json.ativo).toBe(true)
     expect(json.ativoLocal).toBe(true)
+    expect(json.impressorasIds).toEqual(['imp-1'])
+    expect(json.permiteAcrescimo).toBe(false)
     expect(json).not.toHaveProperty('ativoDelivery')
+  })
+
+  it('rejeita rascunho sem tamanho ativo pelo agregado', () => {
+    expect(() =>
+      CategoriaPizza.validarRascunho({
+        nome: 'PIZZAS',
+        tamanhos: [{ nome: 'GRANDE', ativo: false }],
+        sabores: [],
+      })
+    ).toThrow(/tamanho ativo/i)
   })
 })

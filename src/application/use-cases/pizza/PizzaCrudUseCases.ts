@@ -6,7 +6,7 @@ import type {
   UpdateGrupoMassasPizzaInput,
 } from '@/src/domain/repositories/IPizzaRepository'
 import { rascunhoCategoriaPizzaDoPayload } from '@/src/application/mappers/pizza/rascunhoCategoriaPizzaDoDraft'
-import { validarRascunhoCategoriaPizza } from '@/src/domain/pizza/validarRascunhoCategoriaPizza'
+import { CategoriaPizza } from '@/src/domain/entities/pizza/CategoriaPizza'
 import type {
   CreateCategoriaPizzaCompletoInput,
   CreateCategoriaPizzaInput,
@@ -46,7 +46,7 @@ export class CriarPizzaCategoriaCompletoUseCase {
   constructor(private readonly repository: IPizzaRepository) {}
 
   async execute(data: CreateCategoriaPizzaCompletoInput) {
-    validarRascunhoCategoriaPizza(rascunhoCategoriaPizzaDoPayload(data))
+    CategoriaPizza.validarRascunho(rascunhoCategoriaPizzaDoPayload(data))
     const tamanhosAtivos = (data.tamanhos ?? []).filter(t => t.nome.trim())
     return this.repository.criarCategoriaCompleto({
       ...data,

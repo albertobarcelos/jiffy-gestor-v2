@@ -1,8 +1,12 @@
 import { PizzaCadastroInvalidoError } from '@/src/domain/pizza/PizzaCadastroInvalidoError'
 import type {
-  CategoriaPizza as CategoriaPizzaRecord,
+  CategoriaPizzaProps,
   RegraPrecoMultiplosSabores,
-} from '@/src/shared/types/pizza'
+} from '@/src/domain/pizza/CategoriaPizzaProps'
+import {
+  validarRascunhoCategoriaPizza,
+  type RascunhoCategoriaPizza,
+} from '@/src/domain/pizza/validarRascunhoCategoriaPizza'
 
 export class CategoriaPizza {
   private constructor(
@@ -16,34 +20,40 @@ export class CategoriaPizza {
     private readonly ativo: boolean,
     private readonly permiteDesconto: boolean,
     private readonly permiteAcrescimo: boolean,
+    private readonly impressorasIds: string[],
     private readonly imagemUrl: string | null,
     private readonly dataCriacao: string,
     private readonly dataAtualizacao: string
   ) {}
 
-  static create(input: CategoriaPizzaRecord): CategoriaPizza {
-    if (!input.id || !input.nome?.trim()) {
+  static validarRascunho(rascunho: RascunhoCategoriaPizza): void {
+    validarRascunhoCategoriaPizza(rascunho)
+  }
+
+  static create(input: CategoriaPizzaProps): CategoriaPizza {
+    if (!input.id?.trim() || !input.nome?.trim()) {
       throw new PizzaCadastroInvalidoError('ID e nome da categoria pizza sao obrigatorios')
     }
 
     return new CategoriaPizza(
       input.id,
-      input.nome,
+      input.nome.trim(),
       input.ordem,
       input.corHex,
       input.iconName,
       input.regraPrecoMultiplosSabores,
       input.ativoLocal,
       input.ativo,
-      input.permiteDesconto ?? true,
-      input.permiteAcrescimo ?? true,
-      input.imagemUrl ?? null,
+      input.permiteDesconto,
+      input.permiteAcrescimo,
+      [...input.impressorasIds],
+      input.imagemUrl,
       input.dataCriacao,
       input.dataAtualizacao
     )
   }
 
-  static fromDatabase(input: CategoriaPizzaRecord): CategoriaPizza {
+  static fromDatabase(input: CategoriaPizzaProps): CategoriaPizza {
     return CategoriaPizza.create(input)
   }
 
@@ -87,6 +97,10 @@ export class CategoriaPizza {
     return this.permiteAcrescimo
   }
 
+  getImpressorasIds(): string[] {
+    return [...this.impressorasIds]
+  }
+
   getImagemUrl(): string | null {
     return this.imagemUrl
   }
@@ -99,7 +113,7 @@ export class CategoriaPizza {
     return this.dataAtualizacao
   }
 
-  toJSON(): CategoriaPizzaRecord {
+  toJSON(): CategoriaPizzaProps {
     return {
       id: this.id,
       nome: this.nome,
@@ -111,6 +125,7 @@ export class CategoriaPizza {
       ativo: this.ativo,
       permiteDesconto: this.permiteDesconto,
       permiteAcrescimo: this.permiteAcrescimo,
+      impressorasIds: [...this.impressorasIds],
       imagemUrl: this.imagemUrl,
       dataCriacao: this.dataCriacao,
       dataAtualizacao: this.dataAtualizacao,

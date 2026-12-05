@@ -2,7 +2,7 @@ import type { PizzaCategoriaDraft } from '@/src/application/dto/pizza/pizzaDraft
 import { buildCreateCompletoPayload } from '@/src/application/mappers/pizza/buildCreateCompletoPayload'
 import { rascunhoCategoriaPizzaDoDraft } from '@/src/application/mappers/pizza/rascunhoCategoriaPizzaDoDraft'
 import type { IPizzaCadastroGateway } from '@/src/application/ports/IPizzaCadastroGateway'
-import { validarRascunhoCategoriaPizza } from '@/src/domain/pizza/validarRascunhoCategoriaPizza'
+import { CategoriaPizza } from '@/src/domain/entities/pizza/CategoriaPizza'
 import type { CategoriaPizzaCompletoResponse } from '@/src/shared/types/pizza'
 
 export class CriarCategoriaPizzaDoRascunhoUseCase {
@@ -13,7 +13,7 @@ export class CriarCategoriaPizzaDoRascunhoUseCase {
     draft: PizzaCategoriaDraft
     menuId?: string
   }): Promise<CategoriaPizzaCompletoResponse> {
-    validarRascunhoCategoriaPizza(rascunhoCategoriaPizzaDoDraft(input.draft))
+    CategoriaPizza.validarRascunho(rascunhoCategoriaPizzaDoDraft(input.draft))
     const payload = buildCreateCompletoPayload(input.draft, { menuId: input.menuId })
     return this.pizzaGateway.criarCategoriaCompleto(input.token, payload)
   }

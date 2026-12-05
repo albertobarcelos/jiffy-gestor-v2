@@ -3,6 +3,7 @@ import {
   type PizzaEdicaoEtapa,
 } from '@/src/application/errors/PizzaEdicaoParcialError'
 import { rascunhoCategoriaPizzaDoDraft } from '@/src/application/mappers/pizza/rascunhoCategoriaPizzaDoDraft'
+import { executarComLimite } from '@/src/application/pizza/executarComLimite'
 import type { IPizzaCadastroGateway } from '@/src/application/ports/IPizzaCadastroGateway'
 import type {
   CreateGrupoBordasPizzaInput,
@@ -10,8 +11,8 @@ import type {
   UpdateGrupoBordasPizzaInput,
   UpdateGrupoMassasPizzaInput,
 } from '@/src/domain/repositories/IPizzaRepository'
+import { CategoriaPizza } from '@/src/domain/entities/pizza/CategoriaPizza'
 import { PizzaCadastroInvalidoError } from '@/src/domain/pizza/PizzaCadastroInvalidoError'
-import { validarRascunhoCategoriaPizza } from '@/src/domain/pizza/validarRascunhoCategoriaPizza'
 import {
   buildUpdateCategoriaPizzaInput,
   type PizzaAdicionalEditDraft,
@@ -98,7 +99,7 @@ export class SalvarEdicaoCategoriaPizzaUseCase {
   async execute(input: { token: string; draft: PizzaCategoriaEditDraft }): Promise<void> {
     const { token, draft } = input
 
-    validarRascunhoCategoriaPizza(rascunhoCategoriaPizzaDoDraft(draft))
+    CategoriaPizza.validarRascunho(rascunhoCategoriaPizzaDoDraft(draft))
 
     await executarEtapa('categoria', () =>
       this.pizzaGateway.atualizarCategoria(
@@ -108,95 +109,123 @@ export class SalvarEdicaoCategoriaPizzaUseCase {
       )
     )
 
-    await executarEtapa('tamanhos', async () => {
-      for (const tamanhoId of draft.tamanhosRemovidosIds) {
-        await this.pizzaGateway.excluirTamanho(token, tamanhoId)
-      }
+    const [tamanhoIdByLocalId] = await Promise.all([
+      executarEtapa('tamanhos', () => this.persistirTamanhos(token, draft)),
+      this.persistirMassas(token, draft),
+      this.persistirBordas(token, draft),
+    ])
+
+    await Promise.all([
+      this.persistirSabores(token, draft, tamanhoIdByLocalId),
+      this.persistirAdicionais(token, draft, tamanhoIdByLocalId),
+    ])
+  }
+
+  private async persistirTamanhos(
+    token: string,
+    draft: PizzaCategoriaEditDraft
+  ): Promise<Map<string, string>> {
+    const tamanhoIdByLocalId = new Map<string, string>()
+    const grupoPizzaConfigId = draft.grupoPizzaConfigId
+
+    await executarComLimite(draft.tamanhosRemovidosIds, tamanhoId =>
+      this.pizzaGateway.excluirTamanho(token, tamanhoId)
+    )
+
+    const existentes = draft.tamanhos.filter(tamanho => tamanho.nome.trim() && tamanho.id)
+    await executarComLimite(existentes, async tamanho => {
+      await this.pizzaGateway.atualizarTamanho(token, tamanho.id!, {
+        nome: tamanho.nome.trim(),
+        quantidadePedacos: tamanho.quantidadePedacos,
+        quantidadeMaximaDivisoes: tamanho.quantidadeMaximaDivisoes,
+        ativo: tamanho.ativo,
+      })
+      tamanhoIdByLocalId.set(tamanho.localId, tamanho.id!)
     })
 
-    let grupoPizzaConfigId = draft.grupoPizzaConfigId
-    const tamanhoIdByLocalId = new Map<string, string>()
-
-    await executarEtapa('tamanhos', async () => {
-      for (const tamanho of draft.tamanhos) {
-        if (!tamanho.nome.trim()) continue
-
-        const tamanhoInput = {
+    const novos = draft.tamanhos.filter(tamanho => tamanho.nome.trim() && !tamanho.id)
+    if (novos.length > 0 && grupoPizzaConfigId) {
+      await executarComLimite(novos, async tamanho => {
+        const created = await this.pizzaGateway.criarTamanho(token, {
+          grupoPizzaConfigId,
           nome: tamanho.nome.trim(),
           quantidadePedacos: tamanho.quantidadePedacos,
           quantidadeMaximaDivisoes: tamanho.quantidadeMaximaDivisoes,
           ativo: tamanho.ativo,
-        }
+        })
+        tamanhoIdByLocalId.set(tamanho.localId, created.id)
+      })
+    }
 
-        if (tamanho.id) {
-          await this.pizzaGateway.atualizarTamanho(token, tamanho.id, tamanhoInput)
-          tamanhoIdByLocalId.set(tamanho.localId, tamanho.id)
-        } else if (grupoPizzaConfigId) {
-          const created = await this.pizzaGateway.criarTamanho(token, {
-            grupoPizzaConfigId,
-            ...tamanhoInput,
-          })
-          tamanhoIdByLocalId.set(tamanho.localId, created.id)
-          grupoPizzaConfigId = created.grupoPizzaConfigId ?? grupoPizzaConfigId
-        }
+    return tamanhoIdByLocalId
+  }
+
+  private async persistirMassas(token: string, draft: PizzaCategoriaEditDraft): Promise<void> {
+    const massasValidas = draft.massas.filter(massa => massa.nome.trim())
+    if (massasValidas.length === 0 && draft.massasRemovidasIds.length === 0) return
+
+    await executarEtapa('massas', async () => {
+      if (draft.grupoMassasId) {
+        await this.pizzaGateway.atualizarGrupoMassas(token, draft.grupoMassasId, {
+          massas: buildComplementoDelta(massasValidas, draft.massasRemovidasIds),
+        } satisfies UpdateGrupoMassasPizzaInput)
+        return
       }
+
+      const criarMassas: CreateGrupoMassasPizzaInput = {
+        nome: 'Massas',
+        categoriaPizzaId: draft.categoriaId,
+        obrigatorio: true,
+        qtdMinima: 1,
+        qtdMaxima: 1,
+        ordem: 1,
+        ativo: true,
+        massas: massasValidas.map(mapComplementoInput),
+      }
+      await this.pizzaGateway.criarGrupoMassas(token, criarMassas)
     })
+  }
 
-    const massasValidas = draft.massas.filter(m => m.nome.trim())
-    if (massasValidas.length > 0 || draft.massasRemovidasIds.length > 0) {
-      await executarEtapa('massas', async () => {
-        if (draft.grupoMassasId) {
-          await this.pizzaGateway.atualizarGrupoMassas(token, draft.grupoMassasId, {
-            massas: buildComplementoDelta(massasValidas, draft.massasRemovidasIds),
-          } satisfies UpdateGrupoMassasPizzaInput)
-          return
-        }
+  private async persistirBordas(token: string, draft: PizzaCategoriaEditDraft): Promise<void> {
+    const bordasValidas = draft.bordas.filter(borda => borda.nome.trim())
+    if (bordasValidas.length === 0 && draft.bordasRemovidasIds.length === 0) return
 
-        const criarMassas: CreateGrupoMassasPizzaInput = {
-          nome: 'Massas',
-          categoriaPizzaId: draft.categoriaId,
-          obrigatorio: true,
-          qtdMinima: 1,
-          qtdMaxima: 1,
-          ordem: 1,
-          ativo: true,
-          massas: massasValidas.map(mapComplementoInput),
-        }
-        await this.pizzaGateway.criarGrupoMassas(token, criarMassas)
-      })
-    }
+    await executarEtapa('bordas', async () => {
+      if (draft.grupoBordasId) {
+        await this.pizzaGateway.atualizarGrupoBordas(token, draft.grupoBordasId, {
+          bordas: buildComplementoDelta(bordasValidas, draft.bordasRemovidasIds),
+        } satisfies UpdateGrupoBordasPizzaInput)
+        return
+      }
 
-    const bordasValidas = draft.bordas.filter(b => b.nome.trim())
-    if (bordasValidas.length > 0 || draft.bordasRemovidasIds.length > 0) {
-      await executarEtapa('bordas', async () => {
-        if (draft.grupoBordasId) {
-          await this.pizzaGateway.atualizarGrupoBordas(token, draft.grupoBordasId, {
-            bordas: buildComplementoDelta(bordasValidas, draft.bordasRemovidasIds),
-          } satisfies UpdateGrupoBordasPizzaInput)
-          return
-        }
+      const criarBordas: CreateGrupoBordasPizzaInput = {
+        nome: 'Bordas',
+        categoriaPizzaId: draft.categoriaId,
+        obrigatorio: true,
+        qtdMinima: 1,
+        qtdMaxima: 1,
+        ordem: 1,
+        ativo: true,
+        bordas: bordasValidas.map(mapComplementoInput),
+      }
+      await this.pizzaGateway.criarGrupoBordas(token, criarBordas)
+    })
+  }
 
-        const criarBordas: CreateGrupoBordasPizzaInput = {
-          nome: 'Bordas',
-          categoriaPizzaId: draft.categoriaId,
-          obrigatorio: true,
-          qtdMinima: 1,
-          qtdMaxima: 1,
-          ordem: 1,
-          ativo: true,
-          bordas: bordasValidas.map(mapComplementoInput),
-        }
-        await this.pizzaGateway.criarGrupoBordas(token, criarBordas)
-      })
-    }
+  private async persistirSabores(
+    token: string,
+    draft: PizzaCategoriaEditDraft,
+    tamanhoIdByLocalId: Map<string, string>
+  ): Promise<void> {
+    const sabores = draft.sabores.filter(sabor => sabor.nome.trim())
+    if (sabores.length === 0 && draft.saboresRemovidosIds.length === 0) return
 
     await executarEtapa('sabores', async () => {
-      for (const saborId of draft.saboresRemovidosIds) {
-        await this.pizzaGateway.excluirSabor(token, saborId)
-      }
+      await executarComLimite(draft.saboresRemovidosIds, saborId =>
+        this.pizzaGateway.excluirSabor(token, saborId)
+      )
 
-      for (const sabor of draft.sabores) {
-        if (!sabor.nome.trim()) continue
+      await executarComLimite(sabores, async sabor => {
         const precosTamanho = precosSaborParaApi(sabor, tamanhoIdByLocalId)
         if (precosTamanho.length === 0) {
           throw new PizzaCadastroInvalidoError(
@@ -211,25 +240,34 @@ export class SalvarEdicaoCategoriaPizzaUseCase {
             ativo: sabor.ativo,
             precosTamanho,
           })
-        } else {
-          await this.pizzaGateway.criarSabor(token, {
-            nome: sabor.nome.trim(),
-            descricao: sabor.descricao.trim() || null,
-            ativo: sabor.ativo,
-            categoriaPizzaId: draft.categoriaId,
-            precosTamanho,
-          })
+          return
         }
-      }
+
+        await this.pizzaGateway.criarSabor(token, {
+          nome: sabor.nome.trim(),
+          descricao: sabor.descricao.trim() || null,
+          ativo: sabor.ativo,
+          categoriaPizzaId: draft.categoriaId,
+          precosTamanho,
+        })
+      })
     })
+  }
+
+  private async persistirAdicionais(
+    token: string,
+    draft: PizzaCategoriaEditDraft,
+    tamanhoIdByLocalId: Map<string, string>
+  ): Promise<void> {
+    const adicionais = draft.adicionais.filter(item => item.complementoId.trim())
+    if (adicionais.length === 0 && draft.adicionaisRemovidosVinculoIds.length === 0) return
 
     await executarEtapa('adicionais', async () => {
-      for (const vinculoId of draft.adicionaisRemovidosVinculoIds) {
-        await this.pizzaGateway.desvincularComplemento(token, vinculoId)
-      }
+      await executarComLimite(draft.adicionaisRemovidosVinculoIds, vinculoId =>
+        this.pizzaGateway.desvincularComplemento(token, vinculoId)
+      )
 
-      for (const adicional of draft.adicionais) {
-        if (!adicional.complementoId.trim()) continue
+      await executarComLimite(adicionais, async adicional => {
         const precos = precosAdicionalParaApi(adicional, tamanhoIdByLocalId)
         if (precos.length === 0) {
           throw new PizzaCadastroInvalidoError(
@@ -239,15 +277,16 @@ export class SalvarEdicaoCategoriaPizzaUseCase {
 
         if (adicional.vinculoId) {
           await this.pizzaGateway.substituirPrecosComplemento(token, adicional.vinculoId, { precos })
-        } else {
-          await this.pizzaGateway.criarComplemento(token, {
-            categoriaPizzaId: draft.categoriaId,
-            complementoId: adicional.complementoId,
-            ativo: adicional.ativo,
-            precos,
-          })
+          return
         }
-      }
+
+        await this.pizzaGateway.criarComplemento(token, {
+          categoriaPizzaId: draft.categoriaId,
+          complementoId: adicional.complementoId,
+          ativo: adicional.ativo,
+          precos,
+        })
+      })
     })
   }
 }

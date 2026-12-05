@@ -51,4 +51,53 @@ describe('CarregarEdicaoCategoriaPizzaUseCase', () => {
     expect(draft.sabores).toEqual([])
     expect(draft.adicionais).toEqual([])
   })
+
+  it('busca detalhes dos sabores com teto de concorrencia, sem rajada', async () => {
+    let emVoo = 0
+    let pico = 0
+    const summaries = Array.from({ length: 8 }, (_, index) => ({
+      id: `sabor-${index + 1}`,
+      nome: `Sabor ${index + 1}`,
+      descricao: null,
+      ativo: true,
+      ordem: index,
+      categoriaPizzaId: 'cat-1',
+      dataCriacao: '2026-01-01T00:00:00.000Z',
+      dataAtualizacao: '2026-01-01T00:00:00.000Z',
+    }))
+
+    const gateway = {
+      buscarCategoria: vi.fn().mockResolvedValue(categoria),
+      listarTamanhos: vi.fn().mockResolvedValue({ items: [tamanho], count: 1 }),
+      listarGruposMassas: vi.fn().mockResolvedValue({ items: [], count: 0 }),
+      listarGruposBordas: vi.fn().mockResolvedValue({ items: [], count: 0 }),
+      listarSabores: vi.fn().mockResolvedValue({ items: summaries, count: summaries.length }),
+      listarComplementos: vi.fn().mockResolvedValue([]),
+      buscarSabor: vi.fn().mockImplementation(async (_token: string, id: string) => {
+        emVoo += 1
+        pico = Math.max(pico, emVoo)
+        await Promise.resolve()
+        emVoo -= 1
+        return {
+          id,
+          nome: id,
+          descricao: null,
+          ativo: true,
+          ordem: 0,
+          categoriaPizzaId: 'cat-1',
+          dataCriacao: '2026-01-01T00:00:00.000Z',
+          dataAtualizacao: '2026-01-01T00:00:00.000Z',
+          precosTamanho: [{ pizzaTamanhoId: 'tam-1', nome: 'MEDIA', precoCheio: 40 }],
+        }
+      }),
+    } as unknown as IPizzaCadastroGateway
+
+    const useCase = new CarregarEdicaoCategoriaPizzaUseCase(gateway)
+    const draft = await useCase.execute({ token: 't', categoriaId: 'cat-1' })
+
+    expect(pico).toBeLessThanOrEqual(4)
+    expect(pico).toBe(4)
+    expect(draft.sabores).toHaveLength(8)
+    expect(gateway.buscarSabor).toHaveBeenCalledTimes(8)
+  })
 })

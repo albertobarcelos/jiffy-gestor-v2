@@ -1,8 +1,23 @@
-import type {
-  PrecoSaborTamanho,
-  SaborPizza as SaborPizzaRecord,
-  SaborPizzaSummary,
-} from '@/src/shared/types/pizza'
+import { PizzaCadastroInvalidoError } from '@/src/domain/pizza/PizzaCadastroInvalidoError'
+
+export type PrecoSaborTamanho = {
+  pizzaTamanhoId: string
+  nome?: string
+  precoCheio: number
+}
+
+export type SaborPizzaProps = {
+  id: string
+  nome: string
+  descricao: string | null
+  imagemUrl: string | null
+  ativo: boolean
+  ordem: number
+  categoriaPizzaId: string
+  dataCriacao: string
+  dataAtualizacao: string
+  precosTamanho: PrecoSaborTamanho[]
+}
 
 export class SaborPizza {
   private constructor(
@@ -18,17 +33,17 @@ export class SaborPizza {
     private readonly precosTamanho: PrecoSaborTamanho[]
   ) {}
 
-  static create(input: SaborPizzaRecord): SaborPizza {
-    if (!input.id || !input.nome?.trim()) {
-      throw new Error('ID e nome do sabor pizza sao obrigatorios')
+  static create(input: SaborPizzaProps): SaborPizza {
+    if (!input.id?.trim() || !input.nome?.trim()) {
+      throw new PizzaCadastroInvalidoError('ID e nome do sabor pizza sao obrigatorios')
     }
-    if (!input.categoriaPizzaId) {
-      throw new Error('Categoria do sabor pizza e obrigatoria')
+    if (!input.categoriaPizzaId?.trim()) {
+      throw new PizzaCadastroInvalidoError('Categoria do sabor pizza e obrigatoria')
     }
 
     return new SaborPizza(
       input.id,
-      input.nome,
+      input.nome.trim(),
       input.descricao ?? null,
       input.imagemUrl ?? null,
       input.ativo,
@@ -36,15 +51,15 @@ export class SaborPizza {
       input.categoriaPizzaId,
       input.dataCriacao,
       input.dataAtualizacao,
-      input.precosTamanho ?? []
+      [...input.precosTamanho]
     )
   }
 
-  static fromDatabase(input: SaborPizzaRecord): SaborPizza {
+  static fromDatabase(input: SaborPizzaProps): SaborPizza {
     return SaborPizza.create(input)
   }
 
-  static fromSummary(input: SaborPizzaSummary): SaborPizza {
+  static fromSummary(input: Omit<SaborPizzaProps, 'precosTamanho'>): SaborPizza {
     return SaborPizza.create({ ...input, precosTamanho: [] })
   }
 
@@ -77,7 +92,7 @@ export class SaborPizza {
   }
 
   getPrecosTamanho(): PrecoSaborTamanho[] {
-    return this.precosTamanho
+    return [...this.precosTamanho]
   }
 
   getDataCriacao(): string {
@@ -88,7 +103,7 @@ export class SaborPizza {
     return this.dataAtualizacao
   }
 
-  toJSON(): SaborPizzaRecord {
+  toJSON(): SaborPizzaProps {
     return {
       id: this.id,
       nome: this.nome,
@@ -99,7 +114,7 @@ export class SaborPizza {
       categoriaPizzaId: this.categoriaPizzaId,
       dataCriacao: this.dataCriacao,
       dataAtualizacao: this.dataAtualizacao,
-      precosTamanho: this.precosTamanho,
+      precosTamanho: [...this.precosTamanho],
     }
   }
 }

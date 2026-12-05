@@ -25,6 +25,10 @@ import type {
   UpdateSaborPizzaInput,
 } from '@/src/shared/types/pizza'
 
+/**
+ * Porta BFF → backend `/api/v1/cardapio/pizza` (contratos HTTP).
+ * O browser fala com `IPizzaCadastroGateway`; esta porta não deve ser usada no cliente.
+ */
 export type CreateGrupoBordasPizzaInput = GrupoBordasPizzaNestedInput & {
   categoriaPizzaId: string
   grupoPizzaConfigId?: string

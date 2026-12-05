@@ -15,7 +15,7 @@ import type {
   PizzaSaborPrecoDraft,
   PizzaTamanhoDraft,
 } from '@/src/application/dto/pizza/pizzaDraftTypes'
-import { CategoriaPizza as CategoriaPizzaEntity } from '@/src/domain/entities/pizza/CategoriaPizza'
+import { mapCategoriaPizzaToEntity } from '@/src/application/mappers/pizza/pizzaEntityMappers'
 
 export type PizzaTamanhoEditDraft = PizzaTamanhoDraft & { id?: string }
 
@@ -155,7 +155,7 @@ export function buildEditDraftFromLoaded(params: {
   complementos?: ComplementoPizza[]
 }): PizzaCategoriaEditDraft {
   const { categoria, tamanhos, grupoMassas, grupoBordas, sabores = [], complementos = [] } = params
-  const categoriaEntity = CategoriaPizzaEntity.fromDatabase(categoria)
+  const categoriaEntity = mapCategoriaPizzaToEntity(categoria)
   const tamanhosDraft = tamanhos.map(mapTamanhoToEditDraft)
   const tamanhoLocalIdByServerId = new Map(
     tamanhosDraft.filter(t => t.id).map(t => [t.id!, t.localId] as const)
@@ -173,7 +173,7 @@ export function buildEditDraftFromLoaded(params: {
     regraPrecoMultiplosSabores: categoriaEntity.getRegraPrecoMultiplosSabores(),
     permiteDesconto: categoriaEntity.permiteDescontoAtivo(),
     permiteAcrescimo: categoriaEntity.permiteAcrescimoAtivo(),
-    impressorasIds: [...(categoria.impressorasIds ?? [])],
+    impressorasIds: categoriaEntity.getImpressorasIds(),
     tamanhos: tamanhosDraft,
     sabores: sabores.map(s => mapSaborToEditDraft(s, tamanhoLocalIdByServerId)),
     adicionais: complementos.map(c => mapComplementoToEditDraft(c, tamanhoLocalIdByServerId)),
