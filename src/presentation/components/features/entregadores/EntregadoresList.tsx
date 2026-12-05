@@ -167,7 +167,7 @@ export function EntregadoresList() {
     if (!deletingId) return
     excluirCadastro.mutate(deletingId, {
       onSuccess: () => {
-        showToast.success('Entregador excluído da listagem.')
+        showToast.success('Entregador excluído.')
         setConfirmDeleteOpen(false)
         setDeletingId(null)
         setDeletingNome(null)
@@ -356,10 +356,10 @@ export function EntregadoresList() {
                 onTouchStart={e => e.stopPropagation()}
               >
                 {!entregador.ativo ? (
-                  <MuiTooltip title="Excluir da listagem" placement="bottom" slotProps={TOOLTIP_SLOT_PROPS}>
+                  <MuiTooltip title="Excluir entregador" placement="bottom" slotProps={TOOLTIP_SLOT_PROPS}>
                     <button
                       type="button"
-                      aria-label="Excluir entregador da listagem"
+                      aria-label="Excluir entregador"
                       disabled={excluirCadastro.isPending && deletingId === entregador.id}
                       onClick={() => solicitarExclusao(entregador)}
                       className="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-red-50 disabled:opacity-50"
