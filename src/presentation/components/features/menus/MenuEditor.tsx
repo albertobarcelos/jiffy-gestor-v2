@@ -396,18 +396,9 @@ export function MenuEditor({ menuId }: MenuEditorProps) {
       }
       const grupo = findGrupo(grupoId)
       if (!grupo) return
-      const primeiro = produtosPorGrupo.get(grupoId)?.[0] ?? null
-      if (primeiro) {
-        openTabs({
-          tab: 'produto',
-          grupo,
-          produto: primeiro,
-        })
-        return
-      }
       setCategoriaPanelGrupo(grupo)
     },
-    [findGrupo, produtosPorGrupo, openTabs, pizzaCategoriaIds]
+    [findGrupo, pizzaCategoriaIds]
   )
 
   const handlePizzaItemEditSuccess = useCallback(async () => {
