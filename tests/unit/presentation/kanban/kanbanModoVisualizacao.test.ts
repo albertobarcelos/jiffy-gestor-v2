@@ -22,6 +22,7 @@ import {
 } from '@/src/presentation/components/features/kanban/utils/kanbanPedidoIdentidade'
 import { VendaUnificadaDTO } from '@/features/kanban/hooks/useVendasUnificadas'
 import type { KanbanColumn } from '@/src/presentation/components/features/kanban/types'
+import { TEMPO_PREPARO_KANBAN_PADRAO_MIN } from '@/src/shared/constants/tempoPreparoKanban'
 
 function col(id: string, title = id): KanbanColumn {
   return { id, title, color: '', borderColor: '', icon: null, placeholder: '' }
@@ -123,7 +124,8 @@ describe('kanbanPedidoTempo', () => {
     expect(formatarMinutosCurto(24 * 60 + 12)).toBe('1 dia')
     expect(formatarMinutosCurto(49 * 60 + 3)).toBe('2 dias')
     expect(tomTempoPedidoKanban(10, 0)).toBe('ok')
-    expect(tomTempoPedidoKanban(25, 0)).toBe('alerta')
+    expect(tomTempoPedidoKanban(TEMPO_PREPARO_KANBAN_PADRAO_MIN - 1, 0)).toBe('ok')
+    expect(tomTempoPedidoKanban(TEMPO_PREPARO_KANBAN_PADRAO_MIN, 0)).toBe('alerta')
     expect(tomTempoPedidoKanban(5, 3)).toBe('atraso')
     expect(formatarQuandoPedidoKanban('2026-08-23T12:00:00.000Z', agora)).toMatch(/\d{2}:\d{2}/)
     expect(formatarQuandoPedidoKanban('2026-08-21T12:00:00.000Z', agora)).toMatch(

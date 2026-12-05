@@ -15,6 +15,7 @@ import {
 
 describe('rota /pedidos', () => {
   it('reconhece o quadro e ignora rotas mortas', () => {
+    expect(isRotaCascoFlowExclusivo(undefined)).toBe(false)
     expect(isRotaPedidos('/pedidos')).toBe(true)
     expect(isRotaPedidos('/pedidos/empresas')).toBe(true)
     expect(isRotaPedidos('/pedidos/whatsapp')).toBe(true)
