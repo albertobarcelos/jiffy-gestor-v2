@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiError } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 /**
  * POST /api/importacao/xlsx
@@ -52,10 +53,9 @@ export async function POST(request: NextRequest) {
     try {
       const response = await fetch(`${baseUrl}/api/v1/importacao/xlsx`, {
         method: 'POST',
-        headers: {
+        headers: headersInitProxyJiffy(request, {
           Authorization: `Bearer ${tokenInfo.token}`,
-          // Não definir Content-Type aqui, o browser define automaticamente com boundary para multipart/form-data
-        },
+        }),
         body: uploadFormData,
         signal: controller.signal,
       })

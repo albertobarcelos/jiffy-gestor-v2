@@ -1,5 +1,6 @@
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { NextRequest, NextResponse } from 'next/server'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 /**
  * POST /api/nfe/[id]/regenerar
@@ -41,10 +42,10 @@ export async function POST(
 
     const response = await fetch(url, {
       method: 'POST',
-      headers: {
+      headers: headersInitProxyJiffy(request, {
         Authorization: `Bearer ${tokenInfo.token}`,
         'Content-Type': 'application/json',
-      },
+      }),
     })
 
     if (!response.ok) {

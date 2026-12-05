@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiError } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 
 const bodySchema = z.object({
   nome: z.string().min(1, 'Nome é obrigatório').max(200, 'Nome muito longo'),
@@ -13,6 +14,7 @@ function upstreamBaseUrl(): string | null {
 }
 
 async function proxyUsuariosMe(
+  request: NextRequest,
   accessToken: string,
   init: RequestInit
 ): Promise<NextResponse> {
@@ -24,12 +26,11 @@ async function proxyUsuariosMe(
     )
   }
 
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', `Bearer ${accessToken}`)
   const upstream = await fetch(`${apiUrl}/api/v1/usuarios/me`, {
     ...init,
-    headers: {
-      ...(init.headers ?? {}),
-      Authorization: `Bearer ${accessToken}`,
-    },
+    headers: headersInitProxyJiffy(request, headers),
   })
 
   const rawBody = await upstream.text()
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest) {
     if (!validation.valid || !validation.tokenInfo) {
       return validation.error!
     }
-    return await proxyUsuariosMe(validation.tokenInfo.token, {
+    return await proxyUsuariosMe(request, validation.tokenInfo.token, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     })
@@ -102,7 +103,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ message: msg }, { status: 400 })
     }
 
-    return await proxyUsuariosMe(validation.tokenInfo.token, {
+    return await proxyUsuariosMe(request, validation.tokenInfo.token, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome: parsed.data.nome.trim() }),

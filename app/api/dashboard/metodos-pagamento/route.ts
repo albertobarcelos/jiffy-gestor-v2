@@ -3,6 +3,7 @@ import { HTTP_CONCORRENCIA_PADRAO, mapearComLimite } from '@/src/application/sha
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { calcularPeriodoNoFusoEmpresa } from '@/src/shared/utils/periodoNoFusoEmpresa'
 import { ApiClient } from '@/src/infrastructure/api/apiClient'
+import { headersInitProxyJiffy } from '@/src/infrastructure/api/headersProxyJiffy'
 import { buscarPedidosDeliveryPeriodoDashboard } from '@/src/infrastructure/dashboard/buscarPedidosDeliveryPeriodoDashboard'
 import {
   acrescentarCobrancasDeliveryAoAgregado,
@@ -225,10 +226,10 @@ export async function GET(request: NextRequest) {
       throw new Error('URL da API não configurada.')
     }
 
-    const headers = {
+    const headers = headersInitProxyJiffy(request, {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${tokenInfo.token}`,
-    }
+    })
 
     if (!inicioAtual || !fimAtual) {
       return NextResponse.json({ error: 'Não foi possível determinar o período de datas' }, { status: 400 })
