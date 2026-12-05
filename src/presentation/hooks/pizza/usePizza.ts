@@ -6,7 +6,7 @@ import {
   atualizarPizzaSaborViaBffUseCase,
   buscarPizzaCategoriaViaBffUseCase,
   buscarPizzaSaborViaBffUseCase,
-  criarPizzaCategoriaCompletoViaBffUseCase,
+  criarCategoriaPizzaDoRascunhoUseCase,
   criarPizzaComplementoViaBffUseCase,
   criarPizzaSaborViaBffUseCase,
   desvincularPizzaComplementoViaBffUseCase,
@@ -22,12 +22,12 @@ import type { AplicarReordenacaoPizzaInput } from '@/src/application/use-cases/p
 import { useSecureTenantQuery } from '@/src/presentation/hooks/useSecureTenantQuery'
 import { useSecureTenantMutation } from '@/src/presentation/hooks/useSecureTenantMutation'
 import { useInvalidateTenantQueries } from '@/src/presentation/hooks/useInvalidateTenantQueries'
+import type { PizzaCategoriaDraft } from '@/src/application/dto/pizza/pizzaDraftTypes'
 import type {
   CategoriaPizza,
   CategoriaPizzaCompletoResponse,
   ComplementoPizza,
   CreateComplementoPizzaInput,
-  CreateCategoriaPizzaCompletoInput,
   CreateSaborPizzaInput,
   PizzaTamanho,
   ReplaceComplementoPizzaPrecosInput,
@@ -163,12 +163,19 @@ export function useDesvincularPizzaComplementoMutation() {
   )
 }
 
-export function useCriarPizzaCategoriaCompletoMutation() {
+export function useCriarCategoriaPizzaDoRascunhoMutation() {
   const invalidate = useInvalidateTenantQueries()
 
-  return useSecureTenantMutation<CategoriaPizzaCompletoResponse, CreateCategoriaPizzaCompletoInput>(
+  return useSecureTenantMutation<
+    CategoriaPizzaCompletoResponse,
+    { draft: PizzaCategoriaDraft; menuId?: string }
+  >(
     ({ token }, input) =>
-      criarPizzaCategoriaCompletoViaBffUseCase.execute({ token, data: input }),
+      criarCategoriaPizzaDoRascunhoUseCase.execute({
+        token,
+        draft: input.draft,
+        menuId: input.menuId,
+      }),
     {
       onSuccess: async () => {
         await invalidate(['pizza'])

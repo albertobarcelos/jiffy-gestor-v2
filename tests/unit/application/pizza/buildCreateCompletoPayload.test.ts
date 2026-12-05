@@ -13,6 +13,8 @@ describe('buildCreateCompletoPayload', () => {
     expect(payload.gruposMassas?.[0]?.massas?.[0]?.nome).toBe('TRADICIONAL')
     expect(payload.gruposBordas?.[0]?.bordas?.[0]?.nome).toBe('TRADICIONAL')
     expect(payload.config?.regraPrecoMultiplosSabores).toBe('proporcional')
+    expect(payload.impressorasIds).toEqual([])
+    expect(payload.complementos).toEqual([])
   })
 
   it('ignora tamanhos inativos ou sem nome', () => {

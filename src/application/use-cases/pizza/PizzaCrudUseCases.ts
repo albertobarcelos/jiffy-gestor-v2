@@ -5,6 +5,8 @@ import type {
   UpdateGrupoBordasPizzaInput,
   UpdateGrupoMassasPizzaInput,
 } from '@/src/domain/repositories/IPizzaRepository'
+import { rascunhoCategoriaPizzaDoPayload } from '@/src/application/mappers/pizza/rascunhoCategoriaPizzaDoDraft'
+import { validarRascunhoCategoriaPizza } from '@/src/domain/pizza/validarRascunhoCategoriaPizza'
 import type {
   CreateCategoriaPizzaCompletoInput,
   CreateCategoriaPizzaInput,
@@ -44,13 +46,8 @@ export class CriarPizzaCategoriaCompletoUseCase {
   constructor(private readonly repository: IPizzaRepository) {}
 
   async execute(data: CreateCategoriaPizzaCompletoInput) {
-    if (!data.nome?.trim()) {
-      throw new Error('Nome da categoria é obrigatório')
-    }
+    validarRascunhoCategoriaPizza(rascunhoCategoriaPizzaDoPayload(data))
     const tamanhosAtivos = (data.tamanhos ?? []).filter(t => t.nome.trim())
-    if (tamanhosAtivos.length === 0) {
-      throw new Error('Informe ao menos um tamanho')
-    }
     return this.repository.criarCategoriaCompleto({
       ...data,
       nome: data.nome.trim(),

@@ -1,5 +1,6 @@
 import { AplicarReordenacaoPizzaUseCase } from '@/src/application/use-cases/pizza/AplicarReordenacaoPizzaUseCase'
 import { CarregarEdicaoCategoriaPizzaUseCase } from '@/src/application/use-cases/pizza/CarregarEdicaoCategoriaPizzaUseCase'
+import { CriarCategoriaPizzaDoRascunhoUseCase } from '@/src/application/use-cases/pizza/CriarCategoriaPizzaDoRascunhoUseCase'
 import { SalvarEdicaoCategoriaPizzaUseCase } from '@/src/application/use-cases/pizza/SalvarEdicaoCategoriaPizzaUseCase'
 import { VincularPizzaCategoriaMenusUseCase } from '@/src/application/use-cases/pizza/VincularPizzaCategoriaMenusUseCase'
 import {
@@ -7,7 +8,6 @@ import {
   AtualizarPizzaSaborViaBffUseCase,
   BuscarPizzaCategoriaViaBffUseCase,
   BuscarPizzaSaborViaBffUseCase,
-  CriarPizzaCategoriaCompletoViaBffUseCase,
   CriarPizzaComplementoViaBffUseCase,
   CriarPizzaSaborViaBffUseCase,
   DesvincularPizzaComplementoViaBffUseCase,
@@ -32,8 +32,9 @@ export const buscarPizzaCategoriaViaBffUseCase = new BuscarPizzaCategoriaViaBffU
 export const atualizarPizzaCategoriaViaBffUseCase = new AtualizarPizzaCategoriaViaBffUseCase(
   pizzaGateway
 )
-export const criarPizzaCategoriaCompletoViaBffUseCase =
-  new CriarPizzaCategoriaCompletoViaBffUseCase(pizzaGateway)
+export const criarCategoriaPizzaDoRascunhoUseCase = new CriarCategoriaPizzaDoRascunhoUseCase(
+  pizzaGateway
+)
 export const reordenarPizzaCategoriaViaBffUseCase = new ReordenarPizzaCategoriaViaBffUseCase(
   pizzaGateway
 )

@@ -26,7 +26,6 @@ export interface CategoriaPizza {
   corHex: string
   iconName: string
   regraPrecoMultiplosSabores: RegraPrecoMultiplosSabores
-  ativoDelivery: boolean
   ativoLocal: boolean
   ativo: boolean
   /** Config da categoria (grupo_pizza_config) — default true na API. */
@@ -133,14 +132,17 @@ export interface GrupoBordasPizzaNestedInput {
 export interface CreateCategoriaPizzaInput {
   nome: string
   ativo?: boolean | null
+  ativoLocal?: boolean | null
   imagemUrl?: string | null
   corHex?: string
   iconName?: string
+  impressorasIds?: string[]
 }
 
 export interface UpdateCategoriaPizzaInput {
   nome?: string
   ativo?: boolean | null
+  ativoLocal?: boolean | null
   imagemUrl?: string | null
   corHex?: string
   iconName?: string
@@ -185,6 +187,7 @@ export interface ReplaceComplementoPizzaPrecosInput {
 export interface CreateCategoriaPizzaCompletoInput {
   nome: string
   ativo?: boolean | null
+  ativoLocal?: boolean | null
   imagemUrl?: string | null
   corHex?: string
   iconName?: string

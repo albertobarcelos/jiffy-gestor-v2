@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PizzaEdicaoParcialError } from '@/src/application/errors/PizzaEdicaoParcialError'
+import { PizzaCadastroInvalidoError } from '@/src/domain/pizza/PizzaCadastroInvalidoError'
 import { SalvarEdicaoCategoriaPizzaUseCase } from '@/src/application/use-cases/pizza/SalvarEdicaoCategoriaPizzaUseCase'
 import type { IPizzaCadastroGateway } from '@/src/application/ports/IPizzaCadastroGateway'
 import type { PizzaCategoriaEditDraft } from '@/src/application/mappers/pizza/pizzaEditMappers'
@@ -74,11 +76,26 @@ function createGatewayMock(
 }
 
 describe('SalvarEdicaoCategoriaPizzaUseCase', () => {
-  it('rejeita draft sem nome', async () => {
-    const useCase = new SalvarEdicaoCategoriaPizzaUseCase(createGatewayMock())
+  it('rejeita draft sem nome antes de qualquer HTTP', async () => {
+    const gateway = createGatewayMock()
+    const useCase = new SalvarEdicaoCategoriaPizzaUseCase(gateway)
     await expect(
       useCase.execute({ token: 't', draft: createDraft({ nome: '   ' }) })
-    ).rejects.toThrow(/nome/i)
+    ).rejects.toThrow(PizzaCadastroInvalidoError)
+    expect(gateway.atualizarCategoria).not.toHaveBeenCalled()
+  })
+
+  it('nomeia a etapa quando o HTTP falha no meio da edicao', async () => {
+    const gateway = createGatewayMock({
+      atualizarTamanho: vi.fn().mockRejectedValue(new Error('timeout')),
+    })
+    const useCase = new SalvarEdicaoCategoriaPizzaUseCase(gateway)
+
+    const erro = await useCase.execute({ token: 't', draft: createDraft() }).catch(error => error)
+
+    expect(erro).toBeInstanceOf(PizzaEdicaoParcialError)
+    expect(erro).toMatchObject({ etapa: 'tamanhos' })
+    expect(gateway.atualizarCategoria).toHaveBeenCalled()
   })
 
   it('atualiza tamanho existente e cria massa/borda com impacto conforme valor', async () => {

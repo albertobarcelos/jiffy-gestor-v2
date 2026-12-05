@@ -21,11 +21,12 @@ import type {
   ReplaceComplementoPizzaPrecosInput,
   SaborPizza,
   SaborPizzaSummary,
+  UpdateCategoriaPizzaInput,
   UpdateSaborPizzaInput,
 } from '@/src/shared/types/pizza'
 
 export type CreateGrupoBordasPizzaInput = GrupoBordasPizzaNestedInput & {
-  categoriaPizzaId?: string
+  categoriaPizzaId: string
   grupoPizzaConfigId?: string
 }
 
@@ -34,7 +35,7 @@ export type UpdateGrupoBordasPizzaInput = Partial<Omit<GrupoBordasPizzaNestedInp
 }
 
 export type CreateGrupoMassasPizzaInput = GrupoMassasPizzaNestedInput & {
-  categoriaPizzaId?: string
+  categoriaPizzaId: string
   grupoPizzaConfigId?: string
 }
 
@@ -47,7 +48,7 @@ export interface IPizzaRepository {
   buscarCategoriaPorId(id: string): Promise<CategoriaPizza>
   criarCategoria(input: CreateCategoriaPizzaInput): Promise<CategoriaPizza>
   criarCategoriaCompleto(input: CreateCategoriaPizzaCompletoInput): Promise<CategoriaPizzaCompletoResponse>
-  atualizarCategoria(id: string, input: Partial<CreateCategoriaPizzaInput>): Promise<CategoriaPizza>
+  atualizarCategoria(id: string, input: UpdateCategoriaPizzaInput): Promise<CategoriaPizza>
   reordenarCategoria(id: string, novaPosicao: number): Promise<CategoriaPizza>
   excluirCategoria(id: string): Promise<void>
 

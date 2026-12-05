@@ -10,7 +10,6 @@ const categoria: CategoriaPizza = {
   corHex: '#530CA3',
   iconName: 'pizza',
   regraPrecoMultiplosSabores: 'proporcional',
-  ativoDelivery: true,
   ativoLocal: true,
   ativo: true,
   impressorasIds: ['imp-1'],

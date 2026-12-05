@@ -42,59 +42,83 @@ const saborNestedSchema = z.object({
     .optional(),
 })
 
-export const createCategoriaPizzaSchema = z.object({
-  nome: z.string().min(1, 'Nome da categoria é obrigatório'),
-  ativo: z.boolean().nullable().optional(),
-  imagemUrl: z.string().url().nullable().optional(),
-  corHex: z.string().optional(),
-  iconName: z.string().optional(),
-})
+export const createCategoriaPizzaSchema = z
+  .object({
+    nome: z.string().min(1, 'Nome da categoria é obrigatório'),
+    ativo: z.boolean().nullable().optional(),
+    ativoLocal: z.boolean().nullable().optional(),
+    imagemUrl: z.string().url().nullable().optional(),
+    corHex: z.string().optional(),
+    iconName: z.string().optional(),
+    impressorasIds: z.array(z.string().min(1)).optional(),
+  })
+  .strict()
 
-export const createCategoriaPizzaCompletoSchema = createCategoriaPizzaSchema.extend({
-  config: z
-    .object({
-      menuId: z.string().min(1).nullable().optional(),
-      regraPrecoMultiplosSabores: regraPrecoMultiplosSaboresSchema.optional(),
-      imprimir: z.boolean().optional(),
-      permiteDesconto: z.boolean().optional(),
-      permiteAcrescimo: z.boolean().optional(),
-      ativo: z.boolean().optional(),
-    })
-    .optional(),
-  tamanhos: z.array(tamanhoNestedSchema).optional(),
-  sabores: z.array(saborNestedSchema).optional(),
-  gruposBordas: z
-    .array(
-      z.object({
-        nome: z.string().min(1),
-        bordas: z.array(bordaInputSchema).min(1),
-        obrigatorio: z.boolean().optional(),
-        qtdMinima: z.number().int().optional(),
-        qtdMaxima: z.number().int().optional(),
-        ordem: z.number().int().optional(),
+const complementoPizzaNestedSchema = z
+  .object({
+    complementoId: z.string().min(1),
+    ativo: z.boolean().optional(),
+    precos: z
+      .array(
+        z.object({
+          nome: z.string().min(1),
+          valor: z.number().min(0),
+        })
+      )
+      .optional(),
+  })
+  .strict()
+
+export const createCategoriaPizzaCompletoSchema = createCategoriaPizzaSchema
+  .extend({
+    config: z
+      .object({
+        menuId: z.string().min(1).nullable().optional(),
+        regraPrecoMultiplosSabores: regraPrecoMultiplosSaboresSchema.optional(),
+        imprimir: z.boolean().optional(),
+        permiteDesconto: z.boolean().optional(),
+        permiteAcrescimo: z.boolean().optional(),
         ativo: z.boolean().optional(),
       })
-    )
-    .optional(),
-  gruposMassas: z
-    .array(
-      z.object({
-        nome: z.string().min(1),
-        massas: z.array(massaInputSchema).min(1),
-        obrigatorio: z.boolean().optional(),
-        qtdMinima: z.number().int().optional(),
-        qtdMaxima: z.number().int().optional(),
-        ordem: z.number().int().optional(),
-        ativo: z.boolean().optional(),
-      })
-    )
-    .optional(),
-})
+      .strict()
+      .optional(),
+    tamanhos: z.array(tamanhoNestedSchema).optional(),
+    sabores: z.array(saborNestedSchema).optional(),
+    gruposBordas: z
+      .array(
+        z.object({
+          nome: z.string().min(1),
+          bordas: z.array(bordaInputSchema).min(1),
+          obrigatorio: z.boolean().optional(),
+          qtdMinima: z.number().int().optional(),
+          qtdMaxima: z.number().int().optional(),
+          ordem: z.number().int().optional(),
+          ativo: z.boolean().optional(),
+        })
+      )
+      .optional(),
+    gruposMassas: z
+      .array(
+        z.object({
+          nome: z.string().min(1),
+          massas: z.array(massaInputSchema).min(1),
+          obrigatorio: z.boolean().optional(),
+          qtdMinima: z.number().int().optional(),
+          qtdMaxima: z.number().int().optional(),
+          ordem: z.number().int().optional(),
+          ativo: z.boolean().optional(),
+        })
+      )
+      .optional(),
+    complementos: z.array(complementoPizzaNestedSchema).optional(),
+  })
+  .strict()
 
 export const updateCategoriaPizzaSchema = z
   .object({
     nome: z.string().min(1).optional(),
     ativo: z.boolean().nullable().optional(),
+    ativoLocal: z.boolean().nullable().optional(),
     imagemUrl: z.string().url().nullable().optional(),
     corHex: z.string().optional(),
     iconName: z.string().optional(),

@@ -9,12 +9,11 @@ import {
 import { MENU_WIDE_PANEL_CLASS } from '@/src/presentation/components/features/menus/menuPanelConstants'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
 import { showToast } from '@/src/shared/utils/toast'
-import { useCriarPizzaCategoriaCompletoMutation } from '@/src/presentation/hooks/pizza/usePizza'
+import { useCriarCategoriaPizzaDoRascunhoMutation } from '@/src/presentation/hooks/pizza/usePizza'
 import {
   useCarregarEdicaoCategoriaPizza,
   useSalvarEdicaoCategoriaPizzaMutation,
 } from '@/src/presentation/hooks/pizza/usePizzaEdicaoCategoria'
-import { buildCreateCompletoPayload } from '@/src/application/mappers/pizza/buildCreateCompletoPayload'
 import {
   mergeEditDraftFromStepChange,
   serializePizzaEditDraft,
@@ -44,12 +43,6 @@ import {
 import { PizzaCategoriaAdicionaisStep } from './PizzaCategoriaAdicionaisStep'
 import { PizzaTamanhoCards } from './PizzaTamanhoCards'
 import { PizzaMassaBordaTable } from './PizzaMassaBordaTable'
-import {
-  aplicarOrdemTamanhosSalva,
-  coletarIdsTamanhosOrdenados,
-  gravarOrdemTamanhos,
-  lerOrdemTamanhos,
-} from './pizzaTamanhoOrdemStorage'
 
 type SetupMode = 'create' | 'edit'
 
@@ -99,7 +92,7 @@ export function PizzaCategoriaSetupPanel({
     [step]
   )
 
-  const criarMutation = useCriarPizzaCategoriaCompletoMutation()
+  const criarMutation = useCriarCategoriaPizzaDoRascunhoMutation()
   const salvarEditMutation = useSalvarEdicaoCategoriaPizzaMutation()
   const edicaoQuery = useCarregarEdicaoCategoriaPizza(
     isEdit ? categoriaId : null,
@@ -141,11 +134,7 @@ export function PizzaCategoriaSetupPanel({
     if (lastLoadedSessionRef.current === sessionMarker) return
 
     const loaded = edicaoQuery.data
-    const tamanhosOrdenados = aplicarOrdemTamanhosSalva(
-      loaded.tamanhos,
-      lerOrdemTamanhos(loaded.categoriaId)
-    )
-    const nextDraft = { ...loaded, tamanhos: tamanhosOrdenados }
+    const nextDraft = loaded
     setDraft(nextDraft)
     baselineRef.current = serializePizzaEditDraft(nextDraft)
     lastLoadedSessionRef.current = sessionMarker
@@ -203,7 +192,6 @@ export function PizzaCategoriaSetupPanel({
         })
 
         if (isEdit && 'categoriaId' in prev) {
-          gravarOrdemTamanhos(prev.categoriaId, coletarIdsTamanhosOrdenados(nextTamanhos))
           return {
             ...prev,
             tamanhos: nextTamanhos,
@@ -281,7 +269,6 @@ export function PizzaCategoriaSetupPanel({
     try {
       if (isEdit && 'categoriaId' in draft) {
         await salvarEditMutation.mutateAsync(draft)
-        gravarOrdemTamanhos(draft.categoriaId, coletarIdsTamanhosOrdenados(draft.tamanhos))
         baselineRef.current = serializePizzaEditDraft(draft)
         showToast.success('Categoria pizza atualizada')
         onSuccess?.(draft.categoriaId)
@@ -289,16 +276,7 @@ export function PizzaCategoriaSetupPanel({
         return
       }
 
-      const payload = buildCreateCompletoPayload(draft, { menuId })
-      const result = await criarMutation.mutateAsync(payload)
-      const idsNaOrdemDoDraft = draft.tamanhos
-        .filter(t => t.nome.trim())
-        .map(t => {
-          const nome = t.nome.trim()
-          return result.tamanhos.find(r => r.nome === nome)?.id
-        })
-        .filter((id): id is string => Boolean(id))
-      gravarOrdemTamanhos(result.categoria.id, idsNaOrdemDoDraft)
+      const result = await criarMutation.mutateAsync({ draft, menuId })
       baselineRef.current = serializePizzaDraft(draft)
       const partes: string[] = []
       if (draft.sabores.length > 0) partes.push('sabores')
@@ -419,12 +397,6 @@ export function PizzaCategoriaSetupPanel({
                     tamanhos={draft.tamanhos}
                     onChange={tamanhos => {
                       applyDraftChange({ ...draft, tamanhos })
-                      if (isEdit && 'categoriaId' in draft) {
-                        gravarOrdemTamanhos(
-                          draft.categoriaId,
-                          coletarIdsTamanhosOrdenados(tamanhos)
-                        )
-                      }
                     }}
                     onRemover={handleRemoverTamanho}
                   />

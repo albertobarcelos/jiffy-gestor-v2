@@ -1,3 +1,4 @@
+import { PizzaCadastroInvalidoError } from '@/src/domain/pizza/PizzaCadastroInvalidoError'
 import type {
   CategoriaPizza as CategoriaPizzaRecord,
   RegraPrecoMultiplosSabores,
@@ -11,7 +12,6 @@ export class CategoriaPizza {
     private readonly corHex: string,
     private readonly iconName: string,
     private readonly regraPrecoMultiplosSabores: RegraPrecoMultiplosSabores,
-    private readonly ativoDelivery: boolean,
     private readonly ativoLocal: boolean,
     private readonly ativo: boolean,
     private readonly permiteDesconto: boolean,
@@ -23,7 +23,7 @@ export class CategoriaPizza {
 
   static create(input: CategoriaPizzaRecord): CategoriaPizza {
     if (!input.id || !input.nome?.trim()) {
-      throw new Error('ID e nome da categoria pizza sao obrigatorios')
+      throw new PizzaCadastroInvalidoError('ID e nome da categoria pizza sao obrigatorios')
     }
 
     return new CategoriaPizza(
@@ -33,7 +33,6 @@ export class CategoriaPizza {
       input.corHex,
       input.iconName,
       input.regraPrecoMultiplosSabores,
-      input.ativoDelivery,
       input.ativoLocal,
       input.ativo,
       input.permiteDesconto ?? true,
@@ -72,10 +71,6 @@ export class CategoriaPizza {
     return this.regraPrecoMultiplosSabores
   }
 
-  isAtivoDelivery(): boolean {
-    return this.ativoDelivery
-  }
-
   isAtivoLocal(): boolean {
     return this.ativoLocal
   }
@@ -112,7 +107,6 @@ export class CategoriaPizza {
       corHex: this.corHex,
       iconName: this.iconName,
       regraPrecoMultiplosSabores: this.regraPrecoMultiplosSabores,
-      ativoDelivery: this.ativoDelivery,
       ativoLocal: this.ativoLocal,
       ativo: this.ativo,
       permiteDesconto: this.permiteDesconto,

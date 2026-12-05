@@ -1,6 +1,5 @@
 import type { IPizzaCadastroGateway } from '@/src/application/ports/IPizzaCadastroGateway'
 import type {
-  CreateCategoriaPizzaCompletoInput,
   CreateComplementoPizzaInput,
   CreateSaborPizzaInput,
   PizzaPaginationParams,
@@ -33,14 +32,6 @@ export class AtualizarPizzaCategoriaViaBffUseCase {
 
   execute(input: TokenInput & { categoriaId: string; data: UpdateCategoriaPizzaInput }) {
     return this.gateway.atualizarCategoria(input.token, input.categoriaId, input.data)
-  }
-}
-
-export class CriarPizzaCategoriaCompletoViaBffUseCase {
-  constructor(private readonly gateway: IPizzaCadastroGateway) {}
-
-  execute(input: TokenInput & { data: CreateCategoriaPizzaCompletoInput }) {
-    return this.gateway.criarCategoriaCompleto(input.token, input.data)
   }
 }
 
