@@ -42,7 +42,7 @@ export function buildDashboardVendasPeriodoCacheKey(input: {
  */
 async function carregarDetalhesVendasFinalizadasPeriodo(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   paramsComIntervalo: URLSearchParams
   cacheKey: string
   empresaId: string
@@ -82,7 +82,7 @@ async function carregarDetalhesVendasFinalizadasPeriodo(args: {
 
 export async function obterDetalhesVendasFinalizadasPeriodo(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   paramsComIntervalo: URLSearchParams
   cacheKey: string
   empresaId: string

@@ -201,7 +201,7 @@ export function recortarDetalheVendaDashboard(raw: unknown): VendaDetalheProduto
  */
 export async function listarIdsVendasFinalizadasNoPeriodo(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   paramsComIntervalo: URLSearchParams
   empresaId: string
 }): Promise<string[]> {
@@ -218,7 +218,7 @@ export async function listarIdsVendasFinalizadasNoPeriodo(args: {
 
 export async function buscarDetalhesVendasComProdutosLancados(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   vendaIds: string[]
   concurrency?: number
 }): Promise<VendaDetalheProdutos[]> {
@@ -321,7 +321,7 @@ function parseCardapioMini(data: unknown): CardapioProdutoMini {
  */
 export async function buscarCardapioMiniPorProdutoIds(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   produtoIds: string[]
   concurrency?: number
 }): Promise<Map<string, CardapioProdutoMini>> {
