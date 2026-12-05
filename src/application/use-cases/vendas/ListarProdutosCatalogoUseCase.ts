@@ -20,6 +20,7 @@ export class ListarProdutosCatalogoVendaPaginaUseCase {
       q?: string
       limit: number
       offset: number
+      signal?: AbortSignal
     }
   ) {
     return this.repo.listarProdutosCatalogoPagina(token, menuId, params)

@@ -26,6 +26,14 @@ export const Z_INDEX_SOBRE_PAINEL_LATERAL = 2100
 /** Raio dos cantos superiores/inferiores esquerdos do painel e do 1º botão da barra (Tailwind `rounded-xl`) */
 const PANEL_RADIUS_LEFT = '0.75rem'
 
+/** No celular o painel é tela cheia e reto; o raio só entra a partir de `sm`. */
+export const RAIO_PAINEL_RODAPE = { xs: 0, sm: PANEL_RADIUS_LEFT } as const
+
+function raioInferiorEsquerdoBar(isFirstColumn: boolean) {
+  if (!isFirstColumn) return {}
+  return { borderBottomLeftRadius: RAIO_PAINEL_RODAPE }
+}
+
 /** Slide `direction="left"` para Dialog/Modal — painel entra pela direita (reuso em outros modais) */
 export const JiffyPainelSlide = forwardRef(function JiffyPainelSlide(
   props: TransitionProps & { children: ReactElement },
@@ -86,6 +94,11 @@ export interface JiffySidePanelFooterActions {
    */
   cancelVariant?: 'secondary' | 'primary' | 'primaryTint10' | 'secondaryTint10' | 'dangerOutline'
   /**
+   * Rodapé `footerVariant="bar"`: Anterior/Próximo com a mesma largura que Salvar (2× Cancelar).
+   * Padrão false → Salvar 2× e Anterior/Próximo 1×.
+   */
+  barEqualNavAndSave?: boolean
+  /**
    * Rodapé `footerVariant="bar"`: ordem dos botões visíveis.
    * Padrão: Anterior → Próximo → Cancelar → Salvar (apenas os habilitados entram na grade).
    */
@@ -139,10 +152,7 @@ const footerSaveSecondarySx = {
 } as const
 
 export function footerSavePrimaryBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     ...footerSavePrimarySx,
     ...bl,
@@ -152,10 +162,7 @@ export function footerSavePrimaryBarSx(isFirstColumn: boolean) {
 }
 
 export function footerSaveSecondaryBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     ...footerSaveSecondarySx,
     ...bl,
@@ -197,10 +204,7 @@ function FooterSaveButton({ fa }: { fa: JiffySidePanelFooterActions }) {
 }
 
 function footerBarSecondarySx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -224,10 +228,7 @@ export function footerBarGrayBarSx(isFirstColumn: boolean) {
 
 /** Botões destrutivos no rodapé `bar` (cancelar venda, cancelar NF-e) */
 export function footerBarErrorBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -251,10 +252,7 @@ export function footerBarErrorBarSx(isFirstColumn: boolean) {
 
 /** Anterior / Próximo com tom primary/15 (equivalente visual a `bg-primary/15`) */
 export function footerBarPrimaryMutedSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -277,12 +275,31 @@ export function footerBarPrimaryMutedSx(isFirstColumn: boolean) {
   }
 }
 
-/** Cancelar / Fechar com tom primary/10 (equivalente visual a `bg-primary/10`) */
-export function footerBarPrimaryTint10BarSx(isFirstColumn: boolean) {
+/** Cancelar / Fechar com tom error/10 (equivalente visual a `bg-error/10`) */
+export function footerBarErrorTint10BarSx(isFirstColumn: boolean) {
   const bl =
     isFirstColumn ?
       ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
     : {}
+  return {
+    borderRadius: 0,
+    ...bl,
+    boxShadow: 'none',
+    borderWidth: 0,
+    backgroundColor: 'color-mix(in srgb, var(--color-error, #d32f2f) 10%, transparent)',
+    color: 'var(--color-error, #d32f2f)',
+    fontWeight: 600,
+    '&:hover': {
+      backgroundColor: 'color-mix(in srgb, var(--color-error, #d32f2f) 18%, transparent)',
+      boxShadow: 'none',
+      ...bl,
+    },
+  }
+}
+
+/** Cancelar / Fechar com tom primary/10 (equivalente visual a `bg-primary/10`) */
+export function footerBarPrimaryTint10BarSx(isFirstColumn: boolean) {
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -304,10 +321,7 @@ const FOOTER_DANGER_OUTLINE_COLOR = '#dc2626'
 
 /** Cancelar com fundo vermelho/10 e texto vermelho (mesmo tom do switch ativar/desativar) */
 export function footerBarDangerOutlineBarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -330,10 +344,7 @@ export function footerBarDangerOutlineBarSx(isFirstColumn: boolean) {
 
 /** Cancelar / Fechar com tom secondary/10 (equivalente visual a `bg-secondary/10`) */
 export function footerBarSecondaryTint10BarSx(isFirstColumn: boolean) {
-  const bl =
-    isFirstColumn ?
-      ({ borderBottomLeftRadius: PANEL_RADIUS_LEFT } as const)
-    : {}
+  const bl = raioInferiorEsquerdoBar(isFirstColumn)
   return {
     borderRadius: 0,
     ...bl,
@@ -388,6 +399,19 @@ const FOOTER_BAR_COL_WEIGHT: Record<JiffyFooterBarKey, number> = {
   saveAndClose: 2,
 }
 
+function getFooterBarColWeight(
+  key: JiffyFooterBarKey,
+  fa: JiffySidePanelFooterActions
+): number {
+  if (fa.barEqualNavAndSave) {
+    if (key === 'cancel') return 1
+    if (key === 'prev' || key === 'next' || key === 'save' || key === 'saveAndClose') {
+      return 2
+    }
+  }
+  return FOOTER_BAR_COL_WEIGHT[key]
+}
+
 /** Monta a sequência de colunas respeitando `barActionOrder` e os flags visíveis */
 function buildFooterBarKeys(fa: JiffySidePanelFooterActions): JiffyFooterBarKey[] {
   const visible = new Set<JiffyFooterBarKey>()
@@ -427,6 +451,7 @@ function JiffyPanelFooterBar({
   if (n === 0) return null
 
   function cell(key: JiffyFooterBarKey, isFirstColumn: boolean): ReactNode {
+    const prevNextPrimary = fa.barSecondaryTone === 'primary'
     const prevNextSx = footerBarPrevNextSx(isFirstColumn, fa.barSecondaryTone)
     const icons = fa.barShowPrevNextIcons
     switch (key) {
@@ -434,8 +459,8 @@ function JiffyPanelFooterBar({
         return (
           <Button
             type="button"
-            variant="outlined"
-            color="inherit"
+            variant={prevNextPrimary ? 'contained' : 'outlined'}
+            color={prevNextPrimary ? 'primary' : 'inherit'}
             disabled={fa.previousDisabled}
             onClick={fa.onPrevious}
             className="h-12 min-h-12 w-full font-semibold shadow-none"
@@ -453,8 +478,8 @@ function JiffyPanelFooterBar({
         return (
           <Button
             type="button"
-            variant="outlined"
-            color="inherit"
+            variant={prevNextPrimary ? 'contained' : 'outlined'}
+            color={prevNextPrimary ? 'primary' : 'inherit'}
             disabled={fa.nextDisabled}
             onClick={fa.onNext}
             className="h-12 min-h-12 w-full font-semibold shadow-none"
@@ -529,7 +554,7 @@ function JiffyPanelFooterBar({
   }
 
   const gridTemplateColumns = keys
-    .map(key => `minmax(0, ${FOOTER_BAR_COL_WEIGHT[key]}fr)`)
+    .map(key => `minmax(0, ${getFooterBarColWeight(key, fa)}fr)`)
     .join(' ')
 
   return (
@@ -696,7 +721,7 @@ export function JiffySidePanelModal({
       >
         <div
           className={cn(
-            'absolute right-0 top-0 z-[1] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden rounded-bl-xl rounded-tl-xl outline-none',
+            'absolute right-0 top-0 z-[1] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden rounded-bl-xl rounded-tl-xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] outline-none',
             isGlass ?
               'backdrop-blur-md bg-white/30 shadow-[0_10px_30px_rgba(0,0,0,0.15)] border-l-2 border-white'
             : 'bg-white shadow-xl',
@@ -738,31 +763,33 @@ export function JiffySidePanelModal({
           ) : (
             <div
               className={cn(
-                'relative z-10 flex shrink-0 items-start justify-between gap-3 px-4 py-3 md:px-6',
+                'relative z-10 flex shrink-0 items-start gap-2 px-4 py-3 md:gap-3 md:px-6',
                 isGlass ? 'border-b border-white/25 bg-transparent' : 'border-b border-gray-200'
               )}
             >
-              <div className="min-w-0 flex-1 pr-2">
+              <div className="min-w-0 flex-1">
                 <h2
                   id="jiffy-side-panel-title"
-                  className="text-lg font-semibold tracking-wide text-primary-text md:text-2xl"
+                  className="text-lg font-semibold leading-snug tracking-normal text-primary-text md:text-2xl md:tracking-wide"
                 >
                   {title}
                 </h2>
                 {subtitle ? (
-                  <p className="mt-1 text-sm font-medium tracking-wide text-primary-text">
+                  <p className="mt-1 text-sm font-medium leading-snug tracking-normal text-primary-text md:tracking-wide">
                     {subtitle}
                   </p>
                 ) : null}
               </div>
               {headerExtra ? (
-                <div className="relative z-10 flex shrink-0 items-center self-center">{headerExtra}</div>
+                <div className="relative z-10 hidden min-w-0 shrink-0 items-center self-start md:flex">
+                  {headerExtra}
+                </div>
               ) : null}
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="relative z-10 shrink-0 text-secondary-text hover:bg-gray-100 hover:text-primary-text"
+                className="relative z-10 -mr-1.5 shrink-0 text-secondary-text hover:bg-gray-100 hover:text-primary-text"
                 aria-label="Fechar"
                 onClick={requestClose}
               >

@@ -14,6 +14,7 @@ import {
 import { EmissaoAutomaticaEstacaoPolicy } from '@/src/domain/policies/estacao/EmissaoAutomaticaEstacaoPolicy'
 import type { EstacaoImpressaoResumo } from '@/src/domain/estacao-impressao/EstacaoImpressao'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
+import { useQuadroCompacto } from '@/src/presentation/components/features/kanban/hooks/useQuadroCompacto'
 import { cn } from '@/src/shared/utils/cn'
 import { nomeEstacaoImpressaoPadrao } from './nomeEstacaoImpressaoPadrao'
 
@@ -61,6 +62,7 @@ export function EstacaoDestePcCampos({
   onCriar,
   onRenomear,
 }: EstacaoDestePcCamposProps) {
+  const compacto = useQuadroCompacto()
   const [modoCriar, setModoCriar] = useState(false)
   const [modoRenomear, setModoRenomear] = useState(false)
   const [nomeNovo, setNomeNovo] = useState('')
@@ -109,10 +111,12 @@ export function EstacaoDestePcCampos({
   }
 
   const gradeEstacao = mostrarReceptora
-    ? 'grid-cols-[minmax(0,1fr)_3.75rem_5.5rem_5.5rem]'
-    : 'grid-cols-[minmax(0,1fr)_3.75rem]'
+    ? 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_3.75rem_5.5rem_5.5rem]'
+    : 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_3.75rem]'
   const textoAjuda = mostrarReceptora
-    ? 'Em Deste PC, marque qual estação este computador configura. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
+    ? compacto
+      ? 'Em Deste aparelho, marque a estação deste celular. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
+      : 'Em Deste PC, marque qual estação este computador configura. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
     : 'Delivery e balcão usam esta estação para registrar os lançamentos do caixa.'
 
   return (
@@ -161,7 +165,7 @@ export function EstacaoDestePcCampos({
             <div className="overflow-hidden rounded-lg border border-gray-200 bg-gray-100 p-0.5">
               <div
                 className={cn(
-                  'grid items-center gap-x-1 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text',
+                  'hidden items-center gap-x-1 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text md:grid',
                   gradeEstacao
                 )}
               >
@@ -186,7 +190,11 @@ export function EstacaoDestePcCampos({
                   </>
                 ) : null}
               </div>
-              <div role="radiogroup" aria-label="Estação de impressão deste PC" className="space-y-0.5">
+              <div
+                role="radiogroup"
+                aria-label={compacto ? 'Estação de impressão deste aparelho' : 'Estação de impressão deste PC'}
+                className="space-y-1 md:space-y-0.5"
+              >
                 {estacoes.map(estacao => {
                   const ativa = estacaoId === estacao.id
                   const ehReceptora = receptoraEstacaoId === estacao.id
@@ -197,7 +205,7 @@ export function EstacaoDestePcCampos({
                     <div
                       key={estacao.id}
                       className={cn(
-                        'grid items-center gap-x-1 rounded-md border px-3 transition-all',
+                        'grid items-center gap-x-1 rounded-md border px-3 transition-all max-md:gap-y-1 max-md:py-2',
                         gradeEstacao,
                         ativa
                           ? 'border-secondary/30 bg-white shadow-sm ring-1 ring-secondary/20'
@@ -212,7 +220,7 @@ export function EstacaoDestePcCampos({
                         disabled={bloqueado}
                         onClick={() => onSelecionar(estacao.id)}
                         className={cn(
-                          'flex min-w-0 items-center gap-2 truncate py-2 pr-2 text-left text-sm transition-colors',
+                          'flex min-w-0 items-center gap-2 py-2 pr-2 text-left text-sm transition-colors max-md:whitespace-normal',
                           ativa
                             ? 'font-semibold text-primary-text'
                             : 'text-secondary-text hover:text-primary-text'
@@ -223,21 +231,24 @@ export function EstacaoDestePcCampos({
                             Ativa
                           </span>
                         ) : null}
-                        <span className="truncate">
+                        <span className="min-w-0 md:truncate">
                           {estacao.nome || 'Estação sem nome'}
                           {!estacao.ativo ? ' (inativa)' : ''}
                         </span>
                       </button>
-                      <div className="flex items-center justify-center">
+                      <div className="flex items-center justify-between gap-2 py-1 md:justify-center">
+                        <span className="text-xs font-medium text-secondary-text md:hidden">
+                          Deste aparelho
+                        </span>
                         <button
                           type="button"
                           role="radio"
                           aria-checked={ativa}
-                          aria-label={`${estacao.nome || 'Estação'} neste computador`}
+                          aria-label={`${estacao.nome || 'Estação'} neste ${compacto ? 'aparelho' : 'computador'}`}
                           disabled={bloqueado}
                           onClick={() => onSelecionar(estacao.id)}
                           className={cn(
-                            'flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors',
+                            'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
                             ativa
                               ? 'border-secondary bg-secondary text-white shadow-sm'
                               : 'border-gray-300 bg-white text-transparent hover:border-secondary/40'
@@ -249,9 +260,12 @@ export function EstacaoDestePcCampos({
                       {mostrarReceptora ? (
                         <>
                           <div
-                            className="flex items-center justify-end gap-1 py-1 pr-1"
+                            className="flex items-center justify-between gap-2 py-1 md:justify-end md:pr-1"
                             onClick={e => e.stopPropagation()}
                           >
+                            <span className="text-xs font-medium text-secondary-text md:hidden">
+                              Principal
+                            </span>
                             <JiffyIconSwitch
                               checked={ehReceptora}
                               onChange={e => handleToggleReceptora(estacao.id, e.target.checked)}
@@ -271,9 +285,12 @@ export function EstacaoDestePcCampos({
                             </span>
                           </div>
                           <div
-                            className="flex items-center justify-end gap-1 py-1 pr-1"
+                            className="flex items-center justify-between gap-2 py-1 md:justify-end md:pr-1"
                             onClick={e => e.stopPropagation()}
                           >
+                            <span className="text-xs font-medium text-secondary-text md:hidden">
+                              NF auto
+                            </span>
                             <JiffyIconSwitch
                               checked={emissaoAutoLigada}
                               onChange={e =>
@@ -309,12 +326,13 @@ export function EstacaoDestePcCampos({
                 {mostrarReceptora ? (
                   <>
                     Você está configurando{' '}
-                    <span className="font-semibold text-secondary">{selecionada.nome}</span> neste
-                    computador. Os vínculos de impressora abaixo valem só para esta estação.
+                    <span className="font-semibold text-secondary">{selecionada.nome}</span> neste{' '}
+                    {compacto ? 'aparelho' : 'computador'}. Os vínculos de impressora abaixo valem só
+                    para esta estação.
                   </>
                 ) : (
                   <>
-                    Este computador está na estação{' '}
+                    Este {compacto ? 'aparelho' : 'computador'} está na estação{' '}
                     <span className="font-semibold text-secondary">{selecionada.nome}</span>.
                     Delivery e balcão usam esta estação para registrar os lançamentos do caixa.
                   </>

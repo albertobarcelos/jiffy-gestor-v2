@@ -53,7 +53,7 @@ export function DeliveryConfigCollapsibleSection({
                   aria-controls={contentId}
                   className="min-w-0 rounded-lg text-left transition-colors hover:bg-gray-50/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
                 >
-                  <h3 className="text-base font-semibold text-primary-text">{title}</h3>
+                  <h3 className="text-base font-semibold leading-snug text-primary-text">{title}</h3>
                 </button>
                 {info ? <CupomCampoInfo texto={info} ariaLabel={title} /> : null}
               </div>

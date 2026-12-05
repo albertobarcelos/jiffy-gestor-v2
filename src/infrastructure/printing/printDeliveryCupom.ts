@@ -1,18 +1,23 @@
 import { erroImpressao, logImpressao } from '@/src/shared/utils/logImpressaoDelivery'
-import type { CreatePrintJobRequest } from '@/src/infrastructure/printing/agent/printJobTypes'
+import type {
+  CreatePrintJobRequest,
+  PrintDeliveryCupomResult,
+} from '@/src/infrastructure/printing/agent/printJobTypes'
 import {
   buildAgentPrintJob,
   mensagemJiffyPrintIndisponivel,
   printAgentBaseUrl,
 } from '@/src/infrastructure/printing/agent/localAgentClient'
+import { transporteImpressaoDelivery } from '@/src/application/impressao/transporteImpressaoDelivery'
+import { estaNoFredyAndroid } from '@/src/infrastructure/printing/android/detectarCascoFredyNoCliente'
+import {
+  enviarPrintJobAoFredyAndroid,
+  instalarReceptorResultadoFredyAndroid,
+  obterPonteFredyAndroid,
+} from '@/src/infrastructure/printing/android/fredyAndroidPrintBridge'
 
 export type PrintDeliveryCupomInput = CreatePrintJobRequest
-
-export type PrintDeliveryCupomResult = {
-  ok: boolean
-  duplicate?: boolean
-  mensagem?: string
-}
+export type { PrintDeliveryCupomResult }
 
 function extrairMensagemErro(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== 'object') return fallback
@@ -32,11 +37,12 @@ function mensagemFalhaRede(): string {
 }
 
 /**
- * Envia o cupom direto ao agente local neste PC (`127.0.0.1:38471`).
- * O destino é a impressora física (nome Windows ou tcp://IP:porta).
+ * Windows/Chrome: POST no Jiffy Print (`127.0.0.1:38471`).
+ * Fredy Android: ponte Kotlin → TCP (IP e porta do `printerName`).
  */
 export async function printDeliveryCupom(
-  input: PrintDeliveryCupomInput
+  input: PrintDeliveryCupomInput,
+  opcoes?: { cascoAndroid?: boolean }
 ): Promise<PrintDeliveryCupomResult> {
   const copies = Math.min(20, Math.max(1, input.copies ?? 1))
   const jobId = input.jobId.trim()
@@ -51,6 +57,20 @@ export async function printDeliveryCupom(
   }
 
   const body = buildAgentPrintJob({ ...input, copies, printerName })
+
+  const cascoAndroid = opcoes?.cascoAndroid ?? estaNoFredyAndroid()
+  if (transporteImpressaoDelivery(cascoAndroid) === 'fredy-android') {
+    instalarReceptorResultadoFredyAndroid()
+    const ponte = obterPonteFredyAndroid()
+    if (!ponte) {
+      return {
+        ok: false,
+        mensagem:
+          'O Fredy neste aparelho não conseguiu falar com a impressora. Feche e abra o app de novo.',
+      }
+    }
+    return enviarPrintJobAoFredyAndroid(body, ponte)
+  }
 
   logImpressao('printDeliveryCupom.agent_local_inicio', {
     jobId,

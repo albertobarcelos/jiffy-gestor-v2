@@ -79,13 +79,34 @@ export function patchNotificacaoWhatsAppDelivery(
 
 export function listarEntregadoresDeliveryPagina(
   token: string,
-  params: { limit: number; offset: number }
+  params: { limit: number; offset: number; q?: string; ativo?: boolean }
 ): Promise<GestorConfigResult<unknown>> {
   const qs = new URLSearchParams({
     limit: String(params.limit),
     offset: String(params.offset),
   })
+  if (params.q?.trim()) qs.set('q', params.q.trim())
+  if (params.ativo === true) qs.set('ativo', 'true')
+  if (params.ativo === false) qs.set('ativo', 'false')
   return gestorConfigJson(`/api/delivery/entregadores?${qs.toString()}`, token)
+}
+
+export function patchEntregadorDelivery(
+  token: string,
+  id: string,
+  body: { ativo: boolean }
+): Promise<GestorConfigResult<unknown>> {
+  return gestorConfigJson(`/api/delivery/entregadores/${encodeURIComponent(id)}`, token, {
+    method: 'PATCH',
+    json: body,
+  })
+}
+
+export function excluirEntregadorDelivery(
+  token: string,
+  id: string
+): Promise<GestorConfigResult<unknown>> {
+  return gestorConfigDelete(`/api/delivery/entregadores/${encodeURIComponent(id)}`, token)
 }
 
 export function listarMeiosPagamentoPagina(
