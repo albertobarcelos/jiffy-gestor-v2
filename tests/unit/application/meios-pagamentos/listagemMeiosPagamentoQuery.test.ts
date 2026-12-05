@@ -3,6 +3,7 @@ import {
   montarQueryListagemMeiosPagamento,
   parseFiltroListagemMeiosPagamento,
 } from '@/src/application/meios-pagamentos/listagemMeiosPagamentoQuery'
+import { filtroListagemMeiosPedidoManual } from '@/src/application/meios-pagamentos/resolverFiltroMeiosPagamentoNovoPedido'
 
 describe('parseFiltroListagemMeiosPagamento', () => {
   it('lê entrega e retirada do GET do BFF', () => {
@@ -32,6 +33,17 @@ describe('parseFiltroListagemMeiosPagamento', () => {
 })
 
 describe('montarQueryListagemMeiosPagamento', () => {
+  it('filtro do pedido manual não manda legado ativoDelivery', () => {
+    for (const tipo of [null, 'entrega', 'retirada'] as const) {
+      const query = montarQueryListagemMeiosPagamento({
+        limit: 100,
+        offset: 0,
+        ...filtroListagemMeiosPedidoManual(tipo),
+      })
+      expect(query.get('ativoDelivery')).toBeNull()
+    }
+  })
+
   it('filtra só por entrega no pedido manual (sem legado)', () => {
     const query = montarQueryListagemMeiosPagamento({
       limit: 100,

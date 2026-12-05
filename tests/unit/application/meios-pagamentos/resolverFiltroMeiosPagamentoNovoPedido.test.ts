@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { MeioPagamento } from '@/src/domain/entities/MeioPagamento'
 import {
-  coletarMeiosDasPaginas,
+  filtrarMeiosPedidoManual,
+  filtroListagemMeiosPedidoManual,
   meioVisivelNoPedidoBalcao,
   meioVisivelParaTipoPedidoManual,
-  unirMeiosPedidoManual,
 } from '@/src/application/meios-pagamentos/resolverFiltroMeiosPagamentoNovoPedido'
 
 function meio(
@@ -15,6 +15,21 @@ function meio(
 ) {
   return MeioPagamento.create(id, id, false, 'pix', ativo, false, null, entrega, retirada)
 }
+
+describe('filtroListagemMeiosPedidoManual', () => {
+  it('balcão pede só Terminal, sem canal delivery nem legado', () => {
+    expect(filtroListagemMeiosPedidoManual(null)).toEqual({ ativo: true })
+    expect(filtroListagemMeiosPedidoManual(undefined)).toEqual({ ativo: true })
+  })
+
+  it('entrega pede só o canal entrega', () => {
+    expect(filtroListagemMeiosPedidoManual('entrega')).toEqual({ ativoEntregaDelivery: true })
+  })
+
+  it('retirada pede só o canal retirada', () => {
+    expect(filtroListagemMeiosPedidoManual('retirada')).toEqual({ ativoRetiradaDelivery: true })
+  })
+})
 
 describe('meioVisivelNoPedidoBalcao', () => {
   it('mostra meio com Terminal ativo, mesmo sem canal delivery', () => {
@@ -46,39 +61,28 @@ describe('meioVisivelParaTipoPedidoManual', () => {
   })
 })
 
-describe('unirMeiosPedidoManual', () => {
+describe('filtrarMeiosPedidoManual', () => {
   it('sem tipo (balcão) mantém só Terminal ativo', () => {
     const terminal = meio('terminal', false, false, true)
     const soEntregaInativo = meio('entrega-off', true, false, false)
-    const unidos = unirMeiosPedidoManual([[terminal, soEntregaInativo]], null)
-    expect(unidos.map(item => item.getId())).toEqual(['terminal'])
+    expect(filtrarMeiosPedidoManual([terminal, soEntregaInativo], null).map(item => item.getId())).toEqual([
+      'terminal',
+    ])
   })
 
   it('com tipo retirada descarta meio só de entrega', () => {
     const soEntrega = meio('totem-pix', true, false)
     const soRetirada = meio('parcela', false, true)
-    const unidos = unirMeiosPedidoManual([[soEntrega], [soRetirada]], 'retirada')
-    expect(unidos.map(item => item.getId())).toEqual(['parcela'])
+    expect(
+      filtrarMeiosPedidoManual([soEntrega, soRetirada], 'retirada').map(item => item.getId())
+    ).toEqual(['parcela'])
   })
 
   it('com tipo entrega descarta meio só de retirada', () => {
     const soEntrega = meio('totem-pix', true, false)
     const soRetirada = meio('parcela', false, true)
-    const unidos = unirMeiosPedidoManual([[soEntrega], [soRetirada]], 'entrega')
-    expect(unidos.map(item => item.getId())).toEqual(['totem-pix'])
-  })
-
-  it('não duplica meio que veio nas duas listas', () => {
-    const ambos = meio('pix', true, true)
-    const unidos = unirMeiosPedidoManual([[ambos], [ambos]], 'entrega')
-    expect(unidos).toHaveLength(1)
-    expect(unidos[0].getId()).toBe('pix')
-  })
-
-  it('esgota páginas antes de unir no balcão', () => {
-    const page1 = { meiosPagamento: [meio('a', false, false, true)] }
-    const page2 = { meiosPagamento: [meio('b', false, false, true)] }
-    const unidos = unirMeiosPedidoManual([coletarMeiosDasPaginas([page1, page2])], null)
-    expect(unidos.map(item => item.getId()).sort()).toEqual(['a', 'b'])
+    expect(
+      filtrarMeiosPedidoManual([soEntrega, soRetirada], 'entrega').map(item => item.getId())
+    ).toEqual(['totem-pix'])
   })
 })

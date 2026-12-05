@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo } from 'react'
 import {
-  coletarMeiosDasPaginas,
-  unirMeiosPedidoManual,
+  filtrarMeiosPedidoManual,
+  filtroListagemMeiosPedidoManual,
 } from '@/src/application/meios-pagamentos/resolverFiltroMeiosPagamentoNovoPedido'
 import type { TipoAtendimentoDelivery } from '@/src/domain/types/vendaDetalhe'
 import { useMeiosPagamentoInfinite } from '@/src/presentation/hooks/useMeiosPagamento'
 import { ordenarMeiosPagamentoPadrao } from '@/src/shared/utils/corFormaPagamentoFiscal'
+
+const PAGINA_MEIOS_PEDIDO = 100
 
 function esgotarPaginas(query: {
   enabled: boolean
@@ -20,94 +22,38 @@ function esgotarPaginas(query: {
 }
 
 /**
- * Meios do pedido manual.
- * Balcão: Terminal ativo (`ativo=true`).
- * Delivery: só o canal do tipo (entrega ou retirada), sem legado `ativoDelivery`.
+ * Meios do pedido manual: uma listagem, um canal.
+ * Balcão → Terminal (`ativo=true`). Delivery → só entrega ou só retirada.
  */
 export function useMeiosPagamentoPedidoManual(
   enabled: boolean,
   tipoAtendimento?: TipoAtendimentoDelivery | null
 ) {
-  const soEntrega = tipoAtendimento === 'entrega'
-  const soRetirada = tipoAtendimento === 'retirada'
-  const isBalcao = !soEntrega && !soRetirada
-
-  const terminalEnabled = enabled && isBalcao
-  const entregaEnabled = enabled && soEntrega
-  const retiradaEnabled = enabled && soRetirada
-
-  const terminal = useMeiosPagamentoInfinite({
-    limit: 100,
-    ativo: true,
-    enabled: terminalEnabled,
-    refetchOnWindowFocus: false,
-  })
-  const entrega = useMeiosPagamentoInfinite({
-    limit: 100,
-    ativoEntregaDelivery: true,
-    enabled: entregaEnabled,
-    refetchOnWindowFocus: false,
-  })
-  const retirada = useMeiosPagamentoInfinite({
-    limit: 100,
-    ativoRetiradaDelivery: true,
-    enabled: retiradaEnabled,
+  const filtro = filtroListagemMeiosPedidoManual(tipoAtendimento)
+  const listagem = useMeiosPagamentoInfinite({
+    limit: PAGINA_MEIOS_PEDIDO,
+    ...filtro,
+    enabled,
     refetchOnWindowFocus: false,
   })
 
   useEffect(() => {
     esgotarPaginas({
-      enabled: terminalEnabled,
-      hasNextPage: Boolean(terminal.hasNextPage),
-      isFetchingNextPage: terminal.isFetchingNextPage,
-      fetchNextPage: terminal.fetchNextPage,
+      enabled,
+      hasNextPage: Boolean(listagem.hasNextPage),
+      isFetchingNextPage: listagem.isFetchingNextPage,
+      fetchNextPage: listagem.fetchNextPage,
     })
-  }, [terminalEnabled, terminal.hasNextPage, terminal.isFetchingNextPage, terminal.fetchNextPage])
-
-  useEffect(() => {
-    esgotarPaginas({
-      enabled: entregaEnabled,
-      hasNextPage: Boolean(entrega.hasNextPage),
-      isFetchingNextPage: entrega.isFetchingNextPage,
-      fetchNextPage: entrega.fetchNextPage,
-    })
-  }, [entregaEnabled, entrega.hasNextPage, entrega.isFetchingNextPage, entrega.fetchNextPage])
-
-  useEffect(() => {
-    esgotarPaginas({
-      enabled: retiradaEnabled,
-      hasNextPage: Boolean(retirada.hasNextPage),
-      isFetchingNextPage: retirada.isFetchingNextPage,
-      fetchNextPage: retirada.fetchNextPage,
-    })
-  }, [retiradaEnabled, retirada.hasNextPage, retirada.isFetchingNextPage, retirada.fetchNextPage])
+  }, [enabled, listagem.hasNextPage, listagem.isFetchingNextPage, listagem.fetchNextPage])
 
   const meiosPagamento = useMemo(() => {
-    const listas: ReturnType<typeof coletarMeiosDasPaginas>[] = []
-    if (terminalEnabled) listas.push(coletarMeiosDasPaginas(terminal.data?.pages))
-    if (entregaEnabled) listas.push(coletarMeiosDasPaginas(entrega.data?.pages))
-    if (retiradaEnabled) listas.push(coletarMeiosDasPaginas(retirada.data?.pages))
-
-    return ordenarMeiosPagamentoPadrao(unirMeiosPedidoManual(listas, tipoAtendimento))
-  }, [
-    terminal.data,
-    entrega.data,
-    retirada.data,
-    terminalEnabled,
-    entregaEnabled,
-    retiradaEnabled,
-    tipoAtendimento,
-  ])
+    const brutos = (listagem.data?.pages ?? []).flatMap(page => page.meiosPagamento ?? [])
+    return ordenarMeiosPagamentoPadrao(filtrarMeiosPedidoManual(brutos, tipoAtendimento))
+  }, [listagem.data, tipoAtendimento])
 
   return {
     meiosPagamento,
-    isPending:
-      (terminalEnabled && terminal.isPending) ||
-      (entregaEnabled && entrega.isPending) ||
-      (retiradaEnabled && retirada.isPending),
-    isFetching:
-      (terminalEnabled && terminal.isFetching) ||
-      (entregaEnabled && entrega.isFetching) ||
-      (retiradaEnabled && retirada.isFetching),
+    isPending: enabled && listagem.isPending,
+    isFetching: enabled && listagem.isFetching,
   }
 }
