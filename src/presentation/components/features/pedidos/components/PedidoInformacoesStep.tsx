@@ -7,5 +7,5 @@ interface PedidoInformacoesStepProps {
 }
 
 export function PedidoInformacoesStep({ children }: PedidoInformacoesStepProps) {
-  return <div className="space-y-3 py-2">{children}</div>
+  return <div className="min-w-0 space-y-3 py-2">{children}</div>
 }

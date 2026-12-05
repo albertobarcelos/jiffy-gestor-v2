@@ -1,6 +1,5 @@
 'use client'
 
-import { useMemo } from 'react'
 import { Button } from '@/src/presentation/components/ui/button'
 import { Label } from '@/src/presentation/components/ui/label'
 import { transformarParaReal } from '@/src/shared/utils/formatters'
@@ -12,9 +11,6 @@ import { cn } from '@/src/shared/utils/cn'
 // Mantido para uso futuro (pagamento efetivado e depois cancelado):
 // import { pagamentoComDestaqueCanceladoDetalhes } from '@/src/domain/services/pedido/RegrasPagamentoPedido'
 import { statusFiscalEhEmitida } from '@/src/domain/services/pedido/RegrasFiscaisVenda'
-import { obterUnidadeMedidaProdutoLinha } from '@/src/domain/policies/pedido/CarrinhoCatalogoPolicy'
-import { formatarQuantidadeProdutoExibicao } from '@/src/shared/utils/quantidadeProdutoInput'
-import { formatarUnidadeMedidaProdutoExibicao } from '@/src/shared/types/unidadeMedidaProduto'
 import {
   rotuloUsuarioPagamentoPedido,
   taxaEntregaTemValor,
@@ -26,25 +22,14 @@ import {
 } from '@/src/domain/services/pedido/RegrasPagamentoPedido'
 import { PedidoDetalhesNotaFiscal } from './PedidoDetalhesNotaFiscal'
 import { PedidoDetalhesPagamentos } from './PedidoDetalhesPagamentos'
-import { PedidoDetalhesProdutos } from './PedidoDetalhesProdutos'
+import { PedidoDetalhesProdutosLista } from './PedidoDetalhesProdutosLista'
 import { PedidoDetalhesEntrega } from './PedidoDetalhesEntrega'
-import { PedidoDetalhesObservacoesSection } from './PedidoDetalhesObservacoesSection'
 import { PedidoDetalhesVisaoUnica } from './PedidoDetalhesVisaoUnica'
 import { PedidoDetalhesResumoBalcao } from './PedidoDetalhesResumoBalcao'
 import { useNovoPedidoDetalheContext } from '../context/NovoPedidoDetalheContext'
 import { useNovoPedidoFormContext } from '../context/NovoPedidoFormContext'
 import { useNovoPedidoUIContext } from '../context/NovoPedidoUIContext'
 import { deveUsarVisaoUnicaDetalhePedido } from '../utils/detalheVisaoUnica'
-import {
-  COLUNA_CEST_DETALHE_CLASS,
-  COLUNA_NCM_DETALHE_CLASS,
-  PedidoDetalheColunaFiscal,
-  rotulosNcmCestFiscal,
-} from './PedidoNcmCestFiscalTexto'
-import {
-  ncmCestFiscalDoMapa,
-  useNcmCestFiscalPorProdutoIds,
-} from '@/src/presentation/hooks/pedidos/useNcmCestFiscalPorProdutoIds'
 
 function BannerAjustePagamentoAposEdicao({
   direcao,
@@ -109,7 +94,6 @@ function BannerAjustePagamentoAposEdicao({
 export function PedidoDetalhesView() {
   const {
     abaDetalhesPedido,
-    handleAbrirEdicaoProdutoDetalhes,
     isLoadingVenda,
     podeAjustarPagamentoEntregaEmAberto,
     ajustandoPagamentoAposEdicaoItens,
@@ -120,8 +104,6 @@ export function PedidoDetalhesView() {
     detalhesEntregaPedido,
     detalhesPedidoMeta,
     tipoInicioPedido,
-    podeEditarItensPedidoDetalhe,
-    handleEditarPedidoNoDetalhe,
   } = useNovoPedidoDetalheContext()
   const usarVisaoUnicaDelivery = deveUsarVisaoUnicaDetalhePedido({
     tipoInicioPedido,
@@ -130,14 +112,11 @@ export function PedidoDetalhesView() {
   const { currentStep } = useNovoPedidoUIContext()
   const {
     adicionarPagamentoPorCard,
-    calcularTotalProduto,
     fluxoPagamentoEntrega,
     formatarDataDetalhePedido,
     formatarDataHoraResumoFiscal,
-    formatarDescontoAcrescimo,
     formatarNumeroComMilhar,
     formatarUsuarioPorId,
-    formatarValorComplemento,
     formatarValorRecebido,
     meiosPagamento,
     nomesMeiosPagamentoPedido,
@@ -145,14 +124,10 @@ export function PedidoDetalhesView() {
     pagamentoModoCobranca,
     pagamentos,
     pagamentosVisiveisNaAbaDetalhes,
-    produtos,
-    produtosList,
-    catalogoProdutosPorId,
     clienteNome,
     clienteEntregaVinculado,
     nomeUsuario,
     usuarioLogadoId,
-    observacaoPedido,
     origem,
     removerPagamento,
     rotuloModeloNfe,
@@ -165,13 +140,6 @@ export function PedidoDetalhesView() {
     valorRecebido,
   } = useNovoPedidoFormContext()
 
-  const produtoIdsDetalhe = useMemo(
-    () => produtos.map(produto => String(produto.produtoId ?? '')),
-    [produtos]
-  )
-  const { data: ncmCestFiscalPorProdutoId, isPending: ncmCestFiscalCarregando } =
-    useNcmCestFiscalPorProdutoIds(produtoIdsDetalhe)
-
   const divergenciaPagamentoAposEdicao = ajustandoPagamentoAposEdicaoItens
     ? divergenciaPagamentoVsTotalPedido(totalProdutos, totalPagamentosLancados)
     : null
@@ -182,7 +150,7 @@ export function PedidoDetalhesView() {
   return (
     <>            {/* STEP 4: Detalhes da Venda (visualização ou após criar pedido) */}
             {currentStep === 4 && !isLoadingVenda && (
-              <div className="space-y-4 py-2">
+              <div className="min-w-0 space-y-4 py-2">
                 {abaDetalhesPedido === 'notaFiscal' && podeExibirAbaNotaFiscal ? (
                   <PedidoDetalhesNotaFiscal
                     role="tabpanel"
@@ -315,247 +283,7 @@ export function PedidoDetalhesView() {
                         <PedidoDetalhesResumoBalcao />
                       ))}
 
-                    {/* Lista de Produtos (Visualização) */}
-                    {abaDetalhesPedido === 'listaProdutos' && (
-                      <PedidoDetalhesProdutos
-                        role="tabpanel"
-                        aria-labelledby="tab-detalhes-lista-produtos"
-                      >
-                        <div className="p-2">
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <h3 className="text-lg font-semibold">Produtos do Pedido</h3>
-                            {podeEditarItensPedidoDetalhe ? (
-                              <Button
-                                type="button"
-                                variant="outlined"
-                                className="shrink-0 !border-primary !text-primary hover:!bg-primary/5"
-                                onClick={handleEditarPedidoNoDetalhe}
-                              >
-                                Editar Pedido
-                              </Button>
-                            ) : null}
-                          </div>
-                          {produtos.length > 0 ? (
-                            <div className="space-y-1">
-                              {/* Cabeçalho da tabela */}
-                              <div className="mb-2 flex gap-2 border-b border-gray-300 pb-2">
-                                <div className="flex w-[60px] flex-shrink-0 items-center justify-center">
-                                  <span className="text-center text-xs font-semibold text-gray-700">
-                                    Qtd
-                                  </span>
-                                </div>
-                                <div className="min-w-0 flex-[3]">
-                                  <span className="text-xs font-semibold text-gray-700">
-                                    Produto
-                                  </span>
-                                </div>
-                                <div className={COLUNA_NCM_DETALHE_CLASS}>
-                                  <span className="block text-center text-xs font-semibold text-gray-700">
-                                    NCM
-                                  </span>
-                                </div>
-                                <div className={COLUNA_CEST_DETALHE_CLASS}>
-                                  <span className="block text-center text-xs font-semibold text-gray-700">
-                                    CEST
-                                  </span>
-                                </div>
-                                <div className="w-11 shrink-0">
-                                  <span className="block text-center text-xs font-semibold text-gray-700">
-                                    Unid.
-                                  </span>
-                                </div>
-                                <div className="flex flex-1 justify-end">
-                                  <span className="text-right text-xs font-semibold text-gray-700">
-                                    Desc./Acres.
-                                  </span>
-                                </div>
-                                <div className="flex flex-1 justify-end">
-                                  <span className="text-right text-xs font-semibold text-gray-700">
-                                    Val Unit.
-                                  </span>
-                                </div>
-                                <div className="flex flex-1 justify-end">
-                                  <span className="text-right text-xs font-semibold text-gray-700">
-                                    Total
-                                  </span>
-                                </div>
-                              </div>
-                              {/* Linhas de produtos */}
-                              <div className="space-y-1">
-                                {produtos.map((produto: any, index: number) => {
-                                  const unidadeMedida = obterUnidadeMedidaProdutoLinha(
-                                    produto,
-                                    catalogoProdutosPorId,
-                                    produtosList
-                                  )
-                                  // Total do produto: usar valorFinal vindo do backend (já calculado com desconto/acréscimo)
-                                  const totalProdutoComComplementos =
-                                    produto.valorFinal !== null && produto.valorFinal !== undefined
-                                      ? produto.valorFinal
-                                      : calcularTotalProduto(produto)
-                                  const fiscal = rotulosNcmCestFiscal(
-                                    ncmCestFiscalDoMapa(
-                                      ncmCestFiscalPorProdutoId,
-                                      String(produto.produtoId ?? '')
-                                    ),
-                                    ncmCestFiscalCarregando
-                                  )
-
-                                  return (
-                                    <div key={index} className="space-y-0">
-                                      {/* Linha do Produto Principal */}
-                                      <div
-                                        className={`flex items-start gap-1 rounded ${
-                                          index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                                        } cursor-pointer`}
-                                        onDoubleClick={() =>
-                                          handleAbrirEdicaoProdutoDetalhes(produto.produtoId)
-                                        }
-                                        title="Duplo clique para editar este produto"
-                                      >
-                                        {/* Quantidade */}
-                                        <div className="w-[60px] flex-shrink-0">
-                                          <span className="block text-center text-xs text-gray-900">
-                                            {formatarQuantidadeProdutoExibicao(
-                                              produto.quantidade,
-                                              unidadeMedida
-                                            )}
-                                          </span>
-                                        </div>
-                                        {/* Nome do Produto */}
-                                        <div className="min-w-0 flex-[3]">
-                                          <span className="block truncate text-xs text-gray-900">
-                                            {produto.nome}
-                                          </span>
-                                          {produto.observacao?.trim() ? (
-                                            <span className="block truncate text-[11px] leading-tight text-gray-500">
-                                              Obs: {produto.observacao.trim()}
-                                            </span>
-                                          ) : null}
-                                        </div>
-                                        <div className={COLUNA_NCM_DETALHE_CLASS}>
-                                          <PedidoDetalheColunaFiscal
-                                            texto={fiscal.ncm}
-                                            vazio={fiscal.ncmVazio}
-                                            indisponivel={fiscal.indisponivel}
-                                          />
-                                        </div>
-                                        <div className={COLUNA_CEST_DETALHE_CLASS}>
-                                          <PedidoDetalheColunaFiscal
-                                            texto={fiscal.cest}
-                                            vazio={fiscal.cestVazio}
-                                            indisponivel={fiscal.indisponivel}
-                                          />
-                                        </div>
-                                        {/* Unidade de medida */}
-                                        <div className="w-11 shrink-0">
-                                          <span className="block text-center text-xs text-gray-600">
-                                            {formatarUnidadeMedidaProdutoExibicao(unidadeMedida)}
-                                          </span>
-                                        </div>
-                                        {/* Desconto/Acréscimo */}
-                                        <div className="flex-1">
-                                          <span className="block text-right text-xs text-gray-600">
-                                            {formatarDescontoAcrescimo(produto)}
-                                          </span>
-                                        </div>
-                                        {/* Valor Unitário */}
-                                        <div className="flex-1">
-                                          <span className="block text-right text-xs text-gray-900">
-                                            {formatarNumeroComMilhar(produto.valorUnitario)}
-                                          </span>
-                                        </div>
-                                        {/* Total */}
-                                        <div className="flex-1">
-                                          <span className="block text-right text-xs font-semibold text-gray-900">
-                                            R${' '}
-                                            {formatarNumeroComMilhar(totalProdutoComComplementos)}
-                                          </span>
-                                        </div>
-                                      </div>
-
-                                      {produto.complementos.map((complemento: any, compIndex: number) => {
-                                        const compKey = `comp-${index}-${complemento.grupoId}-${complemento.id}`
-
-                                        return (
-                                          <div
-                                            key={compKey}
-                                            className={`-mt-0.5 flex items-center gap-1 rounded ${
-                                              index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                                            }`}
-                                            style={{ minHeight: '24px' }}
-                                          >
-                                            {/* Quantidade do Complemento */}
-                                            <div className="w-[60px] flex-shrink-0 pl-4">
-                                              <span className="block text-right text-xs text-gray-600">
-                                                {complemento.quantidade}
-                                              </span>
-                                            </div>
-                                            {/* Nome do Complemento com indentação */}
-                                            <div className="min-w-0 flex-[3] pl-4">
-                                              <span className="block truncate text-xs leading-tight text-gray-600">
-                                                {complemento.nome}
-                                              </span>
-                                            </div>
-                                            <div className={COLUNA_NCM_DETALHE_CLASS} aria-hidden />
-                                            <div className={COLUNA_CEST_DETALHE_CLASS} aria-hidden />
-                                            <div className="w-11 shrink-0" aria-hidden />
-                                            {/* Espaço vazio para Desconto/Acréscimo (complementos não têm) */}
-                                            <div className="flex-1"></div>
-                                            {/* Valor Unitário do Complemento - Apenas exibição */}
-                                            <div className="flex-1">
-                                              <span className="block text-right text-xs leading-tight text-gray-600">
-                                                {formatarValorComplemento(
-                                                  complemento.valor,
-                                                  complemento.tipoImpactoPreco
-                                                )}
-                                              </span>
-                                            </div>
-                                            {/* Espaço vazio onde seria o Total (complementos não têm total próprio) */}
-                                            <div className="flex-1"></div>
-                                          </div>
-                                        )
-                                      })}
-                                      <div className="flex justify-start px-6 pb-1 text-[11px] text-gray-500">
-                                        <span>
-                                          Por: {formatarUsuarioPorId(produto.lancadoPorId)} -{' '}
-                                          {formatarDataDetalhePedido(
-                                            produto.dataLancamento || null
-                                          )}
-                                        </span>
-                                      </div>
-                                      {produto.removido && (
-                                        <div className="flex justify-between px-1 pb-1 text-[11px] text-red-600">
-                                          <span>
-                                            Removido por:{' '}
-                                            {formatarUsuarioPorId(produto.removidoPorId)}
-                                          </span>
-                                          <span>
-                                            {formatarDataDetalhePedido(produto.dataRemocao || null)}
-                                          </span>
-                                        </div>
-                                      )}
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                              <PedidoDetalhesObservacoesSection
-                                observacaoPedido={observacaoPedido}
-                                observacaoPedidoEntrega={detalhesEntregaPedido?.observacaoPedido}
-                                produtos={produtos}
-                                variant="compact"
-                                incluirObservacoesItens={false}
-                                className="mt-2 border-t border-gray-200 px-1 pt-2"
-                              />
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-center py-4">
-                              <p className="text-sm text-gray-500">Nenhum produto selecionado</p>
-                            </div>
-                          )}
-                        </div>
-                      </PedidoDetalhesProdutos>
-                    )}
+                    {abaDetalhesPedido === 'listaProdutos' && <PedidoDetalhesProdutosLista />}
 
                     {/* Total do Pedido */}
                     {abaDetalhesPedido === 'listaProdutos' && (
@@ -583,50 +311,50 @@ export function PedidoDetalhesView() {
                     )}
 
                     {abaDetalhesPedido === 'listaProdutos' && resumoFinanceiroDetalhes && (
-                      <div className="rounded-lg border bg-white px-4 py-3">
-                        <h3 className="mb-2 text-lg font-semibold">Resumo Financeiro</h3>
+                      <div className="rounded-lg border bg-white px-3 py-3 sm:px-4">
+                        <h3 className="mb-2 text-base font-semibold sm:text-lg">Resumo Financeiro</h3>
                         <div className="space-y-1.5 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-gray-700">A - Total de itens lançados (+)</span>
-                            <span className="font-semibold text-gray-900">
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="min-w-0 text-gray-700">A - Total de itens lançados (+)</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-gray-900">
                               {formatarNumeroComMilhar(resumoFinanceiroDetalhes.totalItensLancados)}
                             </span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-700">B - Taxas de entrega (+)</span>
-                            <span className="font-semibold text-gray-900">
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="min-w-0 text-gray-700">B - Taxas de entrega (+)</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-gray-900">
                               {formatarNumeroComMilhar(
                                 resumoFinanceiroDetalhes.totalTaxasEntrega
                               )}
                             </span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-700">C - Total de itens cancelados (-)</span>
-                            <span className="font-semibold text-gray-900 line-through">
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="min-w-0 text-gray-700">C - Total de itens cancelados (-)</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-gray-900 line-through">
                               {formatarNumeroComMilhar(
                                 resumoFinanceiroDetalhes.totalItensCancelados
                               )}
                             </span>
                           </div>
-                          <div className="mt-1 flex justify-between border-t pt-1.5">
-                            <span className="text-gray-700">
+                          <div className="mt-1 flex items-start justify-between gap-3 border-t pt-1.5">
+                            <span className="min-w-0 text-gray-700">
                               D - Total de itens (A + B - C)
                             </span>
-                            <span className="font-semibold text-gray-900">
+                            <span className="shrink-0 font-semibold tabular-nums text-gray-900">
                               {formatarNumeroComMilhar(resumoFinanceiroDetalhes.totalDosItens)}
                             </span>
                           </div>
-                          <div className="mt-3 flex justify-between">
-                            <span className="text-gray-700">Total de descontos na conta</span>
-                            <span className="font-semibold text-gray-900">
+                          <div className="mt-3 flex items-start justify-between gap-3">
+                            <span className="min-w-0 text-gray-700">Total de descontos na conta</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-gray-900">
                               {formatarNumeroComMilhar(
                                 resumoFinanceiroDetalhes.totalDescontosConta
                               )}
                             </span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-700">Total de acréscimos na conta</span>
-                            <span className="font-semibold text-gray-900">
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="min-w-0 text-gray-700">Total de acréscimos na conta</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-gray-900">
                               {formatarNumeroComMilhar(
                                 resumoFinanceiroDetalhes.totalAcrescimosConta
                               )}
@@ -752,7 +480,7 @@ export function PedidoDetalhesView() {
                               </button>
                             </div>
 
-                            <div className="mb-2 flex items-center gap-2">
+                            <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                               <span className="font-medium text-primary-text">Valor a receber:</span>
                               <input
                                 type="text"
@@ -762,7 +490,7 @@ export function PedidoDetalhesView() {
                                   setValorRecebido(valorFormatado)
                                 }}
                                 placeholder="0,00"
-                                className="rounded-lg border-2 bg-white p-1 text-right font-semibold transition-colors hover:border-primary-text"
+                                className="w-full min-w-0 rounded-lg border-2 bg-white p-1 text-right font-semibold transition-colors hover:border-primary-text sm:w-auto"
                               />
                             </div>
 
@@ -808,7 +536,7 @@ export function PedidoDetalhesView() {
                               ? 'Formas previstas para cobrança'
                               : 'Formas de Pagamento Utilizadas'}
                           </Label>
-                          <div className="flex flex-wrap gap-3">
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                             {pagamentosVisiveisNaAbaDetalhes.map((pagamento: any, index: number) => {
                               const meio = meiosPagamento.find(
                                 (m: any) => m.getId() === pagamento.meioPagamentoId
@@ -848,7 +576,7 @@ export function PedidoDetalhesView() {
                               return (
                                 <div
                                   key={index}
-                                  className="flex min-w-[120px] flex-col items-center justify-center gap-1 rounded-lg border-2 border-primary bg-white p-3"
+                                  className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border-2 border-primary bg-white p-3 sm:min-w-[120px]"
                                   // className={`flex min-w-[120px] flex-col items-center justify-center gap-1 rounded-lg border-2 p-3 ${
                                   //   emCancelado
                                   //     ? 'border-red-400 bg-red-50'

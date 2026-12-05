@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { keepPreviousData } from '@tanstack/react-query'
 import type { Produto as ProdutoEntity } from '@/src/domain/entities/Produto'
 import {
+  DEBOUNCE_BUSCA_CATALOGO_VENDA_MS,
   TAMANHO_PAGINA_CATALOGO_BUSCA,
   TAMANHO_PAGINA_CATALOGO_GRUPO,
   buscaCatalogoVendaAtiva,
@@ -39,13 +41,28 @@ export function useProdutosVendaQuery({
   buscaProdutoTexto,
   onProdutosGrupoCarregados,
 }: UseProdutosVendaQueryParams) {
-  const buscaProdutoFiltrada = buscaProdutoTexto.trim().toLowerCase()
+  const [buscaDebounced, setBuscaDebounced] = useState(buscaProdutoTexto)
+  useEffect(() => {
+    if (!buscaCatalogoVendaAtiva(buscaProdutoTexto)) {
+      setBuscaDebounced(buscaProdutoTexto)
+      return
+    }
+    const timer = window.setTimeout(
+      () => setBuscaDebounced(buscaProdutoTexto),
+      DEBOUNCE_BUSCA_CATALOGO_VENDA_MS
+    )
+    return () => window.clearTimeout(timer)
+  }, [buscaProdutoTexto])
+
+  const buscaDigitada = buscaProdutoTexto.trim().toLowerCase()
+  const buscaProdutoFiltrada = buscaDebounced.trim().toLowerCase()
   const catalogoHabilitado = enabled && !!menuId
+  const emBuscaUi = buscaCatalogoVendaAtiva(buscaDigitada)
   const emBusca = buscaCatalogoVendaAtiva(buscaProdutoFiltrada)
 
   const buscaQuery = useSecureTenantInfiniteQuery<ProdutosCatalogoPagina, number>(
     [CATALOGO_VENDA_PRODUTOS_BUSCA_KEY, menuId, buscaProdutoFiltrada, TAMANHO_PAGINA_CATALOGO_BUSCA],
-    async ({ token: tenantToken }, offset) => {
+    async ({ token: tenantToken, signal }, offset) => {
       if (!menuId) {
         return { produtos: [], count: 0, nextOffset: null }
       }
@@ -53,6 +70,7 @@ export function useProdutosVendaQuery({
         q: buscaProdutoFiltrada,
         limit: TAMANHO_PAGINA_CATALOGO_BUSCA,
         offset,
+        signal,
       })
       return {
         produtos: page.produtos,
@@ -66,12 +84,13 @@ export function useProdutosVendaQuery({
       getNextPageParam: lastPage => lastPage.nextOffset,
       staleTime: 1000 * 60 * 5,
       refetchOnMount: refetchCatalogoVendaSeInvalidado,
+      placeholderData: keepPreviousData,
     }
   )
 
   const grupoQuery = useSecureTenantInfiniteQuery<ProdutosCatalogoPagina, number>(
     [CATALOGO_VENDA_PRODUTOS_POR_GRUPO_KEY, menuId, grupoSelecionadoId, TAMANHO_PAGINA_CATALOGO_GRUPO],
-    async ({ token: tenantToken }, offset) => {
+    async ({ token: tenantToken, signal }, offset) => {
       if (!grupoSelecionadoId || !menuId) {
         return { produtos: [], count: 0, nextOffset: null }
       }
@@ -79,6 +98,7 @@ export function useProdutosVendaQuery({
         grupoProdutoId: grupoSelecionadoId,
         limit: TAMANHO_PAGINA_CATALOGO_GRUPO,
         offset,
+        signal,
       })
       return {
         produtos: page.produtos,
@@ -87,7 +107,7 @@ export function useProdutosVendaQuery({
       }
     },
     {
-      enabled: catalogoHabilitado && !!grupoSelecionadoId && !!token && !emBusca,
+      enabled: catalogoHabilitado && !!grupoSelecionadoId && !!token && !emBuscaUi,
       initialPageParam: 0,
       getNextPageParam: lastPage => lastPage.nextOffset,
       staleTime: 1000 * 60 * 5,
@@ -120,23 +140,28 @@ export function useProdutosVendaQuery({
     () =>
       montarProdutosCatalogoVenda({
         menuId,
-        buscaFiltrada: buscaProdutoFiltrada,
+        buscaFiltrada: buscaDigitada,
         produtosBusca,
         produtosGrupo,
       }),
-    [menuId, buscaProdutoFiltrada, produtosBusca, produtosGrupo]
+    [menuId, buscaDigitada, produtosBusca, produtosGrupo]
   )
 
-  const catalogoAtivo = emBusca ? buscaQuery : grupoQuery
-  const isLoadingAtual = emBusca ? buscaQuery.isLoading : grupoQuery.isLoading
+  const catalogoAtivo = emBuscaUi ? buscaQuery : grupoQuery
+  const buscaPendente = emBuscaUi && buscaDigitada !== buscaProdutoFiltrada
+  const isLoadingBuscaProdutos =
+    emBuscaUi &&
+    produtosBusca.length === 0 &&
+    (buscaPendente || buscaQuery.isFetching)
+  const isLoadingAtual = emBuscaUi ? isLoadingBuscaProdutos : grupoQuery.isLoading
 
   return {
     produtosList,
-    buscaProdutoFiltrada,
+    buscaProdutoFiltrada: buscaDigitada,
     isLoadingProdutosVenda: !menuId ? false : isLoadingAtual,
-    isLoadingBuscaProdutos: buscaQuery.isLoading,
+    isLoadingBuscaProdutos,
     isLoadingProdutos: grupoQuery.isLoading,
-    produtosError: emBusca ? buscaQuery.error : grupoQuery.error,
+    produtosError: emBuscaUi ? buscaQuery.error : grupoQuery.error,
     hasNextProdutosCatalogo: Boolean(catalogoAtivo.hasNextPage),
     isFetchingNextProdutosCatalogo: catalogoAtivo.isFetchingNextPage,
     carregarProximaPaginaProdutosCatalogo: () => {

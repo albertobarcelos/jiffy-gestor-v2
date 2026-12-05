@@ -1,3 +1,14 @@
+import {
+  parsePrazoDraftCobertura,
+  parseTaxaDraftCobertura,
+} from '@/src/application/cobertura/parseDraftCobertura'
+
+export {
+  ativoCoberturaPendente,
+  parsePrazoDraftCobertura,
+  parseTaxaDraftCobertura,
+} from '@/src/application/cobertura/parseDraftCobertura'
+
 export const COBERTURA_PAINEL_ABAS = [
   { id: 'raios', label: 'Taxas por Raio' },
   { id: 'areas', label: 'Taxas por Área' },
@@ -17,18 +28,6 @@ export function camadasMapaCobertura(aba: CoberturaPainelAba): {
   return { raios: true, areas: true }
 }
 
-export function parseTaxaDraftCobertura(bruto: string): number | null {
-  const valor = Number(bruto.replace(',', '.').trim())
-  if (!Number.isFinite(valor) || valor < 0) return null
-  return valor
-}
-
-export function parsePrazoDraftCobertura(bruto: string): number | null {
-  const minutos = Number(String(bruto).replace(',', '.').trim())
-  if (!Number.isFinite(minutos) || minutos < 0 || !Number.isInteger(minutos)) return null
-  return minutos
-}
-
 export function linhaTaxaPrazoPendente(
   brutoTaxa: string,
   brutoPrazo: string,
@@ -40,10 +39,6 @@ export function linhaTaxaPrazoPendente(
   const taxaDiferente = brutoTaxa.trim() === '' || taxa === null || taxa !== valorAtual
   const prazoDiferente = brutoPrazo.trim() === '' || prazo === null || prazo !== prazoAtual
   return taxaDiferente || prazoDiferente
-}
-
-export function ativoCoberturaPendente(draft: boolean | undefined, atual: boolean): boolean {
-  return draft !== undefined && draft !== atual
 }
 
 export type ResultadoLoteCobertura = {

@@ -36,7 +36,7 @@ export function KanbanToolbarAcoesOperacao({
           setRefreshSpinning(true)
           void Promise.resolve(onRefresh()).finally(() => setRefreshSpinning(false))
         }}
-        className="shrink-0 rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary"
+        className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary sm:min-h-0 sm:min-w-0"
         title="Atualizar listagem"
         aria-label="Atualizar listagem do kanban"
       >
@@ -46,7 +46,7 @@ export function KanbanToolbarAcoesOperacao({
       <button
         type="button"
         onClick={onAbrirCaixaEstacao}
-        className="flex min-w-max shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary"
+        className="flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary sm:min-h-0 sm:min-w-max sm:px-3"
         title={
           caixaAberta === true
             ? 'Caixa aberto'
@@ -59,7 +59,7 @@ export function KanbanToolbarAcoesOperacao({
         <TbCashRegister
           className={`h-5 w-5 ${caixaAberta === true ? 'text-green-500' : caixaAberta === false ? 'text-red-500' : 'text-gray-600'}`}
         />
-        Meu Caixa
+        <span className="hidden sm:inline">Meu Caixa</span>
       </button>
       {noFredy ? (
         <KanbanModoVisualizacaoSelect

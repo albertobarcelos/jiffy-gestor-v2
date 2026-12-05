@@ -13,6 +13,10 @@ import { entrarEmpresaGestorNaAba } from '@/src/presentation/gestor-pedidos/sess
 import { estaNaMesmaRotaLocal } from '@/src/presentation/gestor-pedidos/sessao/pathsGestorSessao'
 import { parseEmpresaSlugFromPath } from '@/src/shared/utils/gestaoRoutes'
 import { resolverEmpresaInicialKiosk } from './ultimaEmpresaKiosk'
+import {
+  lerFlagsDeliveryKiosk,
+  opcoesEmpresaKioskDoCache,
+} from './cacheEmpresasDeliveryKiosk'
 
 /**
  * Só o casco Windows (`?gestor` / Tauri). O ERP web continua a escolher empresa no hub.
@@ -29,8 +33,13 @@ export function GestorEmpresaSelectKiosk() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
 
   const opcoes = useMemo(
-    () => (hubEmpresas ?? []).filter(e => Boolean(e.id) && !e.bloqueado),
-    [hubEmpresas]
+    () =>
+      opcoesEmpresaKioskDoCache(
+        hubEmpresas ?? [],
+        lerFlagsDeliveryKiosk(userId),
+        empresaId
+      ),
+    [empresaId, hubEmpresas, userId]
   )
 
   const selecionada = opcoes.find(e => e.id === empresaId)
@@ -85,7 +94,7 @@ export function GestorEmpresaSelectKiosk() {
           if (!podeTrocar) return
           setAnchor(e.currentTarget)
         }}
-        className="flex h-8 max-w-[11rem] items-center gap-1 rounded-lg px-1.5 text-left text-sm font-medium text-gray-800 transition-colors hover:bg-white/60 disabled:cursor-default disabled:hover:bg-transparent"
+        className="flex h-8 max-w-[9.5rem] items-center gap-1 rounded-lg px-1.5 text-left text-sm font-medium text-gray-800 transition-colors hover:bg-white/60 disabled:cursor-default disabled:hover:bg-transparent sm:max-w-[12rem]"
         title={rotulo}
         aria-label={podeTrocar ? `Empresa: ${rotulo}. Trocar empresa` : `Empresa: ${rotulo}`}
         aria-haspopup={podeTrocar ? 'menu' : undefined}
