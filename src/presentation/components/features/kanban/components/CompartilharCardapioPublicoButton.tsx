@@ -17,7 +17,7 @@ import {
 import { abrirWhatsappCompartilhar } from '@/src/shared/utils/whatsappLink'
 
 const BOTAO_TOOLBAR =
-  'rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary'
+  'inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-gray-200 bg-white p-1.5 text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary sm:min-h-0 sm:min-w-0'
 
 export function CompartilharCardapioPublicoButton() {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)

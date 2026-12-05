@@ -498,13 +498,17 @@ export class CarregarVendaDetalheUseCase {
 
       if (clienteIdVenda) {
         clienteId = clienteIdVenda
-        clienteData = await this.vendaDetalheRepo.fetchCliente(clienteIdVenda, token)
-        if (clienteData) {
-          clienteNome =
-            String(clienteData.nome ?? clienteData.name ?? detalhesEntrega.clienteNome ?? '').trim() ||
-            null
-          detalhesEntrega =
-            mergeClienteDetalhesEntrega(detalhesEntrega, clienteData) ?? detalhesEntrega
+        const nomeJaNoPedido = String(detalhesEntrega.clienteNome ?? '').trim()
+        if (nomeJaNoPedido) {
+          clienteNome = nomeJaNoPedido
+        } else {
+          clienteData = await this.vendaDetalheRepo.fetchCliente(clienteIdVenda, token)
+          if (clienteData) {
+            clienteNome =
+              String(clienteData.nome ?? clienteData.name ?? '').trim() || null
+            detalhesEntrega =
+              mergeClienteDetalhesEntrega(detalhesEntrega, clienteData) ?? detalhesEntrega
+          }
         }
       } else if (detalhesEntrega.clienteNome) {
         clienteNome = detalhesEntrega.clienteNome

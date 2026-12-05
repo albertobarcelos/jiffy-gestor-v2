@@ -13,12 +13,19 @@ import { cn } from '@/src/shared/utils/cn'
 
 type LojaAbertaToggleProps = {
   className?: string
+  mostrarRotulo?: boolean
+  /** `casco`: só o switch, para a barra superior. */
+  variante?: 'caixa' | 'casco'
 }
 
 /**
  * Toggle operacional de abrir/fechar a loja (delivery) na tela de pedidos.
  */
-export function LojaAbertaToggle({ className }: LojaAbertaToggleProps) {
+export function LojaAbertaToggle({
+  className,
+  mostrarRotulo = true,
+  variante = 'caixa',
+}: LojaAbertaToggleProps) {
   const empresaQuery = useEmpresaDeliveryMe()
   const configurada = empresaQuery.data != null
   const funcionamentoQuery = useFuncionamentoDelivery({ enabled: configurada })
@@ -48,18 +55,47 @@ export function LojaAbertaToggle({ className }: LojaAbertaToggleProps) {
       ? 'Loja aberta'
       : 'Loja fechada'
 
+  const rotuloCasco = (
+    <span
+      className={cn(
+        'whitespace-nowrap text-[11px] font-semibold leading-none',
+        aberta ? 'text-emerald-700' : 'text-red-600'
+      )}
+    >
+      Loja
+    </span>
+  )
+
   return (
-    <div className={cn('flex h-8 items-center rounded-lg border border-gray-200 bg-white px-2', className)}>
+    <div
+      className={cn(
+        'flex items-center',
+        variante === 'casco'
+          ? 'h-8 gap-1 px-0.5'
+          : 'h-8 max-sm:h-10 rounded-lg border border-gray-200 bg-white px-2',
+        className
+      )}
+    >
       <JiffyIconSwitch
         checked={aberta}
         onChange={() => void handleToggle()}
         disabled={toggleMutation.isPending}
         size="xs"
-        labelPosition="end"
+        labelPosition={variante === 'casco' ? 'start' : 'end'}
         label={
-          <span className="whitespace-nowrap text-xs font-semibold text-primary-text">
-            {toggleMutation.isPending ? 'Alterando...' : aberta ? 'Loja aberta' : 'Loja fechada'}
-          </span>
+          variante === 'casco'
+            ? rotuloCasco
+            : mostrarRotulo
+              ? (
+                  <span className="whitespace-nowrap text-xs font-semibold text-primary-text">
+                    {toggleMutation.isPending
+                      ? 'Alterando...'
+                      : aberta
+                        ? 'Loja aberta'
+                        : 'Loja fechada'}
+                  </span>
+                )
+              : undefined
         }
         inputProps={{
           'aria-label': aberta ? 'Fechar loja agora' : 'Abrir loja agora',

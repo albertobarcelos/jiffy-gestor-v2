@@ -1,4 +1,5 @@
 import type { SuperficieQuadroPedidos } from '@/src/presentation/gestor-pedidos/superficieQuadroPedidos'
+import { tocarSomPedidoNovoFredyAndroid } from '@/src/presentation/gestor-pedidos/som/alertaPedidoNovoFredyAndroid'
 
 /** Arquivo em `public/sounds/`. Troque por um .mp3 com o mesmo nome se quiser outro timbre. */
 export const SOM_PEDIDO_NOVO_URL = '/sounds/pedido-novo.wav'
@@ -62,6 +63,7 @@ export function prepararSomPedidoNovo(): void {
 
 function invocarSomNativoFredy(): boolean {
   if (typeof window === 'undefined') return false
+  if (tocarSomPedidoNovoFredyAndroid()) return true
   const w = window as Window & {
     __TAURI__?: { core?: { invoke?: (cmd: string) => Promise<unknown> } }
     __TAURI_INTERNALS__?: { invoke?: (cmd: string) => unknown }

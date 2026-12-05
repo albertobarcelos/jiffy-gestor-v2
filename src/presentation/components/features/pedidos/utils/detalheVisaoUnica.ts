@@ -1,4 +1,5 @@
 import type { ColunaKanbanId } from '@/src/presentation/components/features/kanban/types'
+import { COLUNAS_ENTREGA_OPERACIONAIS } from '@/src/presentation/components/features/kanban/rules/vendasKanban.rules'
 import type { VendaDetalheCarregadaDTO } from '@/src/application/dto/VendaDetalheCarregadaDTO'
 import type { DetalhesEntregaPedido } from '@/src/domain/types/vendaDetalhe'
 import { colunaKanbanDeStatusEtapa as colunaKanbanDeStatusEtapaDominio } from '@/src/domain/value-objects/EtapaOperacionalDelivery'
@@ -56,6 +57,16 @@ export function resolverColunaDetalhePedido(args: {
     colunaKanbanDeStatusEtapa(args.statusEtapaOperacionalHint),
     colunaKanbanDeTimestampsEntrega(args.detalhesEntrega)
   )
+}
+
+/** Detalhe: delivery operacional, inclusive Novos — o card omite por falta de espaço. */
+export function podeReimprimirCupomNoDetalhe(args: {
+  modoVisualizacao?: boolean
+  pedidoDelivery: boolean
+  coluna: ColunaKanbanId
+}): boolean {
+  if (!args.modoVisualizacao || !args.pedidoDelivery) return false
+  return COLUNAS_ENTREGA_OPERACIONAIS.includes(args.coluna)
 }
 
 export function rotuloEtapaDetalhePedido(

@@ -10,7 +10,7 @@ import type {
   KanbanColumn,
 } from '../types'
 import { OPCOES_FILTRO_STATUS_ENTREGUES } from '../utils/kanbanDeliveryColumnConfig'
-import { classesKanbanColunaCasco } from '../utils/kanbanQuadroLayout'
+import { classesKanbanColunaCasco, classesKanbanColunaLista } from '../utils/kanbanQuadroLayout'
 import type { SuperficieQuadroPedidos } from '@/src/presentation/gestor-pedidos/superficieQuadroPedidos'
 
 const SX_SELECT_CABECALHO_KANBAN = {
@@ -43,6 +43,7 @@ const MENU_PROPS_CABECALHO_KANBAN = {
 interface KanbanColunaProps {
   column: KanbanColumn
   superficie: SuperficieQuadroPedidos
+  compacto?: boolean
   count: number
   criterioOrdenacao: CriterioOrdenacaoKanban
   onCriterioOrdenacaoChange: (columnId: ColunaKanbanId, criterio: CriterioOrdenacaoKanban) => void
@@ -62,6 +63,7 @@ export function KanbanColuna(props: KanbanColunaProps) {
   const {
     column,
     superficie,
+    compacto = false,
     count,
     criterioOrdenacao,
     onCriterioOrdenacaoChange,
@@ -76,7 +78,7 @@ export function KanbanColuna(props: KanbanColunaProps) {
   const mostrarFiltroStatusFiscal = Boolean(onFiltroStatusFiscalChange && filtroStatusFiscal)
 
   return (
-    <div className={classesKanbanColunaCasco(superficie)}>
+    <div className={classesKanbanColunaCasco(superficie, { compacto })}>
       <div
         className={`relative flex-shrink-0 border-b ${column.borderColor} ${column.color}`}
       >
@@ -139,7 +141,7 @@ export function KanbanColuna(props: KanbanColunaProps) {
 
       <DroppableColumnContent
         columnId={column.id}
-        className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto bg-gray-200 p-2.5"
+        className={classesKanbanColunaLista(compacto)}
         onScroll={onColumnScroll ? event => onColumnScroll(colId, event) : undefined}
       >
         {count === 0 ? (

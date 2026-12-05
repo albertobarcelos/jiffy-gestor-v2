@@ -248,10 +248,9 @@ export function useImpressaoDelivery(options?: UseImpressaoDeliveryOptions) {
     [deliveryCupomTemplate, empresa, preferenciasImpressaoDelivery]
   )
 
-  const reimprimirCupomEntrega = useCallback(
-    async (venda: Venda, colunaId: ColunaKanbanId) => {
-      logImpressao('hook.reimpressao.entrada', { vendaId: venda.id, colunaId })
-      if (!venda.isPedidoEntregaGestor()) return
+  const reimprimirCupomPorVendaId = useCallback(
+    async (vendaId: string, colunaId: ColunaKanbanId) => {
+      logImpressao('hook.reimpressao.entrada', { vendaId, colunaId })
       if (!COLUNAS_ENTREGA_OPERACIONAIS.includes(colunaId)) {
         warnImpressao('hook.reimpressao.coluna_operacional_ignorada', { colunaId })
         return
@@ -271,13 +270,13 @@ export function useImpressaoDelivery(options?: UseImpressaoDeliveryOptions) {
         return
       }
 
-      const ticketsFetch = await fetchVendaGestorTickets(venda.id, token, {
+      const ticketsFetch = await fetchVendaGestorTickets(vendaId, token, {
         prefs: prefsEmpresa,
         empresa,
       })
       if (!ticketsFetch.ok) {
         if (ticketsFetch.status === 404) {
-          warnImpressao('hook.reimpressao.fetch_404_modulo_delivery', { vendaId: venda.id })
+          warnImpressao('hook.reimpressao.fetch_404_modulo_delivery', { vendaId })
           showToast.info('Impressão de cupons ainda não disponível para pedidos do módulo delivery.')
           return
         }
@@ -336,7 +335,7 @@ export function useImpressaoDelivery(options?: UseImpressaoDeliveryOptions) {
         onErro: m => showToast.error(m),
         onAviso: m => showToast.warning(m),
       })
-      logImpressao('hook.reimpressao_concluida', { vendaId: venda.id })
+      logImpressao('hook.reimpressao_concluida', { vendaId })
     },
     [
       avisarImpressoraExpedicaoNecessaria,
@@ -346,11 +345,20 @@ export function useImpressaoDelivery(options?: UseImpressaoDeliveryOptions) {
     ]
   )
 
+  const reimprimirCupomEntrega = useCallback(
+    async (venda: Venda, colunaId: ColunaKanbanId) => {
+      if (!venda.isPedidoEntregaGestor()) return
+      await reimprimirCupomPorVendaId(venda.id, colunaId)
+    },
+    [reimprimirCupomPorVendaId]
+  )
+
   return {
     processarAposTransicoes,
     processarAposTransicaoVendaGestorId,
     imprimirPorComandoRealtime,
     imprimirCupomExpedicaoPorPronto,
     reimprimirCupomEntrega,
+    reimprimirCupomPorVendaId,
   }
 }

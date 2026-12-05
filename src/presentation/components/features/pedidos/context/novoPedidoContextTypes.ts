@@ -270,6 +270,7 @@ export interface NovoPedidoUISlice {
 /** Modo visualização/detalhe (passo 4) e cancelamento. */
 export interface NovoPedidoDetalheSlice {
   modoVisualizacao?: boolean
+  vendaId?: string
   tabelaOrigemVenda: 'venda' | 'venda_gestor'
   tipoInicioPedido: 'balcao' | 'delivery'
   statusFiscalUnificado: string | null

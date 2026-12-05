@@ -14,6 +14,7 @@ import { desenharCodigoBarras128Png } from '@/src/infrastructure/printing/codigo
 import { desenharSimboloPedidoLinhaPng } from '@/src/infrastructure/printing/simboloPedidoLinhaPng'
 import { desenharSeparadorTracejadoPng } from '@/src/shared/printing/receiptBitmaps'
 import { showToast } from '@/src/shared/utils/toast'
+import { useQuadroCompacto } from '@/src/presentation/components/features/kanban/hooks/useQuadroCompacto'
 import { DeliveryConfigCollapsibleSection } from './DeliveryConfigCollapsibleSection'
 import { larguraCupomDeliveryPx, renderDeliveryCupomHtml } from '@/src/application/delivery/renderDeliveryCupomHtml'
 import {
@@ -409,6 +410,7 @@ export function DeliveryCupomTemplateEditor({
   resetSectionsWhen,
   resolveImpressoraTeste,
 }: DeliveryCupomTemplateEditorProps) {
+  const compacto = useQuadroCompacto()
   const [modeloSelecionado, setModeloSelecionado] = useState<DeliveryCupomModelo>('expedicao')
   const [imprimindoTeste, setImprimindoTeste] = useState(false)
   const fontesModelo: DeliveryCupomModeloFonteConfig = {
@@ -507,6 +509,7 @@ export function DeliveryCupomTemplateEditor({
     <DeliveryConfigCollapsibleSection
       icon={<MdReceiptLong className="h-5 w-5" aria-hidden />}
       title="Modelo visual do cupom"
+      defaultExpanded={!compacto}
       resetExpandedWhen={resetSectionsWhen}
     >
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,340px)]">
