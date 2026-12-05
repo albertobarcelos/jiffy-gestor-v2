@@ -44,6 +44,7 @@ export function splitFormContextValue(
     longPressComplementoTimeoutRef: _lpctr,
     longPressComplementoIndexRef: _lpcir,
     modoVisualizacao: _mv,
+    vendaId: _vid,
     tabelaOrigemVenda: _tov,
     statusFiscalUnificado: _sfu,
     isLoadingVenda: _ilv,
@@ -126,6 +127,7 @@ export function splitDetalheContextValue(
 ): NovoPedidoDetalheSlice {
   return {
     modoVisualizacao: value.modoVisualizacao,
+    vendaId: value.vendaId,
     tabelaOrigemVenda: value.tabelaOrigemVenda,
     tipoInicioPedido: value.tipoInicioPedido,
     statusFiscalUnificado: value.statusFiscalUnificado,

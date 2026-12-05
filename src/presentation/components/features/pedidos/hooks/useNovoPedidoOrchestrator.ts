@@ -1123,6 +1123,7 @@ export function useNovoPedidoOrchestrator({
     cotacaoTaxaEntregaBuscando: cotacaoTaxa.isFetching || cotacaoTaxaStatus === 'loading',
     mostrarLoadingFormasPagamento,
     modoVisualizacao,
+    vendaId,
     modalCancelarVendaOpen,
     modalConfirmacaoSaidaOpen,
     modalEdicaoProdutoOpen,

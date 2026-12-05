@@ -65,6 +65,7 @@ export interface KanbanBoardRendererProps {
   nomesMeiosPagamento: Record<string, string>
   reemissaoEmLote?: ReemissaoEmLoteReturn
   superficie: SuperficieQuadroPedidos
+  compacto?: boolean
 }
 
 export function KanbanBoardRenderer({
@@ -99,24 +100,25 @@ export function KanbanBoardRenderer({
   nomesMeiosPagamento,
   reemissaoEmLote,
   superficie,
+  compacto = false,
 }: KanbanBoardRendererProps) {
   const agoraMs = useAgoraKanban(1000)
   const slaPreparoMinutos = useTempoPreparoKanbanMinutos()
   return (
-    <div className={classesKanbanQuadroFaixa(superficie)}>
+    <div className={classesKanbanQuadroFaixa(superficie, { compacto })}>
       {mostrarLoadingLista ? (
         <div className="flex h-full min-h-[200px] items-center justify-center">
           <JiffyLoading />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div className={compacto ? 'flex w-full flex-col' : 'flex min-h-0 flex-1 flex-col'}>
           <DndContext
             sensors={sensors}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             onDragCancel={onDragCancel}
           >
-            <div className={classesKanbanQuadroRow(superficie)}>
+            <div className={classesKanbanQuadroRow(superficie, { compacto })}>
             {columns.map(column => {
               const colId = column.id as ColunaKanbanId
               const columnTotalCount = getColumnTotalCount(colId)
@@ -127,6 +129,7 @@ export function KanbanBoardRenderer({
                   key={column.id}
                   column={column}
                   superficie={superficie}
+                  compacto={compacto}
                   count={columnTotalCount}
                   criterioOrdenacao={criterioOrdenacaoPorColuna[colId] ?? 'data'}
                   onCriterioOrdenacaoChange={onCriterioOrdenacaoChange}

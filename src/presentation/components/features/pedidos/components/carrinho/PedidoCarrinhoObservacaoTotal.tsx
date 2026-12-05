@@ -19,6 +19,7 @@ type PedidoCarrinhoObservacaoTotalProps = {
   valorTaxaEntrega?: number
   /** false na edição de pedido existente: observação geral não persiste no PATCH. */
   observacaoEditavel?: boolean
+  compacto?: boolean
   onObservacaoChange: (valor: string) => void
   onToggleObservacao: () => void
 }
@@ -31,6 +32,7 @@ export function PedidoCarrinhoObservacaoTotal({
   subtotalProdutos,
   valorTaxaEntrega = 0,
   observacaoEditavel = true,
+  compacto = false,
   onObservacaoChange,
   onToggleObservacao,
 }: PedidoCarrinhoObservacaoTotalProps) {
@@ -40,10 +42,32 @@ export function PedidoCarrinhoObservacaoTotal({
     subtotalProdutos != null && Number.isFinite(subtotalProdutos)
       ? subtotalProdutos
       : totalProdutos - (mostrarTaxaEntrega ? taxaEntrega : 0)
+  const mostrarBotaoRecado =
+    temProdutos && observacaoEditavel && (!observacaoPedidoVisivel || !observacaoPedido.trim())
+
+  const linhaValor = (rotulo: string, valor: string, valorClassName: string) => (
+    <div
+      className={`flex min-w-0 items-baseline gap-2 text-sm ${
+        compacto ? 'w-full justify-between' : ''
+      }`}
+    >
+      <span className="shrink-0 font-semibold text-gray-700">{rotulo}</span>
+      <span className={`whitespace-nowrap font-semibold tabular-nums ${valorClassName}`}>
+        {valor}
+      </span>
+    </div>
+  )
+
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-gray-200 bg-white">
+    <div
+      className={
+        compacto
+          ? 'flex shrink-0 flex-col gap-2 border-t border-gray-200 bg-white px-3 py-2.5'
+          : 'flex shrink-0 flex-col gap-2 border-t border-gray-200 bg-white'
+      }
+    >
       {temProdutos && observacaoEditavel && observacaoPedidoVisivel ? (
-        <div className="px-2 pt-2">
+        <div className={compacto ? '' : 'px-2 pt-2'}>
           <Textarea
             label="Observação do pedido"
             placeholder="Instruções gerais para o pedido (opcional)"
@@ -60,10 +84,14 @@ export function PedidoCarrinhoObservacaoTotal({
           />
         </div>
       ) : null}
-      <div className="flex items-center justify-between gap-2 px-2 py-2">
-        {temProdutos &&
-          observacaoEditavel &&
-          (!observacaoPedidoVisivel || !observacaoPedido.trim()) && (
+      <div
+        className={
+          compacto
+            ? 'flex min-w-0 flex-col gap-2'
+            : 'flex items-center justify-between gap-2 px-2 py-2'
+        }
+      >
+        {mostrarBotaoRecado ? (
           <button
             type="button"
             aria-label={
@@ -72,41 +100,44 @@ export function PedidoCarrinhoObservacaoTotal({
                 : 'Adicionar observação ao pedido'
             }
             onClick={onToggleObservacao}
-            className="flex h-7 max-w-full items-center gap-1.5 rounded border border-gray-300 bg-white px-2 text-gray-600 transition-colors hover:border-primary hover:text-primary"
+            className={
+              compacto
+                ? 'flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-gray-700 transition-colors hover:border-primary hover:text-primary'
+                : 'flex h-7 max-w-full items-center gap-1.5 rounded border border-gray-300 bg-white px-2 text-gray-600 transition-colors hover:border-primary hover:text-primary'
+            }
           >
             {observacaoPedidoVisivel ? (
               <MdRemove className="h-4 w-4 shrink-0" />
             ) : (
               <MdEdit className="h-4 w-4 shrink-0" />
             )}
-            <span className="truncate text-xs font-medium">
+            <span className={`font-medium ${compacto ? 'text-sm' : 'truncate text-xs'}`}>
               {observacaoPedidoVisivel ? 'Ocultar recado' : 'Deixar um recado no pedido'}
             </span>
           </button>
-        )}
-        <div className="ml-auto flex flex-col items-end gap-0.5 px-2 py-2">
+        ) : null}
+        <div
+          className={
+            compacto
+              ? 'flex w-full min-w-0 flex-col gap-0.5'
+              : 'ml-auto flex flex-col items-end gap-0.5 px-2 py-2'
+          }
+        >
           {mostrarTaxaEntrega ? (
             <>
-              <div className="flex items-center gap-2 text-sm">
-                <span className="font-semibold text-gray-700">Produtos:</span>
-                <span className="font-semibold text-gray-900">
-                  {transformarParaReal(subtotal)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <span className="font-semibold text-gray-700">Taxa de entrega:</span>
-                <span className="font-semibold text-primary">
-                  + {transformarParaReal(taxaEntrega)}
-                </span>
-              </div>
+              {linhaValor('Produtos:', transformarParaReal(subtotal), 'text-gray-900')}
+              {linhaValor(
+                'Taxa de entrega:',
+                `+ ${transformarParaReal(taxaEntrega)}`,
+                'text-primary'
+              )}
             </>
           ) : null}
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-700">Total do Pedido:</span>
-            <span className="text-lg font-semibold text-primary">
-              {transformarParaReal(totalProdutos)}
-            </span>
-          </div>
+          {linhaValor(
+            compacto ? 'Total do Pedido' : 'Total do Pedido:',
+            transformarParaReal(totalProdutos),
+            compacto ? 'text-xl text-primary' : 'text-lg text-primary'
+          )}
         </div>
       </div>
     </div>

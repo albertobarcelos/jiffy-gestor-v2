@@ -55,6 +55,11 @@ describe('rota /pedidos', () => {
       )
     ).toBe(false)
     expect(pedidoVeioDoAppJiffyFlow(null)).toBe(false)
+    expect(
+      pedidoVeioDoAppJiffyFlow(
+        'Mozilla/5.0 (Linux; Android 13) Chrome/131.0.0.0 Safari/537.36 Fredy/0.1.0 FredyAndroid/0.1.0'
+      )
+    ).toBe(true)
   })
 
   it('lista e quadro do Flow são kiosk com ?gestor', () => {

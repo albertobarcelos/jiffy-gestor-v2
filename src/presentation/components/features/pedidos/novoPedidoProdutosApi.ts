@@ -22,6 +22,7 @@ export async function fetchProdutosCatalogoPagina(
     q?: string
     limit: number
     offset: number
+    signal?: AbortSignal
   }
 ) {
   return listarProdutosCatalogoVendaPaginaUseCase.execute(token, menuId, params)

@@ -110,7 +110,10 @@ export function useNovoPedidoEdicaoLinha({
     }
 
     let valorNum: number | null = null
-    const valorDigitado = valorDescontoAcrescimo && valorDescontoAcrescimo !== '0'
+    const valorNumericoDigitado = parseFloat(
+      valorDescontoAcrescimo.replace(/\./g, '').replace(',', '.').trim()
+    )
+    const valorDigitado = Number.isFinite(valorNumericoDigitado) && valorNumericoDigitado > 0
     const podeAplicarDesconto = !ehAcrescimo && permiteDesconto && valorDigitado
     const podeAplicarAcrescimo = ehAcrescimo && permiteAcrescimo && valorDigitado
 

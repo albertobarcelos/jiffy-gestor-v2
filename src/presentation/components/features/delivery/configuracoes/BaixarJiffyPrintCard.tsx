@@ -1,5 +1,6 @@
 'use client'
 
+import { useCascoFredyAndroid } from '@/src/presentation/gestor-pedidos/kiosk/useCascoFredyAndroid'
 import {
   nomeFicheiroInstaladorJiffyPrint,
   urlInstaladorJiffyPrint,
@@ -7,6 +8,9 @@ import {
 
 /** Download compacto do Jiffy Print, no mesmo formato do atalho do Fredy. */
 export function BaixarJiffyPrintCard() {
+  const cascoAndroid = useCascoFredyAndroid()
+  if (cascoAndroid) return null
+
   return (
     <a
       href={urlInstaladorJiffyPrint()}

@@ -2,9 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import Tooltip from '@mui/material/Tooltip'
-import { MdAdd, MdCheck, MdComputer, MdDeliveryDining, MdEdit, MdInfo } from 'react-icons/md'
+import {
+  MdAdd,
+  MdCheck,
+  MdComputer,
+  MdDeliveryDining,
+  MdEdit,
+  MdInfo,
+  MdReceiptLong,
+} from 'react-icons/md'
+import { EmissaoAutomaticaEstacaoPolicy } from '@/src/domain/policies/estacao/EmissaoAutomaticaEstacaoPolicy'
 import type { EstacaoImpressaoResumo } from '@/src/domain/estacao-impressao/EstacaoImpressao'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
+import { useQuadroCompacto } from '@/src/presentation/components/features/kanban/hooks/useQuadroCompacto'
 import { cn } from '@/src/shared/utils/cn'
 import { nomeEstacaoImpressaoPadrao } from './nomeEstacaoImpressaoPadrao'
 
@@ -27,9 +37,12 @@ type EstacaoDestePcCamposProps = {
   receptoraEstacaoId?: string | null
   /** Coluna Principal do delivery. No balcão fica oculta. */
   mostrarReceptora?: boolean
+  /** Emissão automática ao FINALIZADO — só na receptora. */
+  emissaoAutomaticaAoFinalizar?: boolean
   disabled?: boolean
   ocupado?: boolean
   onReceptoraChange?: (estacaoId: string | null) => void
+  onEmissaoAutomaticaChange?: (ativo: boolean) => void
   onSelecionar: (estacaoId: string) => void
   onCriar: (nome: string) => Promise<EstacaoImpressaoResumo | void | undefined>
   onRenomear: (nome: string) => Promise<void>
@@ -40,13 +53,16 @@ export function EstacaoDestePcCampos({
   estacaoId,
   receptoraEstacaoId = null,
   mostrarReceptora = true,
+  emissaoAutomaticaAoFinalizar = false,
   disabled = false,
   ocupado = false,
   onReceptoraChange,
+  onEmissaoAutomaticaChange,
   onSelecionar,
   onCriar,
   onRenomear,
 }: EstacaoDestePcCamposProps) {
+  const compacto = useQuadroCompacto()
   const [modoCriar, setModoCriar] = useState(false)
   const [modoRenomear, setModoRenomear] = useState(false)
   const [nomeNovo, setNomeNovo] = useState('')
@@ -81,14 +97,26 @@ export function EstacaoDestePcCampos({
       onReceptoraChange(id)
       return
     }
-    if (receptoraEstacaoId === id) onReceptoraChange(null)
+    if (receptoraEstacaoId === id) {
+      onReceptoraChange(null)
+      onEmissaoAutomaticaChange?.(false)
+    }
+  }
+
+  const handleToggleEmissaoAutomatica = (id: string, next: boolean) => {
+    if (bloqueado || !onEmissaoAutomaticaChange) return
+    const ehReceptora = receptoraEstacaoId === id
+    if (!EmissaoAutomaticaEstacaoPolicy.podeAtivar(ehReceptora)) return
+    onEmissaoAutomaticaChange(EmissaoAutomaticaEstacaoPolicy.valorEfetivo(ehReceptora, next))
   }
 
   const gradeEstacao = mostrarReceptora
-    ? 'grid-cols-[minmax(0,1fr)_3.75rem_5.75rem]'
-    : 'grid-cols-[minmax(0,1fr)_3.75rem]'
+    ? 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_3.75rem_5.5rem_5.5rem]'
+    : 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_3.75rem]'
   const textoAjuda = mostrarReceptora
-    ? 'Em Deste PC, marque qual estação este computador configura. Em Principal, escolha a estação do delivery (só uma por loja). Salve para aplicar.'
+    ? compacto
+      ? 'Em Deste aparelho, marque a estação deste celular. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
+      : 'Em Deste PC, marque qual estação este computador configura. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
     : 'Delivery e balcão usam esta estação para registrar os lançamentos do caixa.'
 
   return (
@@ -137,31 +165,47 @@ export function EstacaoDestePcCampos({
             <div className="overflow-hidden rounded-lg border border-gray-200 bg-gray-100 p-0.5">
               <div
                 className={cn(
-                  'grid items-center gap-x-1 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text',
+                  'hidden items-center gap-x-1 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text md:grid',
                   gradeEstacao
                 )}
               >
                 <span>Estação</span>
                 <span className="whitespace-nowrap text-center">Deste PC</span>
                 {mostrarReceptora ? (
-                  <span className="flex items-center justify-center gap-0.5">
-                    Principal
-                    <CampoInfo
-                      texto="Estação principal do delivery: pedidos finalizados, caixa e impressão. Só uma por loja — ao ligar em uma, a outra desliga. Salve alterações para aplicar."
-                      ariaLabel="Estação principal do delivery"
-                    />
-                  </span>
+                  <>
+                    <span className="flex items-center justify-center gap-0.5">
+                      Principal
+                      <CampoInfo
+                        texto="Estação principal do delivery: pedidos finalizados, caixa e impressão. Só uma por loja — ao ligar em uma, a outra desliga. Salve alterações para aplicar."
+                        ariaLabel="Estação principal do delivery"
+                      />
+                    </span>
+                    <span className="flex items-center justify-center gap-0.5">
+                      NF auto
+                      <CampoInfo
+                        texto="Emite a nota fiscal automaticamente ao finalizar o pedido de delivery. Só funciona na estação Principal. Sem Principal ligada, o interruptor fica bloqueado."
+                        ariaLabel="Emissão automática de nota fiscal"
+                      />
+                    </span>
+                  </>
                 ) : null}
               </div>
-              <div role="radiogroup" aria-label="Estação de impressão deste PC" className="space-y-0.5">
+              <div
+                role="radiogroup"
+                aria-label={compacto ? 'Estação de impressão deste aparelho' : 'Estação de impressão deste PC'}
+                className="space-y-1 md:space-y-0.5"
+              >
                 {estacoes.map(estacao => {
                   const ativa = estacaoId === estacao.id
                   const ehReceptora = receptoraEstacaoId === estacao.id
+                  const podeEmissaoAuto = EmissaoAutomaticaEstacaoPolicy.podeAtivar(ehReceptora)
+                  const emissaoAutoLigada =
+                    podeEmissaoAuto && emissaoAutomaticaAoFinalizar === true
                   return (
                     <div
                       key={estacao.id}
                       className={cn(
-                        'grid items-center gap-x-1 rounded-md border px-3 transition-all',
+                        'grid items-center gap-x-1 rounded-md border px-3 transition-all max-md:gap-y-1 max-md:py-2',
                         gradeEstacao,
                         ativa
                           ? 'border-secondary/30 bg-white shadow-sm ring-1 ring-secondary/20'
@@ -176,7 +220,7 @@ export function EstacaoDestePcCampos({
                         disabled={bloqueado}
                         onClick={() => onSelecionar(estacao.id)}
                         className={cn(
-                          'flex min-w-0 items-center gap-2 truncate py-2 pr-2 text-left text-sm transition-colors',
+                          'flex min-w-0 items-center gap-2 py-2 pr-2 text-left text-sm transition-colors max-md:whitespace-normal',
                           ativa
                             ? 'font-semibold text-primary-text'
                             : 'text-secondary-text hover:text-primary-text'
@@ -187,21 +231,24 @@ export function EstacaoDestePcCampos({
                             Ativa
                           </span>
                         ) : null}
-                        <span className="truncate">
+                        <span className="min-w-0 md:truncate">
                           {estacao.nome || 'Estação sem nome'}
                           {!estacao.ativo ? ' (inativa)' : ''}
                         </span>
                       </button>
-                      <div className="flex items-center justify-center">
+                      <div className="flex items-center justify-between gap-2 py-1 md:justify-center">
+                        <span className="text-xs font-medium text-secondary-text md:hidden">
+                          Deste aparelho
+                        </span>
                         <button
                           type="button"
                           role="radio"
                           aria-checked={ativa}
-                          aria-label={`${estacao.nome || 'Estação'} neste computador`}
+                          aria-label={`${estacao.nome || 'Estação'} neste ${compacto ? 'aparelho' : 'computador'}`}
                           disabled={bloqueado}
                           onClick={() => onSelecionar(estacao.id)}
                           className={cn(
-                            'flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors',
+                            'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
                             ativa
                               ? 'border-secondary bg-secondary text-white shadow-sm'
                               : 'border-gray-300 bg-white text-transparent hover:border-secondary/40'
@@ -211,28 +258,57 @@ export function EstacaoDestePcCampos({
                         </button>
                       </div>
                       {mostrarReceptora ? (
-                        <div
-                          className="flex items-center justify-end gap-1 py-1 pr-1"
-                          onClick={e => e.stopPropagation()}
-                        >
-                          <JiffyIconSwitch
-                            checked={ehReceptora}
-                            onChange={e => handleToggleReceptora(estacao.id, e.target.checked)}
-                            disabled={bloqueado}
-                            size="xs"
-                            inputProps={{
-                              'aria-label': `${estacao.nome || 'Estação'} como principal do delivery`,
-                            }}
-                          />
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                            {ehReceptora ? (
-                              <MdDeliveryDining
-                                className="h-5 w-5 text-secondary"
-                                aria-hidden
-                              />
-                            ) : null}
-                          </span>
-                        </div>
+                        <>
+                          <div
+                            className="flex items-center justify-between gap-2 py-1 md:justify-end md:pr-1"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <span className="text-xs font-medium text-secondary-text md:hidden">
+                              Principal
+                            </span>
+                            <JiffyIconSwitch
+                              checked={ehReceptora}
+                              onChange={e => handleToggleReceptora(estacao.id, e.target.checked)}
+                              disabled={bloqueado}
+                              size="xs"
+                              inputProps={{
+                                'aria-label': `${estacao.nome || 'Estação'} como principal do delivery`,
+                              }}
+                            />
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                              {ehReceptora ? (
+                                <MdDeliveryDining
+                                  className="h-5 w-5 text-secondary"
+                                  aria-hidden
+                                />
+                              ) : null}
+                            </span>
+                          </div>
+                          <div
+                            className="flex items-center justify-between gap-2 py-1 md:justify-end md:pr-1"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <span className="text-xs font-medium text-secondary-text md:hidden">
+                              NF auto
+                            </span>
+                            <JiffyIconSwitch
+                              checked={emissaoAutoLigada}
+                              onChange={e =>
+                                handleToggleEmissaoAutomatica(estacao.id, e.target.checked)
+                              }
+                              disabled={bloqueado || !podeEmissaoAuto}
+                              size="xs"
+                              inputProps={{
+                                'aria-label': `${estacao.nome || 'Estação'} com emissão automática ao finalizar`,
+                              }}
+                            />
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                              {emissaoAutoLigada ? (
+                                <MdReceiptLong className="h-5 w-5 text-secondary" aria-hidden />
+                              ) : null}
+                            </span>
+                          </div>
+                        </>
                       ) : null}
                     </div>
                   )
@@ -250,12 +326,13 @@ export function EstacaoDestePcCampos({
                 {mostrarReceptora ? (
                   <>
                     Você está configurando{' '}
-                    <span className="font-semibold text-secondary">{selecionada.nome}</span> neste
-                    computador. Os vínculos de impressora abaixo valem só para esta estação.
+                    <span className="font-semibold text-secondary">{selecionada.nome}</span> neste{' '}
+                    {compacto ? 'aparelho' : 'computador'}. Os vínculos de impressora abaixo valem só
+                    para esta estação.
                   </>
                 ) : (
                   <>
-                    Este computador está na estação{' '}
+                    Este {compacto ? 'aparelho' : 'computador'} está na estação{' '}
                     <span className="font-semibold text-secondary">{selecionada.nome}</span>.
                     Delivery e balcão usam esta estação para registrar os lançamentos do caixa.
                   </>

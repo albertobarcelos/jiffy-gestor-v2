@@ -175,6 +175,7 @@ export class NovoPedidoReadRepository implements INovoPedidoReadRepository {
       q?: string
       limit: number
       offset: number
+      signal?: AbortSignal
     }
   ): Promise<{ produtos: Produto[]; count: number; hasMore: boolean }> {
     const page = await fetchMenuProdutosPagina(menuId, token, {
@@ -185,6 +186,7 @@ export class NovoPedidoReadRepository implements INovoPedidoReadRepository {
       tipo: 'padrao',
       limit: params.limit,
       offset: params.offset,
+      signal: params.signal,
     })
     const produtos = page.items
       .filter(item => item.ativo !== false)

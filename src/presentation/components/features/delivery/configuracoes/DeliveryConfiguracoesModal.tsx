@@ -39,6 +39,8 @@ import { resolverEstacaoReceptoraDelivery } from '@/src/domain/caixa-estacao/est
 import { DeliveryVinculoImpressorasFisicas } from './DeliveryVinculoImpressorasFisicas'
 import { EstacaoDestePcCampos } from '@/src/presentation/components/features/estacao/EstacaoDestePcCampos'
 import { CupomCampoInfo } from './DeliveryModoPapelToggle'
+import { useCascoFredyAndroid } from '@/src/presentation/gestor-pedidos/kiosk/useCascoFredyAndroid'
+import { useQuadroCompacto } from '@/src/presentation/components/features/kanban/hooks/useQuadroCompacto'
 import { BaixarFredyCard } from '@/src/presentation/gestor-pedidos/windows/BaixarFredyCard'
 import { BaixarJiffyPrintCard } from './BaixarJiffyPrintCard'
 import { MenuParametroEmpresaSelect } from '@/src/presentation/components/features/configuracoes/MenuParametroEmpresaSelect'
@@ -124,6 +126,8 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
   const impressorasLogicasQuery = useImpressorasLogicasEstacao(open)
   const estacaoImpressaoQuery = useEstacaoImpressaoDestePc(open)
   const invalidateEstacaoQueries = useInvalidateEstacaoImpressaoQueries()
+  const cascoAndroid = useCascoFredyAndroid()
+  const compacto = useQuadroCompacto()
 
   const [modoImpressao, setModoImpressao] = useState<ModoImpressaoDelivery>('unificado')
   const [copiasUnificado, setCopiasUnificado] = useState(1)
@@ -138,6 +142,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
     Record<string, ModoImpressaoImpressora>
   >({})
   const [receptoraEstacaoIdPendente, setReceptoraEstacaoIdPendente] = useState<string | null>(null)
+  const [emissaoAutomaticaPendente, setEmissaoAutomaticaPendente] = useState(false)
   const [cupomTemplate, setCupomTemplate] = useState<DeliveryCupomTemplateConfig>(
     DEFAULT_DELIVERY_CUPOM_TEMPLATE
   )
@@ -148,6 +153,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
 
   const estacaoErroToastRef = useRef(false)
   const receptoraSalvaRef = useRef<string | null>(null)
+  const emissaoAutomaticaSalvaRef = useRef(false)
   const receptoraHidratadaRef = useRef(false)
   const modosHidratadosEstacaoRef = useRef('')
   const modosImpressaoEstacaoRef = useRef(modosImpressaoEstacao)
@@ -257,18 +263,39 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
     if (!open) {
       receptoraHidratadaRef.current = false
       receptoraSalvaRef.current = null
+      emissaoAutomaticaSalvaRef.current = false
       setReceptoraEstacaoIdPendente(null)
+      setEmissaoAutomaticaPendente(false)
       return
     }
     if (receptoraHidratadaRef.current || estacoes.length === 0) return
-    const id = resolverEstacaoReceptoraDelivery(estacoes)?.id ?? null
+    const receptora = resolverEstacaoReceptoraDelivery(estacoes)
+    const id = receptora?.id ?? null
+    const auto = receptora?.emissaoAutomaticaAoFinalizar === true
     setReceptoraEstacaoIdPendente(id)
+    setEmissaoAutomaticaPendente(auto)
     receptoraSalvaRef.current = id
+    emissaoAutomaticaSalvaRef.current = auto
     receptoraHidratadaRef.current = true
   }, [open, estacoes])
 
-  const handleReceptoraChange = useCallback((estacaoId: string | null) => {
-    setReceptoraEstacaoIdPendente(estacaoId?.trim() || null)
+  const handleReceptoraChange = useCallback(
+    (estacaoId: string | null) => {
+      const nextId = estacaoId?.trim() || null
+      setReceptoraEstacaoIdPendente(nextId)
+      if (!nextId) {
+        setEmissaoAutomaticaPendente(false)
+        return
+      }
+      const flagNaNova =
+        estacoes.find(e => e.id === nextId)?.emissaoAutomaticaAoFinalizar === true
+      setEmissaoAutomaticaPendente(flagNaNova)
+    },
+    [estacoes]
+  )
+
+  const handleEmissaoAutomaticaChange = useCallback((ativo: boolean) => {
+    setEmissaoAutomaticaPendente(ativo)
   }, [])
 
   const handleSelecionarEstacao = useCallback(
@@ -336,6 +363,24 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
       if (receptoraPendente !== receptoraSalva) {
         await casos.definirReceptora.execute(receptoraSalva, receptoraPendente)
         receptoraSalvaRef.current = receptoraPendente
+        // Após trocar a Principal, o valor já persistido de NF auto é o da nova receptora.
+        emissaoAutomaticaSalvaRef.current =
+          receptoraPendente != null &&
+          estacoes.find(e => e.id === receptoraPendente)?.emissaoAutomaticaAoFinalizar === true
+      }
+
+      const emissaoPendente = Boolean(receptoraPendente) && emissaoAutomaticaPendente
+      if (
+        receptoraPendente &&
+        emissaoPendente !== emissaoAutomaticaSalvaRef.current
+      ) {
+        await casos.definirEmissaoAutomatica.execute({
+          estacaoId: receptoraPendente,
+          ativo: emissaoPendente,
+        })
+        emissaoAutomaticaSalvaRef.current = emissaoPendente
+      } else if (!receptoraPendente) {
+        emissaoAutomaticaSalvaRef.current = false
       }
 
       invalidateEstacaoQueries()
@@ -377,6 +422,8 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
     vinculosFisicos,
     estacaoIdSelecionada,
     receptoraEstacaoIdPendente,
+    emissaoAutomaticaPendente,
+    estacoes,
     onClose,
   ])
 
@@ -407,15 +454,24 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
       <JiffySidePanelModal
         open={open}
         onClose={onClose}
-        title="Configurações de Impressão Delivery"
-        subtitle="Escolha o cardápio, a estação deste PC e o vínculo das impressoras físicas."
+        title={compacto ? 'Ajustes de impressão' : 'Configurações de Impressão Delivery'}
+        subtitle={
+          cascoAndroid
+            ? 'Cardápio, estação deste aparelho e IP das impressoras de rede.'
+            : compacto
+              ? 'Cardápio, estação deste aparelho e impressoras deste computador.'
+              : 'Escolha o cardápio, a estação deste PC e o vínculo das impressoras físicas.'
+        }
         headerExtra={
-          <div className="flex items-center gap-2">
-            <BaixarJiffyPrintCard />
-            <BaixarFredyCard />
-          </div>
+          compacto || cascoAndroid ? undefined : (
+            <div className="flex items-center gap-2">
+              <BaixarJiffyPrintCard />
+              <BaixarFredyCard />
+            </div>
+          )
         }
         panelClassName="w-[min(72rem,96vw)] max-w-[100vw] sm:w-[min(1200px,90vw)]"
+        fullScreenOnMobile
         footerVariant="bar"
         footerActions={{
           barActionOrder: ['cancel', 'saveAndClose'],
@@ -433,7 +489,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
         {exibirSkeleton ? (
           <DeliveryConfiguracoesSkeleton />
         ) : (
-        <div className="space-y-4 p-5 md:p-7">
+        <div className="space-y-4 p-4 md:p-7">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
           <DeliveryConfigCollapsibleSection
             icon={<MdMenuBook className="h-5 w-5" aria-hidden />}
@@ -455,9 +511,11 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
               estacoes={estacoes}
               estacaoId={estacaoIdSelecionada}
               receptoraEstacaoId={receptoraEstacaoIdPendente}
+              emissaoAutomaticaAoFinalizar={emissaoAutomaticaPendente}
               disabled={carregando || salvando}
               ocupado={ocupadoEstacao}
               onReceptoraChange={handleReceptoraChange}
+              onEmissaoAutomaticaChange={handleEmissaoAutomaticaChange}
               onSelecionar={handleSelecionarEstacao}
               onCriar={handleCriarEstacao}
               onRenomear={renomearEstacao}
@@ -669,7 +727,11 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
 
           <DeliveryConfigCollapsibleSection
             icon={<MdPrint className="h-5 w-5" aria-hidden />}
-            title="Vínculo com impressoras deste PC"
+            title={
+              cascoAndroid
+                ? 'Vínculo com impressoras de rede'
+                : 'Vínculo com impressoras deste PC'
+            }
             description={
               estacaoIdSelecionada && estacaoSelecionadaNome ? (
                 <span className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-full border border-secondary/25 bg-secondary/[0.08] px-2.5 py-1 text-xs font-semibold text-secondary">
@@ -677,7 +739,11 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
                 </span>
               ) : null
             }
-            info="Para cada nome do Gestor, escolha a impressora deste PC. A via de produção vale no cupom separado, na reimpressão da cozinha (ícone da impressora) e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição)."
+            info={
+              cascoAndroid
+                ? 'Para cada nome do Gestor, informe o IP e a porta da térmica. A via de produção vale no cupom separado, na reimpressão da cozinha e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
+                : 'Para cada nome do Gestor, escolha a impressora deste PC. A via de produção vale no cupom separado, na reimpressão da cozinha (ícone da impressora) e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
+            }
             resetExpandedWhen={open}
           >
             {estacaoIdSelecionada ? (
@@ -689,11 +755,12 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
                 onChangeModos={handleChangeModosEstacao}
                 disabled={carregando || salvando}
                 enabled={open}
+                somenteTcp={cascoAndroid}
               />
             ) : (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 Selecione ou crie uma estação em Cardápio do delivery para vincular as impressoras
-                deste computador.
+                {cascoAndroid ? ' de rede.' : ' deste computador.'}
               </p>
             )}
 

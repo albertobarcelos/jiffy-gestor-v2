@@ -2,7 +2,11 @@ import { HUB_PATH } from '@/src/shared/constants/hubRoutes'
 import { buildGestaoPath, parseEmpresaSlugFromPath } from '@/src/shared/utils/gestaoRoutes'
 import { getEmpresaSlugParam } from '@/src/shared/utils/tabSession'
 import { PEDIDOS_PATH, PEDIDOS_WHATSAPP_PATH, QUERY_GESTOR } from '../constantes'
-import { estaNoAppJiffyFlow, isSinalKioskGestorPedidos } from '../kiosk/isKioskGestorPedidos'
+import {
+  estaNoAppJiffyFlow,
+  isRotaCascoFlowExclusivo,
+  isSinalKioskGestorPedidos,
+} from '../kiosk/isKioskGestorPedidos'
 import { resolverSuperficieExpedicao } from '@/src/application/expedicao/app/detectarSuperficieExpedicao'
 import { pathEscolherEmpresaExpedicao, pathLoginExpedicao } from '@/src/presentation/expedicao/sessao/pathsExpedicao'
 
@@ -28,10 +32,16 @@ export function lerSinalGestorDoBrowser(): { hasTauri: boolean; search: string }
 export function pathLoginComSinalGestor(sinal: {
   hasTauri: boolean
   search?: string
+  pathname?: string
 }): string {
   const expedicao = superficieExpedicaoDoBrowser(sinal.search)
   if (expedicao) return pathLoginExpedicao(expedicao)
-  return isSinalKioskGestorPedidos(sinal) ? `/login?${QUERY_GESTOR}` : '/login'
+  const pathname =
+    sinal.pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '')
+  if (isSinalKioskGestorPedidos(sinal) || isRotaCascoFlowExclusivo(pathname)) {
+    return `/login?${QUERY_GESTOR}`
+  }
+  return '/login'
 }
 
 export function pathHubComSinalGestor(sinal: {

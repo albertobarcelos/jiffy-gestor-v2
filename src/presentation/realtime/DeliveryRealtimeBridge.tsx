@@ -21,6 +21,10 @@ import { useTenantEmpresaId } from '@/src/presentation/hooks/useTenantQueryKey'
 import { estaNoAppJiffyFlow } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
 import { prepararSomPedidoNovo } from '@/src/presentation/gestor-pedidos/som/somPedidoNovo'
 import {
+  avisarPedidoNovoFredyAndroid,
+  montarResumoNotificacaoPedidoNovo,
+} from '@/src/presentation/gestor-pedidos/som/alertaPedidoNovoFredyAndroid'
+import {
   obterAlarmeSomPedidoNovo,
   resolverModoSomPedidoNovo,
   sincronizarAlarmeSomComPedidoDelivery,
@@ -150,6 +154,15 @@ export function DeliveryRealtimeBridge() {
         obterAlarmeSomPedidoNovo().onPedidoCriado(
           card.id,
           resolverModoSomPedidoNovo(card.getEtapaKanban())
+        )
+        avisarPedidoNovoFredyAndroid(
+          montarResumoNotificacaoPedidoNovo({
+            numeroVenda: card.numeroVenda,
+            clienteNome: card.cliente?.nome,
+            tipoAtendimento: card.tipoAtendimento(),
+            valorFinal: card.valorFinal,
+            origem: card.origem,
+          })
         )
       }
     })

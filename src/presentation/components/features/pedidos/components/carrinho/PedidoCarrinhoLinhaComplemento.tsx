@@ -20,6 +20,7 @@ import { PedidoCarrinhoQtdStepper } from './PedidoCarrinhoQtdStepper'
 import {
   ACAO_REMOVER_CLASS,
   CARRINHO_PRODUTOS_GRID_CLASS,
+  COMPLEMENTO_CARRINHO_COMPACTO_DESNIVEL_CLASS,
   COMPLEMENTO_CARRINHO_NOME_DESLOCAMENTO_CLASS,
 } from './pedidoCarrinhoLayout'
 
@@ -29,6 +30,7 @@ type PedidoCarrinhoLinhaComplementoProps = {
   complemento: ComplementoSelecionado
   compIndex: number
   unidadeMedida: UnidadeMedidaProduto
+  compacto?: boolean
 }
 
 export function PedidoCarrinhoLinhaComplemento({
@@ -37,6 +39,7 @@ export function PedidoCarrinhoLinhaComplemento({
   complemento,
   compIndex,
   unidadeMedida,
+  compacto = false,
 }: PedidoCarrinhoLinhaComplementoProps) {
   const {
     atualizarComplemento,
@@ -53,7 +56,7 @@ export function PedidoCarrinhoLinhaComplemento({
     longPressComplementoTimeoutRef,
   } = useNovoPedidoUIContext()
 
-  const compKey = `comp-${index}-${complemento.grupoId}-${complemento.id}`
+  const compKey = `comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`
   const qtdCompKey = `qtd-${compKey}`
   const controle = controleQuantidadeComplementoNaLinha(
     produto.quantidade,
@@ -91,14 +94,7 @@ export function PedidoCarrinhoLinhaComplemento({
     },
   })
 
-  return (
-    <div
-      className={`-mt-0.5 rounded ${
-        index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-      } cursor-pointer hover:bg-gray-100 ${CARRINHO_PRODUTOS_GRID_CLASS}`}
-      style={{ minHeight: '24px' }}
-      {...longPress}
-    >
+  const qtdStepper = (
       <PedidoCarrinhoQtdStepper
         ariaLabelMenos="Diminuir quantidade do complemento"
         ariaLabelMais="Aumentar quantidade do complemento"
@@ -182,39 +178,22 @@ export function PedidoCarrinhoLinhaComplemento({
         }}
         onKeyDown={e => {
           e.stopPropagation()
-          if (e.key === 'Enter') {
-            e.currentTarget.blur()
-          }
-        }}
-      />
-      <div className={`min-w-0 ${COMPLEMENTO_CARRINHO_NOME_DESLOCAMENTO_CLASS}`}>
-        <span
-          className="block truncate text-xs leading-tight text-gray-600 cursor-pointer"
-          title="Duplo clique para editar o complemento"
-          onDoubleClick={e => {
-            e.stopPropagation()
-            abrirEdicaoComplementoNoPainel(complemento.id, {
-              produtoIdCarrinho: produto.produtoId,
-            })
+            if (e.key === 'Enter') {
+              e.currentTarget.blur()
+            }
           }}
-        >
-          {complemento.nome}
-        </span>
-      </div>
-      <div aria-hidden />
-      <div aria-hidden />
-      <div className="min-w-0">
-        <span className="block truncate px-1 text-right text-xs leading-tight tabular-nums text-gray-600">
-          {formatarValorComplemento(complemento.valor, complemento.tipoImpactoPreco)}
-        </span>
-      </div>
-      <div aria-hidden />
+        />
+  )
+
+  const fundoLinha = index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+
+  const botaoRemover = (
       <div
         className="flex items-center justify-end gap-0.5"
         onClick={e => e.stopPropagation()}
         onMouseDown={e => e.stopPropagation()}
       >
-        <span className="block h-7 w-7 shrink-0" aria-hidden />
+        {compacto ? null : <span className="block h-7 w-7 shrink-0" aria-hidden />}
         <button
           onClick={() => {
             if (remocaoBloqueadaPorMinimo) return
@@ -237,6 +216,65 @@ export function PedidoCarrinhoLinhaComplemento({
           <MdDeleteOutline className="h-4 w-4" />
         </button>
       </div>
+  )
+
+  if (compacto) {
+    return (
+      <div
+        className={`flex items-center gap-2 ${COMPLEMENTO_CARRINHO_COMPACTO_DESNIVEL_CLASS} ${fundoLinha} cursor-pointer`}
+        {...longPress}
+      >
+        <div className="shrink-0">{qtdStepper}</div>
+        <span
+          className="min-w-0 flex-1 truncate text-xs leading-tight text-gray-600"
+          title="Duplo clique para editar o complemento"
+          onDoubleClick={e => {
+            e.stopPropagation()
+            abrirEdicaoComplementoNoPainel(complemento.id, {
+              produtoIdCarrinho: produto.produtoId,
+            })
+          }}
+        >
+          {complemento.nome}
+        </span>
+        <span className="shrink-0 text-xs tabular-nums text-gray-600">
+          {formatarValorComplemento(complemento.valor, complemento.tipoImpactoPreco)}
+        </span>
+        {botaoRemover}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={`-mt-0.5 rounded ${fundoLinha} cursor-pointer hover:bg-gray-100 ${CARRINHO_PRODUTOS_GRID_CLASS}`}
+      style={{ minHeight: '24px' }}
+      {...longPress}
+    >
+      {qtdStepper}
+      <div className={`min-w-0 ${COMPLEMENTO_CARRINHO_NOME_DESLOCAMENTO_CLASS}`}>
+        <span
+          className="block truncate text-xs leading-tight text-gray-600 cursor-pointer"
+          title="Duplo clique para editar o complemento"
+          onDoubleClick={e => {
+            e.stopPropagation()
+            abrirEdicaoComplementoNoPainel(complemento.id, {
+              produtoIdCarrinho: produto.produtoId,
+            })
+          }}
+        >
+          {complemento.nome}
+        </span>
+      </div>
+      <div aria-hidden />
+      <div className="min-w-0">
+        <span className="block truncate px-1 text-right text-xs leading-tight tabular-nums text-gray-600">
+          {formatarValorComplemento(complemento.valor, complemento.tipoImpactoPreco)}
+        </span>
+      </div>
+      <div aria-hidden />
+      <div aria-hidden />
+      {botaoRemover}
     </div>
   )
 }
