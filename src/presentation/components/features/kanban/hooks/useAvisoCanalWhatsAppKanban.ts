@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { deveAvisarCanalWhatsAppKanban } from '@/src/application/delivery/deveAvisarCanalWhatsAppKanban'
 import { useCanalWhatsAppDelivery } from '@/src/presentation/hooks/useCanalWhatsAppDelivery'
 import { useTenantEmpresaId } from '@/src/presentation/hooks/useTenantQueryKey'
 import { estaEmSnooze } from '@/src/presentation/components/features/kanban/rules/whatsappKanbanAviso.storage'
@@ -11,16 +12,34 @@ import {
 import { showToast } from '@/src/shared/utils/toast'
 
 /**
- * Aviso de canal WhatsApp ao entrar no Kanban (toast + painel lateral).
+ * Aviso de canal WhatsApp ao entrar no Kanban delivery do Gestor.
+ * Host só monta nesse quadro; a regra de “deve avisar” fica na application.
  */
 export function useAvisoCanalWhatsAppKanban() {
   const empresaId = useTenantEmpresaId()
-  const { data: canal, isLoading, isSuccess, isError } = useCanalWhatsAppDelivery()
+  const { data: canal, isLoading, isSuccess } = useCanalWhatsAppDelivery()
 
   const [painelConfigOpen, setPainelConfigOpen] = useState(false)
   const dispensadoNestaVisitaRef = useRef(false)
 
   const canalConectado = isSuccess && canal?.conectado === true
+  const deveAvisar =
+    Boolean(empresaId) &&
+    !isLoading &&
+    deveAvisarCanalWhatsAppKanban({
+      quadroDelivery: true,
+      snoozeAtivo: empresaId ? estaEmSnooze(empresaId) : false,
+      consultaOk: isSuccess,
+      canal: canal
+        ? { conectado: canal.conectado, status: canal.status }
+        : null,
+    })
+
+  useEffect(() => {
+    return () => {
+      showToast.dismiss(TOAST_AVISO_WHATSAPP_KANBAN_ID)
+    }
+  }, [])
 
   useEffect(() => {
     dispensadoNestaVisitaRef.current = false
@@ -34,27 +53,19 @@ export function useAvisoCanalWhatsAppKanban() {
   }, [])
 
   useEffect(() => {
-    if (!empresaId || isLoading || dispensadoNestaVisitaRef.current) return
-    if (estaEmSnooze(empresaId)) return
+    if (!empresaId || dispensadoNestaVisitaRef.current) return
     if (canalConectado) {
       showToast.dismiss(TOAST_AVISO_WHATSAPP_KANBAN_ID)
       return
     }
-    if (!(isSuccess || isError)) return
+    if (!deveAvisar) return
 
     exibirToastAvisoCanalWhatsAppKanban({
       empresaId,
       onConfigurar: abrirPainelPeloToast,
     })
     dispensadoNestaVisitaRef.current = true
-  }, [
-    empresaId,
-    isLoading,
-    isSuccess,
-    isError,
-    canalConectado,
-    abrirPainelPeloToast,
-  ])
+  }, [empresaId, canalConectado, deveAvisar, abrirPainelPeloToast])
 
   useEffect(() => {
     if (!painelConfigOpen || !canalConectado) return
