@@ -51,7 +51,7 @@ import { normalizarTipoImpactoPreco } from '@/src/domain/complemento/tipos'
 import { cn } from '@/src/shared/utils/cn'
 import type { JiffySidePanelFooterActions } from '@/src/presentation/components/ui/jiffy-side-panel-modal'
 import { useInvalidateTenantQueries } from '@/src/presentation/hooks/useInvalidateTenantQueries'
-import { espelharSnapshotNoCadastroSeMenuPrincipal } from '@/src/presentation/utils/espelharCadastroMenuPrincipal'
+import { persistirVinculosGruposComplementoProdutoUseCase } from '@/src/infrastructure/composition/vinculoGrupoComplementoProduto'
 
 /** Grupo vinculado ao produto (estado local da aba). */
 interface GrupoComplementoItem {
@@ -1143,65 +1143,20 @@ export const ComplementosMultiSelectDialog = forwardRef<
       const addedIds = ids.filter(id => !antesIds.includes(id))
 
       try {
+        const { espelhouCadastro } = await persistirVinculosGruposComplementoProdutoUseCase.execute({
+          token,
+          produtoId,
+          menuId,
+          gruposComplementosIds: ids,
+          idsAnteriores: antesIds,
+        })
         if (menuId) {
-          const response = await fetchGestorApi(`/api/menus/${menuId}/produtos/${produtoId}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ gruposComplementosIds: ids }),
-          })
-          if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}))
-            throw new Error(errorData.message || 'Erro ao atualizar grupos de complementos')
-          }
           await invalidate(['menu-produtos', menuId])
           await invalidate(['menu', menuId])
-          const espelhouCadastro = await espelharSnapshotNoCadastroSeMenuPrincipal({
-            token,
-            menuId,
-            produtoId,
-            snapshot: { gruposComplementosIds: ids },
-          })
-          if (espelhouCadastro) {
-            await invalidate(['produtos'])
-            await invalidate(['produto', produtoId])
-          }
-        } else if (ids.length === 0) {
-          // A API ignora PATCH com `gruposComplementosIds: []`, então removemos cada
-          // vínculo via DELETE para desvincular todos os grupos do produto.
-          const resultados = await Promise.allSettled(
-            removedIds.map(grupoId =>
-              fetchGestorApi(`/api/produtos/${produtoId}/grupos-complementos/${grupoId}`, {
-                method: 'DELETE',
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              })
-            )
-          )
-
-          const algumFalhou = resultados.some(
-            r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value.ok)
-          )
-          if (algumFalhou) {
-            throw new Error('Erro ao remover grupos de complementos')
-          }
-        } else {
-          const response = await fetchGestorApi(`/api/produtos/${produtoId}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ gruposComplementosIds: ids }),
-          })
-
-          if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}))
-            throw new Error(errorData.message || 'Erro ao atualizar grupos de complementos')
-          }
+        }
+        if (espelhouCadastro) {
+          await invalidate(['produtos'])
+          await invalidate(['produto', produtoId])
         }
 
         if (options?.optimisticPreApplied) {
