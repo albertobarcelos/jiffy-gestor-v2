@@ -21,14 +21,7 @@ function parseImpactoComplementoQuery(
  *
  * HTTP: parse + auth + resposta.
  * Orquestração: ConsultarRelatorioProdutosVendidosMvpUseCase.
- *
- * Performance:
- * - Agregação cacheada ~90s por empresa + filtros.
- * - Carga principal: só período atual (`comparativo=0` na 1ª página).
- * - `somenteComparativo=1`: período anterior em 2ª requisição (usa cache do atual).
- * - `somenteParticipacao=1` / `somenteParticipacaoAbc=1` / `somenteSerie=1` / `somenteComplementos=1`: blocos SPA sob demanda.
- * - `participacao=0` / `serie=0` na carga base: lista leve sem gráficos.
- * - `somentePagina=1` + `offset>0`: paginação em memória.
+ * Detalhes de venda: cache compartilhado com o dashboard, teto de 4 GETs.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)

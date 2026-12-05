@@ -1,25 +1,10 @@
+import { HTTP_CONCORRENCIA_PADRAO, mapearComLimite } from '@/src/application/shared/executarComLimite'
+import { comRetry429 } from '@/src/application/shared/retryHttp429'
 import type { ApiClient } from '@/src/infrastructure/api/apiClient'
 import type { LinhaComplementoVendidoInterna } from '@/src/infrastructure/relatorios/agregarComplementosVendidos'
 
 type GlobalCache = typeof globalThis & {
   __jiffyGrupoComplementoNomeCache?: Map<string, string>
-}
-
-async function fetchWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  handler: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = new Array(items.length)
-  let idx = 0
-  const workers = Array.from({ length: Math.max(1, concurrency) }, async () => {
-    while (idx < items.length) {
-      const current = idx++
-      results[current] = await handler(items[current])
-    }
-  })
-  await Promise.all(workers)
-  return results
 }
 
 /**
@@ -31,7 +16,7 @@ export async function enriquecerNomesGruposComplemento(args: {
   linhas: LinhaComplementoVendidoInterna[]
   concurrency?: number
 }): Promise<LinhaComplementoVendidoInterna[]> {
-  const { apiClient, headers, linhas, concurrency = 12 } = args
+  const { apiClient, headers, linhas, concurrency = HTTP_CONCORRENCIA_PADRAO } = args
   const g = globalThis as GlobalCache
   const cache =
     g.__jiffyGrupoComplementoNomeCache ??
@@ -45,19 +30,21 @@ export async function enriquecerNomesGruposComplemento(args: {
     ),
   ]
 
-  await fetchWithConcurrency(ids, concurrency, async id => {
+  await mapearComLimite(ids, async id => {
     if (cache.has(id)) return
     try {
-      const resp = await apiClient.request<{ nome?: string }>(
-        `/api/v1/cardapio/grupos-complementos/${id}`,
-        { method: 'GET', headers }
+      const resp = await comRetry429(() =>
+        apiClient.request<{ nome?: string }>(`/api/v1/cardapio/grupos-complementos/${id}`, {
+          method: 'GET',
+          headers,
+        })
       )
       const nome = resp.data?.nome?.trim()
       if (nome) cache.set(id, nome)
     } catch {
       // mantém sem nome
     }
-  })
+  }, concurrency)
 
   return linhas.map(l => ({
     ...l,

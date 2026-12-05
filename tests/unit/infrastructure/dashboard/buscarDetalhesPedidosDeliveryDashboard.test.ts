@@ -49,8 +49,16 @@ describe('mesclarAgregacaoPorProdutoId', () => {
     ])
 
     const mesclado = mesclarAgregacaoPorProdutoId(pdv, delivery)
-    expect(mesclado.get('burger')).toEqual({ quantidade: 3, valorTotal: 90 })
-    expect(mesclado.get('refri')).toEqual({ quantidade: 1, valorTotal: 8 })
+    expect(mesclado.get('burger')).toEqual({
+      quantidade: 3,
+      valorTotal: 90,
+      nome: 'Produto Desconhecido',
+    })
+    expect(mesclado.get('refri')).toEqual({
+      quantidade: 1,
+      valorTotal: 8,
+      nome: 'Produto Desconhecido',
+    })
   })
 })
 

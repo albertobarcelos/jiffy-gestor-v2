@@ -1,4 +1,7 @@
+import { HTTP_CONCORRENCIA_PADRAO, mapearComLimite } from '@/src/application/shared/executarComLimite'
+import { comRetry429 } from '@/src/application/shared/retryHttp429'
 import { ApiClient } from '@/src/infrastructure/api/apiClient'
+import { obterListaVendasPdvPeriodo } from '@/src/infrastructure/dashboard/dashboardVendasListaPeriodoCache'
 import {
   appendIntervaloFinalizacaoVendasPdv,
   lerIntervaloFinalizacaoVendasPdv,
@@ -15,8 +18,28 @@ const MAP_OPCAO_PERIODO: Record<string, string> = {
   '90dias': 'Últimos 90 Dias',
 }
 
+export type PagamentoVendaDetalhe = {
+  id?: string
+  valor?: number
+  meioPagamentoId?: string
+  cancelado?: boolean
+  canceladoPorId?: string | null
+  dataCancelamento?: string | null
+  isTefUsed?: boolean
+  isTefConfirmed?: boolean
+}
+
 export type VendaDetalheProdutos = {
+  id?: string
   valorFinal?: number
+  troco?: number
+  status?: string
+  dataFinalizacao?: string
+  dataCancelamento?: string | null
+  abertoPorId?: string
+  abertoPor?: { id?: string }
+  usuarioPdv?: { id?: string }
+  pagamentos?: PagamentoVendaDetalhe[]
   produtosLancados?: Array<{
     produtoId?: string | null
     quantidade?: number
@@ -37,7 +60,13 @@ export type VendaDetalheProdutos = {
   }>
 } | null
 
-export type AgregacaoPorProdutoId = Map<string, { quantidade: number; valorTotal: number }>
+export type AgregacaoProduto = {
+  quantidade: number
+  valorTotal: number
+  nome: string
+}
+
+export type AgregacaoPorProdutoId = Map<string, AgregacaoProduto>
 
 export type CardapioProdutoMini = {
   nome: string
@@ -70,80 +99,121 @@ export function montarParamsVendasPdvPeriodo(args: {
   return params
 }
 
-async function fetchWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  handler: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = new Array(items.length)
-  let idx = 0
+function nomeDoLancado(p: { nomeProduto?: string }): string {
+  const nome = p.nomeProduto?.trim()
+  return nome ? nome : 'Produto Desconhecido'
+}
 
-  const workers = Array.from({ length: Math.max(1, concurrency) }, async () => {
-    while (idx < items.length) {
-      const current = idx++
-      results[current] = await handler(items[current])
-    }
-  })
+function textoOpcional(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}
 
-  await Promise.all(workers)
-  return results
+function idDeAtor(raw: unknown): { id: string } | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const id = textoOpcional((raw as { id?: unknown }).id)
+  return id ? { id } : undefined
+}
+
+function recortarComplemento(raw: unknown): {
+  id?: string
+  complementoId?: string
+  nomeComplemento?: string
+  quantidade?: number
+  valorUnitario?: number
+  grupoComplementoId?: string
+  tipoImpactoPreco?: string
+  tipoComplemento?: string
+} {
+  const rec = raw as Record<string, unknown>
+  return {
+    id: textoOpcional(rec.id),
+    complementoId: textoOpcional(rec.complementoId),
+    nomeComplemento: textoOpcional(rec.nomeComplemento),
+    quantidade: typeof rec.quantidade === 'number' ? rec.quantidade : undefined,
+    valorUnitario: typeof rec.valorUnitario === 'number' ? rec.valorUnitario : undefined,
+    grupoComplementoId: textoOpcional(rec.grupoComplementoId),
+    tipoImpactoPreco: textoOpcional(rec.tipoImpactoPreco),
+    tipoComplemento: textoOpcional(rec.tipoComplemento),
+  }
 }
 
 /**
- * Lista todos os IDs de vendas FINALIZADAS no período (paginação interna).
- * `limit` = 100 = máximo do `PaginationValidator` do backend (default sem param seria 10).
+ * Mantém no dump só o que dashboard e relatório usam — o GET de detalhe vem cheio.
+ */
+export function recortarDetalheVendaDashboard(raw: unknown): VendaDetalheProdutos {
+  if (!raw || typeof raw !== 'object') return null
+  const rec = raw as Record<string, unknown>
+  const lancadosRaw = Array.isArray(rec.produtosLancados) ? rec.produtosLancados : []
+  const pagamentosRaw = Array.isArray(rec.pagamentos) ? rec.pagamentos : []
+
+  return {
+    id: textoOpcional(rec.id),
+    valorFinal: typeof rec.valorFinal === 'number' && Number.isFinite(rec.valorFinal) ? rec.valorFinal : undefined,
+    troco: typeof rec.troco === 'number' && Number.isFinite(rec.troco) ? rec.troco : undefined,
+    status: textoOpcional(rec.status),
+    dataFinalizacao: textoOpcional(rec.dataFinalizacao),
+    dataCancelamento:
+      rec.dataCancelamento == null
+        ? (rec.dataCancelamento as null | undefined)
+        : textoOpcional(rec.dataCancelamento) ?? null,
+    abertoPorId: textoOpcional(rec.abertoPorId),
+    abertoPor: idDeAtor(rec.abertoPor),
+    usuarioPdv: idDeAtor(rec.usuarioPdv),
+    pagamentos: pagamentosRaw
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      .map(pagamento => ({
+        id: textoOpcional(pagamento.id),
+        valor: typeof pagamento.valor === 'number' ? pagamento.valor : undefined,
+        meioPagamentoId: textoOpcional(pagamento.meioPagamentoId),
+        cancelado: pagamento.cancelado === true,
+        canceladoPorId:
+          pagamento.canceladoPorId == null
+            ? (pagamento.canceladoPorId as null | undefined)
+            : textoOpcional(pagamento.canceladoPorId) ?? null,
+        dataCancelamento:
+          pagamento.dataCancelamento == null
+            ? (pagamento.dataCancelamento as null | undefined)
+            : textoOpcional(pagamento.dataCancelamento) ?? null,
+        isTefUsed: pagamento.isTefUsed === true,
+        isTefConfirmed: pagamento.isTefConfirmed === true,
+      })),
+    produtosLancados: lancadosRaw
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      .map(produto => {
+        const complementosRaw = Array.isArray(produto.complementos) ? produto.complementos : []
+        return {
+          produtoId: textoOpcional(produto.produtoId) ?? null,
+          quantidade: typeof produto.quantidade === 'number' ? produto.quantidade : undefined,
+          valorFinal: typeof produto.valorFinal === 'number' ? produto.valorFinal : undefined,
+          removido: produto.removido === true,
+          tipoItem: textoOpcional(produto.tipoItem),
+          nomeProduto: textoOpcional(produto.nomeProduto),
+          complementos: complementosRaw
+            .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+            .map(recortarComplemento),
+        }
+      }),
+  }
+}
+
+/**
+ * Lista todos os IDs de vendas FINALIZADAS no período (paginação interna, cache compartilhado).
  */
 export async function listarIdsVendasFinalizadasNoPeriodo(args: {
   apiClient: ApiClient
   headers: Record<string, string>
   paramsComIntervalo: URLSearchParams
+  empresaId: string
 }): Promise<string[]> {
-  const { apiClient, headers, paramsComIntervalo } = args
-  const params = new URLSearchParams(paramsComIntervalo.toString())
-  params.append('status', 'FINALIZADA')
-
-  const limitPerPage = 100
-  const maxPagesSemTotal = 400
-  const vendaIds = new Set<string>()
-  let page = 0
-  let totalPages: number | null = null
-
-  while (totalPages == null ? page < maxPagesSemTotal : page < totalPages) {
-    const pageParams = new URLSearchParams(params.toString())
-    pageParams.append('limit', limitPerPage.toString())
-    pageParams.append('offset', String(page * limitPerPage))
-
-    const vendasResponse = await apiClient.request<{
-      items?: Array<{ id: string }>
-      count?: number
-      total?: number
-      totalCount?: number
-    }>(`/api/v1/operacao-pdv/vendas?${pageParams.toString()}`, { method: 'GET', headers })
-
-    const items = vendasResponse.data?.items || []
-    if (items.length === 0) break
-
-    items.forEach(v => {
-      if (v.id) vendaIds.add(v.id)
-    })
-
-    if (page === 0) {
-      const data = vendasResponse.data || {}
-      const totalCount =
-        (typeof data.count === 'number' && Number.isFinite(data.count) ? data.count : null) ??
-        (typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null) ??
-        (typeof data.totalCount === 'number' && Number.isFinite(data.totalCount) ? data.totalCount : null)
-
-      if (typeof totalCount === 'number' && totalCount > 0) {
-        totalPages = Math.ceil(totalCount / limitPerPage)
-      }
-    }
-
-    if (items.length < limitPerPage) break
-    page++
-  }
-
-  return Array.from(vendaIds)
+  const lista = await obterListaVendasPdvPeriodo({
+    apiClient: args.apiClient,
+    headers: args.headers,
+    empresaId: args.empresaId,
+    status: 'FINALIZADA',
+    inicioIso: args.paramsComIntervalo.get('dataFinalizacaoInicial') ?? '',
+    fimIso: args.paramsComIntervalo.get('dataFinalizacaoFinal') ?? '',
+  })
+  return lista.map(item => item.id)
 }
 
 export async function buscarDetalhesVendasComProdutosLancados(args: {
@@ -152,25 +222,29 @@ export async function buscarDetalhesVendasComProdutosLancados(args: {
   vendaIds: string[]
   concurrency?: number
 }): Promise<VendaDetalheProdutos[]> {
-  const { apiClient, headers, vendaIds, concurrency = 20 } = args
+  const { apiClient, headers, vendaIds, concurrency = HTTP_CONCORRENCIA_PADRAO } = args
   if (vendaIds.length === 0) return []
 
-  return fetchWithConcurrency(vendaIds, concurrency, async vendaId => {
+  const detalhes = await mapearComLimite(vendaIds, async vendaId => {
     try {
-      const resp = await apiClient.request<VendaDetalheProdutos>(
-        `/api/v1/operacao-pdv/vendas/${vendaId}`,
-        { method: 'GET', headers }
+      const resp = await comRetry429(() =>
+        apiClient.request<unknown>(`/api/v1/operacao-pdv/vendas/${vendaId}`, {
+          method: 'GET',
+          headers,
+        })
       )
-      return resp.data
+      return recortarDetalheVendaDashboard(resp.data)
     } catch {
       return null
     }
-  })
+  }, concurrency)
+
+  return detalhes.filter((item): item is VendaDetalheProdutos => item != null)
 }
 
-/** Agrega quantidade e valor por produtoId; ignora itens removidos. */
+/** Agrega quantidade e valor por produtoId; ignora itens removidos. Nome vem do lançamento. */
 export function agregarProdutosLancadosPorProdutoId(detalhes: VendaDetalheProdutos[]): AgregacaoPorProdutoId {
-  const aggregationByProdutoId = new Map<string, { quantidade: number; valorTotal: number }>()
+  const aggregationByProdutoId: AgregacaoPorProdutoId = new Map()
 
   for (const venda of detalhes) {
     if (!venda?.produtosLancados) continue
@@ -180,11 +254,15 @@ export function agregarProdutosLancadosPorProdutoId(detalhes: VendaDetalheProdut
       const existing = aggregationByProdutoId.get(p.produtoId)
       const quantidade = typeof p.quantidade === 'number' ? p.quantidade : 0
       const valorTotal = typeof p.valorFinal === 'number' ? p.valorFinal : 0
+      const nome = nomeDoLancado(p)
       if (existing) {
         existing.quantidade += quantidade
         existing.valorTotal += valorTotal
+        if (existing.nome === 'Produto Desconhecido' && nome !== 'Produto Desconhecido') {
+          existing.nome = nome
+        }
       } else {
-        aggregationByProdutoId.set(p.produtoId, { quantidade, valorTotal })
+        aggregationByProdutoId.set(p.produtoId, { quantidade, valorTotal, nome })
       }
     }
   }
@@ -247,21 +325,23 @@ export async function buscarCardapioMiniPorProdutoIds(args: {
   produtoIds: string[]
   concurrency?: number
 }): Promise<Map<string, CardapioProdutoMini>> {
-  const { apiClient, headers, produtoIds, concurrency = 20 } = args
+  const { apiClient, headers, produtoIds, concurrency = HTTP_CONCORRENCIA_PADRAO } = args
   const cache =
     globalThis.__jiffyProdutoCardapioMiniCache ??
     (globalThis.__jiffyProdutoCardapioMiniCache = new Map<string, CardapioProdutoMini>())
 
   const result = new Map<string, CardapioProdutoMini>()
 
-  const snapshots = await fetchWithConcurrency(produtoIds, concurrency, async produtoId => {
+  const snapshots = await mapearComLimite(produtoIds, async produtoId => {
     const cached = cache.get(produtoId)
     if (cached) return { produtoId, mini: cached }
     try {
-      const resp = await apiClient.request<unknown>(`/api/v1/cardapio/produtos/${produtoId}`, {
-        method: 'GET',
-        headers,
-      })
+      const resp = await comRetry429(() =>
+        apiClient.request<unknown>(`/api/v1/cardapio/produtos/${produtoId}`, {
+          method: 'GET',
+          headers,
+        })
+      )
       const mini = parseCardapioMini(resp.data)
       cache.set(produtoId, mini)
       return { produtoId, mini }
@@ -270,7 +350,7 @@ export async function buscarCardapioMiniPorProdutoIds(args: {
       cache.set(produtoId, mini)
       return { produtoId, mini }
     }
-  })
+  }, concurrency)
 
   snapshots.forEach(({ produtoId, mini }) => {
     result.set(produtoId, mini)

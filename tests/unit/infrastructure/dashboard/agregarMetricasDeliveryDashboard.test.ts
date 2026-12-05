@@ -3,7 +3,15 @@ import {
   acrescentarCobrancasDeliveryAoAgregado,
   agregarMetricasDeliveryDashboard,
   overlayMetricasPdvComDelivery,
+  totalCanceladoDasMetricasPdv,
 } from '@/src/infrastructure/dashboard/agregarMetricasDeliveryDashboard'
+
+describe('totalCanceladoDasMetricasPdv', () => {
+  it('usa o totalFaturado da listagem CANCELADA sem paginar itens', () => {
+    expect(totalCanceladoDasMetricasPdv({ totalFaturado: 87.5 })).toBe(87.5)
+    expect(totalCanceladoDasMetricasPdv(undefined)).toBe(0)
+  })
+})
 
 describe('agregarMetricasDeliveryDashboard', () => {
   it('soma finalizados e cancelados sem misturar valores', () => {

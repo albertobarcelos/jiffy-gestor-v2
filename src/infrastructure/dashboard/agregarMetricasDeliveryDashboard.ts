@@ -17,6 +17,12 @@ export type PedidoDeliveryDashboardLike = {
   }>
 }
 
+/** Valor cancelado PDV: `metricas.totalFaturado` do GET filtrado em CANCELADA. */
+export function totalCanceladoDasMetricasPdv(metricas: { totalFaturado?: number } | undefined): number {
+  const valor = metricas?.totalFaturado
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor : 0
+}
+
 export type MetricasDeliveryDashboard = {
   totalFaturado: number
   countFinalizadas: number
