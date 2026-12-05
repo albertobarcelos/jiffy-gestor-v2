@@ -10,14 +10,16 @@ import {
   listarAreasEntregaDelivery,
   patchAreaEntregaDelivery,
 } from '@/src/infrastructure/api/deliveryConfigApi'
-import { salvarAreasCoberturaUseCase } from '@/src/infrastructure/composition/coberturaUseCases'
+import { salvarCoberturaAreasUseCase } from '@/src/infrastructure/composition/coberturaUseCases'
 import type {
   AreaEntregaDTO,
   CreateAreaEntregaInput,
   UpdateAreaEntregaInput,
 } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
-import type { ResultadoSalvarAreasCobertura } from '@/src/application/errors/SalvarAreasCoberturaParcialError'
-import type { SalvarAreasCoberturaInput } from '@/src/application/use-cases/cobertura/SalvarAreasCoberturaUseCase'
+import type {
+  ResultadoSalvarCoberturaAreas,
+  SalvarCoberturaAreasInput,
+} from '@/src/application/use-cases/cobertura/SalvarCoberturaAreasUseCase'
 import {
   normalizarAreaEntregaResposta,
   normalizarListaAreasEntrega,
@@ -85,11 +87,11 @@ export function useAtualizarAreaEntregaDelivery() {
 }
 
 /** Salvar do painel: POST em série + PATCH com teto 4. Uma invalidação no fim. */
-export function useSalvarAreasCobertura() {
+export function useSalvarCoberturaAreas() {
   const invalidate = useInvalidateTenantQueries()
 
-  return useSecureTenantMutation<ResultadoSalvarAreasCobertura, SalvarAreasCoberturaInput>(
-    async ({ token }, input) => salvarAreasCoberturaUseCase.execute(token, input),
+  return useSecureTenantMutation<ResultadoSalvarCoberturaAreas, SalvarCoberturaAreasInput>(
+    async ({ token }, input) => salvarCoberturaAreasUseCase.execute(token, input),
     {
       onSettled: async () => {
         await invalidate(AREAS_ENTREGA_DELIVERY_QUERY_KEY)

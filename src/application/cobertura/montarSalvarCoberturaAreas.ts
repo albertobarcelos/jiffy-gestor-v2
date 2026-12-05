@@ -14,7 +14,7 @@ import {
 } from '@/src/shared/types/geoJsonPolygon'
 
 /** Área desenhada ainda não persistida — nome, taxa e prazo entram no Salvar do painel. */
-export type AreaRascunhoCriacaoCobertura = {
+export type AreaCoberturaRascunho = {
   id: string
   paths: LatLngLiteral[]
   /** Origem do desenho. Círculo vira Polygon desta área — não vai para raios-entrega. */
@@ -26,12 +26,12 @@ export type AreaRascunhoCriacaoCobertura = {
   ativo: boolean
 }
 
-export type PatchAreaCobertura = {
+export type AreaCoberturaPatch = {
   id: string
   input: UpdateAreaEntregaInput
 }
 
-export type GeometriaCriacaoArea = {
+export type AreaCoberturaCriacao = {
   id: string
   area: GeoJsonPolygon
   nome: string
@@ -40,23 +40,23 @@ export type GeometriaCriacaoArea = {
   ativo: boolean
 }
 
-export type ResultadoMontagemAreasCobertura =
-  | { ok: true; patches: PatchAreaCobertura[]; criacoes: GeometriaCriacaoArea[] }
+export type ResultadoMontagemCoberturaAreas =
+  | { ok: true; patches: AreaCoberturaPatch[]; criacoes: AreaCoberturaCriacao[] }
   | { ok: false; erro: string }
 
 /**
  * Monta patches de atualização + geometrias de criação a partir dos rascunhos do painel.
  * Puro: validação de nome/taxa/prazo/geometria sem efeitos colaterais.
  */
-export function montarSalvarAreasCobertura(params: {
+export function montarSalvarCoberturaAreas(params: {
   areas: AreaEntregaDTO[]
   taxasAreaDraft: Record<string, string>
   prazosAreaDraft: Record<string, string>
   ativosAreaDraft: Record<string, boolean>
   nomesAreaDraft: Record<string, string>
   geometriasAreaDraft: Record<string, LatLngLiteral[]>
-  areasCriacaoDraft: AreaRascunhoCriacaoCobertura[]
-}): ResultadoMontagemAreasCobertura {
+  areasCriacaoDraft: AreaCoberturaRascunho[]
+}): ResultadoMontagemCoberturaAreas {
   const {
     areas,
     taxasAreaDraft,
@@ -67,7 +67,7 @@ export function montarSalvarAreasCobertura(params: {
     areasCriacaoDraft,
   } = params
 
-  const patches: PatchAreaCobertura[] = []
+  const patches: AreaCoberturaPatch[] = []
   for (const area of areas) {
     const input: UpdateAreaEntregaInput = {}
     const brutoNome = nomesAreaDraft[area.id]
@@ -131,13 +131,13 @@ export function montarSalvarAreasCobertura(params: {
     }
   }
 
-  const criacoes: GeometriaCriacaoArea[] = []
-  for (const draft of areasCriacaoDraft) {
-    const nome = draft.nome.trim()
+  const criacoes: AreaCoberturaCriacao[] = []
+  for (const rascunho of areasCriacaoDraft) {
+    const nome = rascunho.nome.trim()
     if (!nome) {
       return { ok: false, erro: 'Informe o nome da área nova.' }
     }
-    const brutoTaxa = draft.valorTaxa.trim()
+    const brutoTaxa = rascunho.valorTaxa.trim()
     if (!brutoTaxa) {
       return { ok: false, erro: `Informe a taxa de ${nome}.` }
     }
@@ -145,7 +145,7 @@ export function montarSalvarAreasCobertura(params: {
     if (valorTaxa === null) {
       return { ok: false, erro: `Taxa inválida em ${nome}.` }
     }
-    const brutoPrazo = draft.tempoEntrega.trim()
+    const brutoPrazo = rascunho.tempoEntrega.trim()
     const tempoEntregaInMinutes = parsePrazoDraftCobertura(brutoPrazo)
     if (!brutoPrazo || tempoEntregaInMinutes === null) {
       return {
@@ -155,12 +155,12 @@ export function montarSalvarAreasCobertura(params: {
     }
     try {
       criacoes.push({
-        id: draft.id,
+        id: rascunho.id,
         nome,
         valorTaxa,
         tempoEntregaInMinutes,
-        ativo: draft.ativo,
-        area: latLngPathsToGeoJsonPolygon(draft.paths),
+        ativo: rascunho.ativo,
+        area: latLngPathsToGeoJsonPolygon(rascunho.paths),
       })
     } catch (error) {
       return {
@@ -174,16 +174,16 @@ export function montarSalvarAreasCobertura(params: {
 }
 
 /** Remove um rascunho de criação já persistido (idempotência do Salvar lote). */
-export function removerDraftCriacaoPorId(
-  drafts: AreaRascunhoCriacaoCobertura[],
+export function removerRascunhoCriacaoPorId(
+  rascunhos: AreaCoberturaRascunho[],
   id: string
-): AreaRascunhoCriacaoCobertura[] {
-  return drafts.filter(draft => draft.id !== id)
+): AreaCoberturaRascunho[] {
+  return rascunhos.filter(rascunho => rascunho.id !== id)
 }
 
-export function mensagemSucessoSalvarAreasCobertura(params: {
+export function mensagemSucessoSalvarCoberturaAreas(params: {
   criadas: number
-  patches: PatchAreaCobertura[]
+  patches: AreaCoberturaPatch[]
 }): string {
   const { criadas, patches } = params
   const mudouGeometria = patches.some(p => p.input.area !== undefined)

@@ -83,7 +83,7 @@ import { CampoPrazoInline } from '@/src/presentation/components/features/configu
 import { CampoTaxaInline } from '@/src/presentation/components/features/configuracoes/CampoTaxaInline'
 import { CoberturaAreasListaPainel } from '@/src/presentation/components/features/configuracoes/CoberturaAreasListaPainel'
 import { CoberturaBotaoSalvarTaxasLote } from '@/src/presentation/components/features/configuracoes/CoberturaBotaoSalvarTaxasLote'
-import { CoberturaDialogExclusaoArea } from '@/src/presentation/components/features/configuracoes/CoberturaDialogExclusaoArea'
+import { CoberturaDialogDesativacaoArea } from '@/src/presentation/components/features/configuracoes/CoberturaDialogDesativacaoArea'
 import { CoberturaTrocaAbaDialog } from '@/src/presentation/components/features/configuracoes/CoberturaTrocaAbaDialog'
 import { CoberturaTaxasManuaisPainel } from '@/src/presentation/components/features/configuracoes/CoberturaTaxasManuaisPainel'
 import {
@@ -677,7 +677,7 @@ export function CoberturaDeliveryTab() {
     try {
       if (saidaPendente === 'reload') {
         if (areasPainel.areasPainelPendentes) {
-          const okAreas = await areasPainel.handleSalvarTaxasAreasLote()
+          const okAreas = await areasPainel.handleSalvarCoberturaAreas()
           if (!okAreas) return
         }
         if (taxasPrazosPendentes) {
@@ -689,7 +689,7 @@ export function CoberturaDeliveryTab() {
       }
       const ok =
         painelAba === 'areas'
-          ? await areasPainel.handleSalvarTaxasAreasLote()
+          ? await areasPainel.handleSalvarCoberturaAreas()
           : painelAba === 'raios'
             ? await handleSalvarTaxasLote()
             : true
@@ -978,7 +978,7 @@ export function CoberturaDeliveryTab() {
                     onFormaAreaAlterada={areasPainel.handleFormaAreaAlterada}
                     onAreaArrastada={areasPainel.handleAreaArrastada}
                     onAreaRascunhoArrastada={areasPainel.handleAreaRascunhoArrastada}
-                    onApagarArea={areasPainel.handleApagarAreaNoMapa}
+                    onDesativarArea={areasPainel.handleDesativarAreaNoMapa}
                     onApagarAreaRascunho={areasPainel.handleApagarAreaRascunho}
                     pinRascunho={pinRascunho}
                     pinSnapEpoch={pinSnapEpoch}
@@ -1282,9 +1282,9 @@ export function CoberturaDeliveryTab() {
                 onTaxaRascunhoChange={areasPainel.handleTaxaRascunhoChange}
                 onPrazoRascunhoChange={areasPainel.handlePrazoRascunhoChange}
                 onAtivoRascunhoChange={areasPainel.handleAtivoRascunhoChange}
-                onExcluirRascunho={areasPainel.handleApagarAreaRascunho}
-                onExcluir={areasPainel.setAreaExcluindo}
-                onSalvarLote={() => void areasPainel.handleSalvarTaxasAreasLote()}
+                onApagarRascunho={areasPainel.handleApagarAreaRascunho}
+                onDesativar={areasPainel.setAreaDesativando}
+                onSalvarLote={() => void areasPainel.handleSalvarCoberturaAreas()}
                 onDestacar={destacarNaLista}
               />
             ) : (
@@ -1459,11 +1459,11 @@ export function CoberturaDeliveryTab() {
         </div>
       </div>
 
-      <CoberturaDialogExclusaoArea
-        area={areasPainel.areaExcluindo}
-        excluindo={areasPainel.excluindoArea}
-        onCancelar={() => areasPainel.setAreaExcluindo(null)}
-        onConfirmar={() => void areasPainel.handleConfirmarExclusaoArea()}
+      <CoberturaDialogDesativacaoArea
+        area={areasPainel.areaDesativando}
+        desativando={areasPainel.desativandoArea}
+        onCancelar={() => areasPainel.setAreaDesativando(null)}
+        onConfirmar={() => void areasPainel.handleConfirmarDesativacaoArea()}
       />
       <CoberturaTrocaAbaDialog
         aberto={saidaPendente != null}

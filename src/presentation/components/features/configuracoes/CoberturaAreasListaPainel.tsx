@@ -2,7 +2,7 @@
 
 import { MdDeleteOutline } from 'react-icons/md'
 import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
-import type { AreaRascunhoCriacaoCobertura } from '@/src/application/cobertura/montarSalvarAreasCobertura'
+import type { AreaCoberturaRascunho } from '@/src/application/cobertura/montarSalvarCoberturaAreas'
 import { CampoPrazoInline } from '@/src/presentation/components/features/configuracoes/CampoPrazoInline'
 import { CampoTaxaInline } from '@/src/presentation/components/features/configuracoes/CampoTaxaInline'
 import { CoberturaBotaoSalvarTaxasLote } from '@/src/presentation/components/features/configuracoes/CoberturaBotaoSalvarTaxasLote'
@@ -13,7 +13,7 @@ import type { DestaqueCobertura } from '@/src/shared/utils/coberturaMapaDestaque
 
 export type CoberturaAreasListaPainelProps = {
   areas: AreaEntregaDTO[]
-  rascunhos: AreaRascunhoCriacaoCobertura[]
+  rascunhos: AreaCoberturaRascunho[]
   carregando: boolean
   salvando: boolean
   salvandoLote: boolean
@@ -33,8 +33,8 @@ export type CoberturaAreasListaPainelProps = {
   onTaxaRascunhoChange: (id: string, valorTaxa: string) => void
   onPrazoRascunhoChange: (id: string, tempoEntrega: string) => void
   onAtivoRascunhoChange: (id: string, ativo: boolean) => void
-  onExcluirRascunho: (id: string) => void
-  onExcluir: (area: AreaEntregaDTO) => void
+  onApagarRascunho: (id: string) => void
+  onDesativar: (area: AreaEntregaDTO) => void
   onSalvarLote: () => void
   onDestacar: (destaque: DestaqueCobertura | null) => void
 }
@@ -61,8 +61,8 @@ export function CoberturaAreasListaPainel({
   onTaxaRascunhoChange,
   onPrazoRascunhoChange,
   onAtivoRascunhoChange,
-  onExcluirRascunho,
-  onExcluir,
+  onApagarRascunho,
+  onDesativar,
   onSalvarLote,
   onDestacar,
 }: CoberturaAreasListaPainelProps) {
@@ -130,7 +130,7 @@ export function CoberturaAreasListaPainel({
                     <div className="flex justify-end">
                       <button
                         type="button"
-                        onClick={() => onExcluirRascunho(rascunho.id)}
+                        onClick={() => onApagarRascunho(rascunho.id)}
                         disabled={salvando}
                         className="rounded-lg p-1.5 text-secondary-text hover:bg-red-50 hover:text-red-600"
                         aria-label="Descartar área nova"
@@ -181,7 +181,7 @@ export function CoberturaAreasListaPainel({
                     <div className="flex justify-end">
                       <button
                         type="button"
-                        onClick={() => onExcluir(area)}
+                        onClick={() => onDesativar(area)}
                         disabled={salvando}
                         className="rounded-lg p-1.5 text-secondary-text hover:bg-red-50 hover:text-red-600"
                         aria-label="Desativar área"

@@ -20,7 +20,7 @@ import {
   MdZoomOut,
 } from 'react-icons/md'
 import type { AreaEntregaDTO, RaioEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
-import type { AreaRascunhoCriacaoCobertura } from '@/src/application/cobertura/montarSalvarAreasCobertura'
+import type { AreaCoberturaRascunho } from '@/src/application/cobertura/montarSalvarCoberturaAreas'
 import {
   geoJsonPointFromLatLng,
   latLngFromGeoJsonPoint,
@@ -78,7 +78,7 @@ export type EstadoDesenhoCobertura = {
   podeConcluir: boolean
 }
 
-export type { AreaRascunhoCriacaoCobertura }
+export type { AreaCoberturaRascunho }
 
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' }
 const FALLBACK_CENTER = { lat: -12.6819, lng: -56.9211 }
@@ -111,7 +111,7 @@ function MapFitCobertura({
   centro: LatLng | null
   raios: Array<{ distanciaMaximaEmMetros: number }>
   areas: AreaEntregaDTO[]
-  areasRascunhoCriacao: AreaRascunhoCriacaoCobertura[]
+  areasRascunhoCriacao: AreaCoberturaRascunho[]
   congelarVisao: boolean
 }) {
   const map = useGoogleMap()
@@ -363,7 +363,7 @@ function MapAreasPoligonos({
   onSelecionarArea,
   onFormaAlterada,
   onAreaArrastada,
-  onApagarArea,
+  onDesativarArea,
   onHoverArea,
   onHoverFim,
 }: {
@@ -381,7 +381,7 @@ function MapAreasPoligonos({
   onSelecionarArea?: (areaId: string) => void
   onFormaAlterada?: (areaId: string, paths: LatLngLiteral[]) => void
   onAreaArrastada?: (areaId: string, paths: LatLngLiteral[]) => void
-  onApagarArea?: (areaId: string) => void
+  onDesativarArea?: (areaId: string) => void
   onHoverArea?: (areaId: string) => void
   onHoverFim?: () => void
 }) {
@@ -389,13 +389,13 @@ function MapAreasPoligonos({
   const onSelecionarRef = useRef(onSelecionarArea)
   const onFormaAlteradaRef = useRef(onFormaAlterada)
   const onAreaArrastadaRef = useRef(onAreaArrastada)
-  const onApagarAreaRef = useRef(onApagarArea)
+  const onDesativarAreaRef = useRef(onDesativarArea)
   const onHoverAreaRef = useRef(onHoverArea)
   const onHoverFimRef = useRef(onHoverFim)
   onSelecionarRef.current = onSelecionarArea
   onFormaAlteradaRef.current = onFormaAlterada
   onAreaArrastadaRef.current = onAreaArrastada
-  onApagarAreaRef.current = onApagarArea
+  onDesativarAreaRef.current = onDesativarArea
   onHoverAreaRef.current = onHoverArea
   onHoverFimRef.current = onHoverFim
 
@@ -522,7 +522,7 @@ function MapAreasPoligonos({
           listeners.push(
             polygon.addListener('click', (event: google.maps.MapMouseEvent) => {
               event.stop?.()
-              onApagarAreaRef.current?.(area.id)
+              onDesativarAreaRef.current?.(area.id)
             })
           )
         } else if (selecaoHabilitada && !editando) {
@@ -641,7 +641,7 @@ function MapAreasRascunhoCriacao({
   onAreaRascunhoArrastada,
   onApagarAreaRascunho,
 }: {
-  areasRascunho: AreaRascunhoCriacaoCobertura[]
+  areasRascunho: AreaCoberturaRascunho[]
   arrasteHabilitado: boolean
   apagarHabilitado: boolean
   onAreaRascunhoArrastada?: (id: string, paths: LatLngLiteral[]) => void
@@ -982,7 +982,7 @@ type CoberturaDeliveryMapProps = {
   raios: RaioEntregaDTO[]
   areas: AreaEntregaDTO[]
   ferramenta?: FerramentaCobertura
-  areasRascunhoCriacao?: AreaRascunhoCriacaoCobertura[]
+  areasRascunhoCriacao?: AreaCoberturaRascunho[]
   areaDestacadaId?: string | null
   raioDestacadoId?: string | null
   destacarTodasAreas?: boolean
@@ -999,7 +999,7 @@ type CoberturaDeliveryMapProps = {
   onFormaAreaAlterada?: (areaId: string, paths: LatLngLiteral[]) => void
   onAreaArrastada?: (areaId: string, paths: LatLngLiteral[]) => void
   onAreaRascunhoArrastada?: (id: string, paths: LatLngLiteral[]) => void
-  onApagarArea?: (areaId: string) => void
+  onDesativarArea?: (areaId: string) => void
   onApagarAreaRascunho?: (id: string) => void
   pinRascunho?: GeoJsonPoint | null
   pinSnapEpoch?: number
@@ -1041,7 +1041,7 @@ export function CoberturaDeliveryMap({
   onFormaAreaAlterada,
   onAreaArrastada,
   onAreaRascunhoArrastada,
-  onApagarArea,
+  onDesativarArea,
   onApagarAreaRascunho,
   pinRascunho = null,
   pinSnapEpoch = 0,
@@ -1457,7 +1457,7 @@ export function CoberturaDeliveryMap({
           onSelecionarArea={onSelecionarAreaParaEditar}
           onFormaAlterada={onFormaAreaAlterada}
           onAreaArrastada={onAreaArrastada}
-          onApagarArea={onApagarArea}
+          onDesativarArea={onDesativarArea}
           onHoverArea={onHoverArea}
           onHoverFim={onHoverFim}
         />

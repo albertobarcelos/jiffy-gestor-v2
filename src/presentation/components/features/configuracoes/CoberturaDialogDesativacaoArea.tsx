@@ -9,14 +9,14 @@ import {
   DialogTitle,
 } from '@/src/presentation/components/ui/dialog'
 
-export function CoberturaDialogExclusaoArea({
+export function CoberturaDialogDesativacaoArea({
   area,
-  excluindo,
+  desativando,
   onCancelar,
   onConfirmar,
 }: {
   area: AreaEntregaDTO | null
-  excluindo: boolean
+  desativando: boolean
   onCancelar: () => void
   onConfirmar: () => void
 }) {
@@ -38,7 +38,7 @@ export function CoberturaDialogExclusaoArea({
           <button
             type="button"
             onClick={onCancelar}
-            disabled={excluindo}
+            disabled={desativando}
             className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-secondary-text"
           >
             Cancelar
@@ -46,10 +46,10 @@ export function CoberturaDialogExclusaoArea({
           <button
             type="button"
             onClick={onConfirmar}
-            disabled={excluindo}
+            disabled={desativando}
             className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
           >
-            {excluindo ? 'Desativando…' : 'Desativar'}
+            {desativando ? 'Desativando…' : 'Desativar'}
           </button>
         </DialogFooter>
       </DialogContent>

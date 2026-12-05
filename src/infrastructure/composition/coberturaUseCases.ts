@@ -1,6 +1,6 @@
-import { SalvarAreasCoberturaUseCase } from '@/src/application/use-cases/cobertura/SalvarAreasCoberturaUseCase'
+import { SalvarCoberturaAreasUseCase } from '@/src/application/use-cases/cobertura/SalvarCoberturaAreasUseCase'
 import { areaEntregaBffRepository } from '@/src/infrastructure/api/repositories/AreaEntregaBffRepository'
 
-export const salvarAreasCoberturaUseCase = new SalvarAreasCoberturaUseCase(
+export const salvarCoberturaAreasUseCase = new SalvarCoberturaAreasUseCase(
   areaEntregaBffRepository
 )

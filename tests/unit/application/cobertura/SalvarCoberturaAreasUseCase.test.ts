@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { GeometriaCriacaoArea } from '@/src/application/cobertura/montarSalvarAreasCobertura'
-import { isSalvarAreasCoberturaParcial } from '@/src/application/errors/SalvarAreasCoberturaParcialError'
+import type { AreaCoberturaCriacao } from '@/src/application/cobertura/montarSalvarCoberturaAreas'
+import { isSalvarCoberturaAreasParcial } from '@/src/application/errors/SalvarCoberturaAreasParcialError'
 import type { IAreaEntregaGateway } from '@/src/application/ports/IAreaEntregaGateway'
 import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
 import {
   COBERTURA_PATCH_CONCORRENCIA,
-  SalvarAreasCoberturaUseCase,
-} from '@/src/application/use-cases/cobertura/SalvarAreasCoberturaUseCase'
+  SalvarCoberturaAreasUseCase,
+} from '@/src/application/use-cases/cobertura/SalvarCoberturaAreasUseCase'
 
 const areaFake: AreaEntregaDTO = {
   id: 'nova',
@@ -19,7 +19,7 @@ const areaFake: AreaEntregaDTO = {
   dataAtualizacao: '2026-01-01T00:00:00.000Z',
 }
 
-const criacao: GeometriaCriacaoArea = {
+const criacao: AreaCoberturaCriacao = {
   id: 'r1',
   nome: 'Norte',
   valorTaxa: 8,
@@ -36,7 +36,7 @@ function gatewayFake(overrides: Partial<IAreaEntregaGateway> = {}): IAreaEntrega
   }
 }
 
-describe('SalvarAreasCoberturaUseCase', () => {
+describe('SalvarCoberturaAreasUseCase', () => {
   it('cria em série e faz PATCH com teto de 4', async () => {
     let criaEmVoo = 0
     let criaPico = 0
@@ -60,7 +60,7 @@ describe('SalvarAreasCoberturaUseCase', () => {
       }),
     })
 
-    const useCase = new SalvarAreasCoberturaUseCase(gateway)
+    const useCase = new SalvarCoberturaAreasUseCase(gateway)
     const resultado = await useCase.execute('token', {
       criacoes: [criacao, { ...criacao, id: 'r2' }],
       patches: Array.from({ length: 8 }, (_, index) => ({
@@ -85,7 +85,7 @@ describe('SalvarAreasCoberturaUseCase', () => {
         .mockResolvedValueOnce(areaFake)
         .mockRejectedValueOnce(new Error('Área sobrepõe outra')),
     })
-    const useCase = new SalvarAreasCoberturaUseCase(gateway)
+    const useCase = new SalvarCoberturaAreasUseCase(gateway)
 
     try {
       await useCase.execute('token', {
@@ -94,8 +94,8 @@ describe('SalvarAreasCoberturaUseCase', () => {
       })
       expect.unreachable('deveria falhar na segunda criação')
     } catch (error) {
-      expect(isSalvarAreasCoberturaParcial(error)).toBe(true)
-      if (!isSalvarAreasCoberturaParcial(error)) return
+      expect(isSalvarCoberturaAreasParcial(error)).toBe(true)
+      if (!isSalvarCoberturaAreasParcial(error)) return
       expect(error.criadasIds).toEqual(['r1'])
       expect(error.patchesTotal).toBe(1)
       expect(error.message).toMatch(/sobrepõe/)
