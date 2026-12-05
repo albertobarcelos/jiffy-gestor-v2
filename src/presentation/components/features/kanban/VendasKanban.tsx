@@ -54,9 +54,7 @@ export function VendasKanban() {
         />
       ) : null}
       <KanbanModaisRenderer {...modaisProps} />
-      {isModoDelivery && toolbarProps.superficie !== 'fredy' ? (
-        <AvisoCanalWhatsAppKanbanHost />
-      ) : null}
+      {isModoDelivery ? <AvisoCanalWhatsAppKanbanHost /> : null}
     </div>
   )
 }

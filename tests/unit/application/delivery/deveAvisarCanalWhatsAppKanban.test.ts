@@ -44,7 +44,7 @@ describe('deveAvisarCanalWhatsAppKanban', () => {
     expect(deveAvisarCanalWhatsAppKanban({ ...base, consultaOk: false })).toBe(false)
   })
 
-  it('não avisa fora do quadro delivery nem em snooze', () => {
+  it('não avisa fora do quadro delivery (balcão) nem em snooze', () => {
     expect(deveAvisarCanalWhatsAppKanban({ ...base, quadroDelivery: false })).toBe(false)
     expect(deveAvisarCanalWhatsAppKanban({ ...base, snoozeAtivo: true })).toBe(false)
   })

@@ -5,7 +5,7 @@ import { NotificacoesWhatsAppDeliveryTab } from '@/src/presentation/components/f
 import { useAvisoCanalWhatsAppKanban } from '@/src/presentation/components/features/kanban/hooks/useAvisoCanalWhatsAppKanban'
 
 /**
- * Toast de aviso + painel do canal WhatsApp. Só monta no Kanban delivery do Gestor.
+ * Toast de aviso + painel do canal WhatsApp. Só monta no quadro delivery (Gestor e Fredy).
  */
 export function AvisoCanalWhatsAppKanbanHost() {
   const { painelConfigOpen, fecharPainelConfig } = useAvisoCanalWhatsAppKanban()

@@ -12,8 +12,8 @@ import {
 import { showToast } from '@/src/shared/utils/toast'
 
 /**
- * Aviso de canal WhatsApp ao entrar no Kanban delivery do Gestor.
- * Host só monta nesse quadro; a regra de “deve avisar” fica na application.
+ * Aviso de canal WhatsApp no quadro delivery (Gestor e Fredy).
+ * A regra de “deve avisar” fica na application.
  */
 export function useAvisoCanalWhatsAppKanban() {
   const empresaId = useTenantEmpresaId()

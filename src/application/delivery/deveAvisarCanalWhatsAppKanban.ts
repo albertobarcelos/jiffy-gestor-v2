@@ -6,7 +6,7 @@ export type CanalWhatsAppAvisoResumo = {
 } | null
 
 /**
- * Aviso no Kanban só no quadro delivery do Gestor.
+ * Aviso no Kanban delivery (Gestor e Fredy).
  * Sem canal (404) ou desconectado: avisa. Conectando, falha de consulta e snooze: não.
  */
 export function deveAvisarCanalWhatsAppKanban(input: {
