@@ -23,6 +23,7 @@ import {
   PublicDeliveryApiError,
 } from '@/src/application/errors/publicDeliveryErrors'
 import { normalizarSlugPublico } from '@/src/application/delivery-publico/normalizarSlugPublico'
+import { resolverSugestoesPecaTambem } from '@/src/application/delivery-publico/resolverSugestoesPecaTambem'
 
 export {
   CotacaoDesatualizadaPublicDeliveryError,
@@ -156,14 +157,19 @@ export async function fetchPecaTambemPublico(
     cache: 'no-store',
   })
   const body = await parseErrorBody(res)
-  if (!res.ok) {
+  const sugestoes = resolverSugestoesPecaTambem({
+    ok: res.ok,
+    status: res.status,
+    body,
+  })
+  if (!sugestoes.ok) {
     throw new PublicDeliveryApiError(
       parseErrorMessageFromBody(body, res.status),
       res.status,
       body
     )
   }
-  return body as GetPecaTambemPublicoResponseDTO
+  return { produtos: sugestoes.produtos }
 }
 
 export async function cotarPedidoPublico(

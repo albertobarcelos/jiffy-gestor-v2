@@ -35,13 +35,19 @@ export function usePecaTambemSugestoes(
         .split(',')
         .map(s => s.trim())
         .filter(Boolean)
-      const data = await fetchPecaTambemPublico(slugKey, {
-        grupoIds: ids,
-        excludeProdutoIds: excludes,
-      })
-      return data.produtos ?? []
+      try {
+        const data = await fetchPecaTambemPublico(slugKey, {
+          grupoIds: ids,
+          excludeProdutoIds: excludes,
+        })
+        return data.produtos ?? []
+      } catch {
+        // Carrossel opcional: 5xx/rede não bloqueia o checkout.
+        return []
+      }
     },
     enabled: Boolean(slug) && grupoIds.length > 0,
     staleTime: 30_000,
+    retry: false,
   })
 }
