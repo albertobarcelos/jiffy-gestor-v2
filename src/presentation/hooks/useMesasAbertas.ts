@@ -7,14 +7,15 @@ import type {
   UsuarioPdvResumoDTO,
 } from '@/src/application/dto/MesasAbertasDTO'
 import { METRICAS_MESAS_VAZIAS } from '@/src/application/mappers/MesasAbertasMapper'
+import { MESAS_ABERTAS_LIMITE_PAGINA } from '@/src/application/dto/MesasAbertasDTO'
 import {
   listarMesasAbertasUseCase,
-  listarUsuariosPdvMesasUseCase,
+  listarUsuariosPdvResumoUseCase,
 } from '@/src/infrastructure/composition/mesasAbertasUseCases'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { showToast } from '@/src/shared/utils/toast'
 
-const PAGE_SIZE = 100
+const PAGE_SIZE = MESAS_ABERTAS_LIMITE_PAGINA
 
 function dedupeMesas(items: MesaAbertaSummaryDTO[]): MesaAbertaSummaryDTO[] {
   return Array.from(new Map(items.map(v => [v.id, v] as const)).values())
@@ -43,7 +44,7 @@ export function useMesasAbertas() {
     const token = requireToken()
     if (!token) return
     try {
-      const usuarios = await listarUsuariosPdvMesasUseCase.execute(token)
+      const usuarios = await listarUsuariosPdvResumoUseCase.execute(token)
       setUsuariosPDV(usuarios)
     } catch (error) {
       console.error('Erro ao carregar usuários PDV:', error)

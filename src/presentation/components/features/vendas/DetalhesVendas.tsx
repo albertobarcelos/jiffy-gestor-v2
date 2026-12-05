@@ -48,7 +48,7 @@ interface DetalhesVendasProps {
   tabelaOrigem?: 'venda' | 'venda_gestor'
   tipoVendaLista?: string
   tipoEntregaLista?: 'entrega' | 'retirada' | null
-  numeroMesaLista?: number
+  numeroMesaLista?: string | number | null
 }
 
 const PANEL_MS_DETALHES = { enter: 420, exit: 380 } as const

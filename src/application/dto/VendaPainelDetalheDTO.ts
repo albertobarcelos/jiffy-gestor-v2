@@ -156,7 +156,7 @@ export interface VendaPainelDetalheDTO {
   id: string
   numeroVenda: number
   codigoVenda: string
-  numeroMesa?: number
+  numeroMesa?: string | number | null
   valorFinal: number
   tipoVenda: VendaPainelTipoVenda
   tipoEntrega?: 'entrega' | 'retirada' | null

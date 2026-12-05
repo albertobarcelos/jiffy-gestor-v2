@@ -1,6 +1,7 @@
-import type {
-  ListarMesasAbertasParams,
-  ListarMesasAbertasResultDTO,
+import {
+  MESAS_ABERTAS_LIMITE_PAGINA,
+  type ListarMesasAbertasParams,
+  type ListarMesasAbertasResultDTO,
 } from '@/src/application/dto/MesasAbertasDTO'
 import { METRICAS_MESAS_VAZIAS } from '@/src/application/mappers/MesasAbertasMapper'
 import type { IMesasAbertasReadRepository } from '@/src/domain/repositories/IMesasAbertasReadRepository'
@@ -14,7 +15,7 @@ export class ListarMesasAbertasUseCase {
 
   async execute(params: ListarMesasAbertasParams): Promise<ListarMesasAbertasResultDTO> {
     const page = Math.max(0, params.page)
-    const pageSize = Math.max(1, params.pageSize)
+    const pageSize = Math.min(MESAS_ABERTAS_LIMITE_PAGINA, Math.max(1, params.pageSize))
 
     const apiPage = await this.repo.listarMesasAbertas(
       {

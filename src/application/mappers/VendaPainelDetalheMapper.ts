@@ -454,6 +454,11 @@ export function mapVendaPainelDetalheFromApi(input: {
     id: String(dataRaw.id ?? ''),
     numeroVenda: Number(dataRaw.numeroVenda) || 0,
     codigoVenda: String(dataRaw.codigoVenda ?? ''),
+    numeroMesa: (() => {
+      if (dataRaw.numeroMesa == null || dataRaw.numeroMesa === '') return undefined
+      const texto = String(dataRaw.numeroMesa).trim()
+      return texto.length > 0 ? texto : undefined
+    })(),
     valorFinal: Number(dataRaw.valorFinal) || 0,
     tipoVenda: String(dataRaw.tipoVenda ?? ''),
     abertoPorId: String(dataRaw.abertoPorId ?? ''),

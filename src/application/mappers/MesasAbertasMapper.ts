@@ -31,6 +31,13 @@ function asBoolean(value: unknown): boolean | undefined {
   return undefined
 }
 
+/** `numeroMesa` na listagem é string nullable; aceita número legado. */
+export function numeroMesaDeApi(value: unknown): string | undefined {
+  if (value == null || value === '') return undefined
+  const texto = String(value).trim()
+  return texto.length > 0 ? texto : undefined
+}
+
 function mapTipoVenda(value: unknown): MesaAbertaTipoVenda {
   const raw = asString(value)?.toLowerCase()
   if (raw === 'balcao' || raw === 'mesa' || raw === 'gestor') return raw
@@ -48,7 +55,7 @@ export function mapMesaAbertaSummary(raw: unknown): MesaAbertaSummary | null {
     id,
     numeroVenda: asNumber(item.numeroVenda) ?? 0,
     codigoVenda: asString(item.codigoVenda) ?? '',
-    numeroMesa: asNumber(item.numeroMesa) ?? undefined,
+    numeroMesa: numeroMesaDeApi(item.numeroMesa),
     valorFinal: asNumber(item.valorFinal) ?? 0,
     tipoVenda: mapTipoVenda(item.tipoVenda),
     abertoPorId: asString(item.abertoPorId) ?? '',

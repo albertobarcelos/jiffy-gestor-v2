@@ -18,6 +18,7 @@ import {
   completarNomesAtoresPedidoDelivery,
   idUsuarioGestorConsultavel,
 } from '@/src/application/mappers/atorPedidoDelivery'
+import { mapearComLimite } from '@/src/application/shared/executarComLimite'
 import type { IVendaDetalheReadRepository } from '@/src/domain/repositories/IVendaDetalheReadRepository'
 
 type UnknownRecord = Record<string, unknown>
@@ -58,21 +59,28 @@ export class CarregarPainelDetalheVendaUseCase {
 
     const nomesEmbutidos = coletarNomesEmbutidos(dataRaw)
 
+    const todosIdsAtores = new Set<string>()
     const userIdsToFetch = new Set<string>()
-    if (venda.abertoPorId) userIdsToFetch.add(venda.abertoPorId)
-    if (venda.canceladoPorId) userIdsToFetch.add(venda.canceladoPorId)
-    if (venda.ultimoResponsavelId) userIdsToFetch.add(venda.ultimoResponsavelId)
+    const incluirUsuario = (id: string | undefined) => {
+      if (!id) return
+      todosIdsAtores.add(id)
+      if (nomesEmbutidos[id]) return
+      userIdsToFetch.add(id)
+    }
+    incluirUsuario(venda.abertoPorId)
+    incluirUsuario(venda.canceladoPorId)
+    incluirUsuario(venda.ultimoResponsavelId)
     venda.produtosLancados?.forEach(p => {
-      if (p.lancadoPorId) userIdsToFetch.add(p.lancadoPorId)
-      if (p.removidoPorId) userIdsToFetch.add(p.removidoPorId)
+      incluirUsuario(p.lancadoPorId)
+      incluirUsuario(p.removidoPorId)
     })
     venda.pagamentos?.forEach(p => {
-      if (p.realizadoPorId) userIdsToFetch.add(p.realizadoPorId)
-      if (p.canceladoPorId) userIdsToFetch.add(p.canceladoPorId)
+      incluirUsuario(p.realizadoPorId)
+      incluirUsuario(p.canceladoPorId)
     })
     venda.taxasLancadas?.forEach(t => {
-      if (t.lancadoPorId) userIdsToFetch.add(t.lancadoPorId)
-      if (t.removidoPorId) userIdsToFetch.add(t.removidoPorId)
+      incluirUsuario(t.lancadoPorId)
+      incluirUsuario(t.removidoPorId)
     })
 
     const meioIdsToFetch = new Set<string>()
@@ -83,17 +91,16 @@ export class CarregarPainelDetalheVendaUseCase {
     const terminalIdResumo = venda.resumoFiscal?.terminalId?.trim() || null
     const empresaIdResumo = venda.resumoFiscal?.empresaId?.trim() || null
 
+    const userIds = Array.from(userIdsToFetch)
+    const meioIds = Array.from(meioIdsToFetch)
+
     const [userNamesResolved, meioPagamentoResolved, clientePayload, terminalRf, empresaRf] =
       await Promise.all([
-        Promise.all(
-          Array.from(userIdsToFetch).map(id => this.resolveUsuarioNome(id, params))
-        ),
-        Promise.all(
-          Array.from(meioIdsToFetch).map(async id => {
-            const data = await this.repo.fetchMeioPagamento(id, params.token)
-            return mapMeioPagamentoPainel(id, data)
-          })
-        ),
+        mapearComLimite(userIds, id => this.resolveUsuarioNome(id, params)),
+        mapearComLimite(meioIds, async id => {
+          const data = await this.repo.fetchMeioPagamento(id, params.token)
+          return mapMeioPagamentoPainel(id, data)
+        }),
         venda.clienteId
           ? this.repo.fetchCliente(venda.clienteId, params.token)
           : Promise.resolve(null),
@@ -106,13 +113,13 @@ export class CarregarPainelDetalheVendaUseCase {
       ])
 
     const finalNomesUsuarios: Record<string, string> = { ...nomesEmbutidos }
-    Array.from(userIdsToFetch).forEach((id, index) => {
+    userIds.forEach((id, index) => {
       const nome = userNamesResolved[index]
       if (nome) finalNomesUsuarios[id] = nome
     })
 
     const clienteNomeResult = nomeClienteDePayload(clientePayload)
-    const idsCliente = Array.from(userIdsToFetch).filter(id => !idUsuarioGestorConsultavel(id))
+    const idsCliente = Array.from(todosIdsAtores).filter(id => !idUsuarioGestorConsultavel(id))
     const nomesComCliente = completarNomesAtoresPedidoDelivery(
       finalNomesUsuarios,
       idsCliente,
@@ -124,7 +131,7 @@ export class CarregarPainelDetalheVendaUseCase {
     }
 
     const finalNomesMeiosPagamento: Record<string, MeioPagamentoPainelDTO> = {}
-    Array.from(meioIdsToFetch).forEach((id, index) => {
+    meioIds.forEach((id, index) => {
       const meio = meioPagamentoResolved[index]
       if (meio) finalNomesMeiosPagamento[id] = meio
     })

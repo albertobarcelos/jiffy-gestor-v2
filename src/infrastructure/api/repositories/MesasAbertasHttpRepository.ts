@@ -1,10 +1,12 @@
-import { fetchGestorApi } from '@/src/infrastructure/api/fetchGestorApi'
+import type { PaginaUsuariosPdvResumo } from '@/src/application/dto/MesasAbertasDTO'
 import {
   mapMesaAbertaSummary,
   mapMesasAbertasMetricas,
   mapUsuarioPdvResumo,
   resolveHasNextFromMesasResponse,
 } from '@/src/application/mappers/MesasAbertasMapper'
+import type { IUsuariosPdvResumoGateway } from '@/src/application/ports/IUsuariosPdvResumoGateway'
+import { fetchGestorApi } from '@/src/infrastructure/api/fetchGestorApi'
 import type { IMesasAbertasReadRepository } from '@/src/domain/repositories/IMesasAbertasReadRepository'
 import type {
   ListarMesasAbertasApiParams,
@@ -14,7 +16,9 @@ import type {
 
 type UnknownRecord = Record<string, unknown>
 
-export class MesasAbertasHttpRepository implements IMesasAbertasReadRepository {
+export class MesasAbertasHttpRepository
+  implements IMesasAbertasReadRepository, IUsuariosPdvResumoGateway
+{
   async listarMesasAbertas(
     params: ListarMesasAbertasApiParams,
     token: string
@@ -57,39 +61,36 @@ export class MesasAbertasHttpRepository implements IMesasAbertasReadRepository {
     }
   }
 
-  async listarTodosUsuariosPdv(token: string): Promise<UsuarioPdvResumo[]> {
-    const all: UsuarioPdvResumo[] = []
-    let offset = 0
-    const limit = 100
-    let hasMore = true
+  async listarPagina(
+    token: string,
+    params: { limit: number; offset: number }
+  ): Promise<PaginaUsuariosPdvResumo> {
+    const query = new URLSearchParams({
+      limit: String(params.limit),
+      offset: String(params.offset),
+    })
 
-    while (hasMore) {
-      const query = new URLSearchParams({
-        limit: String(limit),
-        offset: String(offset),
-      })
+    const response = await fetchGestorApi(`/api/usuarios?${query.toString()}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
 
-      const response = await fetchGestorApi(`/api/usuarios?${query.toString()}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (!response.ok) break
-
-      const data = (await response.json()) as UnknownRecord
-      const rawItems = Array.isArray(data.items) ? data.items : []
-      const mapped = rawItems
-        .map(mapUsuarioPdvResumo)
-        .filter((item): item is UsuarioPdvResumo => item !== null)
-
-      all.push(...mapped)
-      hasMore = mapped.length === limit
-      offset += mapped.length
+    if (!response.ok) {
+      return { items: [], hasNext: false }
     }
 
-    return all
+    const data = (await response.json()) as UnknownRecord
+    const rawItems = Array.isArray(data.items) ? data.items : []
+    const items = rawItems
+      .map(mapUsuarioPdvResumo)
+      .filter((item): item is UsuarioPdvResumo => item !== null)
+
+    const hasNext =
+      typeof data.hasNext === 'boolean' ? data.hasNext : items.length === params.limit
+
+    return { items, hasNext }
   }
 }
 

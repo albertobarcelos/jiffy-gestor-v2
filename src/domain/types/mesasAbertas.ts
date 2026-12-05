@@ -4,7 +4,8 @@ export interface MesaAbertaSummary {
   id: string
   numeroVenda: number
   codigoVenda: string
-  numeroMesa?: number
+  /** Contrato da listagem: `string` nullable. */
+  numeroMesa?: string | null
   valorFinal: number
   tipoVenda: MesaAbertaTipoVenda
   abertoPorId: string
