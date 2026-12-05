@@ -32,14 +32,14 @@ export function KanbanModoVisualizacaoSelect({
       <button
         type="button"
         onClick={e => setAnchor(e.currentTarget)}
-        className="flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-sm font-semibold text-gray-800 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary"
+        className="flex min-h-10 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2 text-sm font-semibold text-gray-800 shadow-sm transition-colors hover:bg-gray-50 hover:text-primary sm:h-8 sm:min-h-0 sm:px-2.5"
         title="Modo de visualização"
         aria-label="Modo de visualização do quadro"
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
       >
         <IconeAtual className="h-4 w-4 text-primary" />
-        <span>{ROTULO_MODO_VISUALIZACAO_KANBAN[value]}</span>
+        <span className="hidden sm:inline">{ROTULO_MODO_VISUALIZACAO_KANBAN[value]}</span>
         <MdExpandMore className="h-4 w-4 text-gray-500" />
       </button>
       <Menu

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { stripGestaoEmpresaSlugFromPath } from '@/src/shared/utils/gestaoRoutes'
+import { estaNoFredyAndroid } from '../kiosk/cascoFredyAndroid'
 import { estaNoAppJiffyFlow, isRotaWhatsAppFlow } from '../kiosk/isKioskGestorPedidos'
 import {
   boundsDoSlotWhatsApp,
@@ -28,7 +29,7 @@ export function WhatsAppWebViewHost() {
   const aMostrarRef = useRef(false)
 
   useEffect(() => {
-    if (!estaNoAppJiffyFlow()) return
+    if (!estaNoAppJiffyFlow() || estaNoFredyAndroid()) return
 
     const naRota = isRotaWhatsAppFlow(stripGestaoEmpresaSlugFromPath(pathname ?? ''))
     let cancelado = false

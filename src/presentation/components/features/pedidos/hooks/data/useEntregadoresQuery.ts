@@ -8,6 +8,7 @@ import { useSecureTenantQuery } from '@/src/presentation/hooks/useSecureTenantQu
 import type { UsuarioPdvEntregadorOption } from '../../types'
 
 export const ENTREGADORES_DELIVERY_QUERY_KEY = ['delivery-entregadores'] as const
+export const ENTREGADORES_CADASTRO_QUERY_KEY = ['delivery', 'entregadores-cadastro'] as const
 
 export function invalidarQueriesEntregadores(
   queryClient: QueryClient,
@@ -15,6 +16,9 @@ export function invalidarQueriesEntregadores(
 ): void {
   void queryClient.invalidateQueries({
     queryKey: buildTenantQueryKey(empresaId, ENTREGADORES_DELIVERY_QUERY_KEY),
+  })
+  void queryClient.invalidateQueries({
+    queryKey: buildTenantQueryKey(empresaId, ENTREGADORES_CADASTRO_QUERY_KEY),
   })
   void queryClient.invalidateQueries({
     queryKey: buildTenantQueryKey(empresaId, HUB_ENTREGADORES_COUNT_QUERY_KEY),

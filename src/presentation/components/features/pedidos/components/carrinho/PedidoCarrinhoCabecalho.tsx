@@ -15,13 +15,13 @@ export function PedidoCarrinhoCabecalho() {
         <span className="block text-center text-xs font-semibold text-gray-700">Unid.</span>
       </div>
       <div>
-        <span className="block text-right text-xs font-semibold text-gray-700">
-          Desc./Acres.
+        <span className="block text-right text-xs font-semibold text-gray-700 tabular-nums">
+          Val Unit.
         </span>
       </div>
       <div>
-        <span className="block text-right text-xs font-semibold text-gray-700 tabular-nums">
-          Val Unit.
+        <span className="block text-right text-xs font-semibold text-gray-700">
+          Desc./Acres.
         </span>
       </div>
       <div>

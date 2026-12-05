@@ -13,7 +13,7 @@ import {
 } from './carrinho/PedidoCarrinhoRemoverDialog'
 import { PedidoCarrinhoVazio } from './carrinho/PedidoCarrinhoVazio'
 
-export function PedidoProdutosCarrinhoColuna() {
+export function PedidoProdutosCarrinhoColuna({ compacto = false }: { compacto?: boolean }) {
   const {
     produtos,
     observacaoPedido,
@@ -44,17 +44,24 @@ export function PedidoProdutosCarrinhoColuna() {
 
   return (
     <>
-      <div className="flex min-h-0 min-w-0 flex-[5] basis-0 flex-col gap-2">
-        <div className="scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg border bg-gray-50">
+      <div
+        className={
+          compacto
+            ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-1'
+            : 'flex min-h-0 min-w-0 flex-[5] basis-0 flex-col gap-2'
+        }
+      >
+        <div className="scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain rounded-lg border bg-gray-50">
           {produtos.length > 0 ? (
-            <div className="p-2">
-              <PedidoCarrinhoCabecalho />
+            <div className={compacto ? 'p-1 pb-4' : 'p-2'}>
+              {compacto ? null : <PedidoCarrinhoCabecalho />}
               <div className="space-y-1">
                 {produtos.map((produto, index) => (
                   <PedidoCarrinhoLinhaProduto
                     key={index}
                     produto={produto}
                     index={index}
+                    compacto={compacto}
                     onPedirRemocao={pedirRemocao}
                   />
                 ))}
@@ -72,6 +79,7 @@ export function PedidoProdutosCarrinhoColuna() {
           subtotalProdutos={subtotalProdutos}
           valorTaxaEntrega={valorTaxaEntrega}
           observacaoEditavel={!modoEdicaoProdutos}
+          compacto={compacto}
           onObservacaoChange={setObservacaoPedido}
           onToggleObservacao={() => setObservacaoPedidoVisivel(visivel => !visivel)}
         />

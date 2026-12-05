@@ -167,7 +167,7 @@ export function PainelEdicaoProdutoLinhaPedido({
   permiteAlterarPreco,
   valorUnitarioInput,
   onValorUnitarioInputChange,
-  panelClassName = 'w-[95vw] max-w-[100vw] sm:w-[90vw] md:w-[min(900px,35vw)]',
+  panelClassName = 'w-[95vw] max-w-[100vw] sm:w-[min(28rem,92vw)] lg:w-[min(32rem,40vw)]',
   zIndex = 1400,
 }: PainelEdicaoProdutoLinhaPedidoProps) {
   const valorUnitarioEfetivo = (() => {
@@ -344,30 +344,38 @@ export function PainelEdicaoProdutoLinhaPedido({
             Desconto/Acréscimo
           </div>
           <div className="flex min-h-24 flex-col items-center gap-1">
-            <div className="flex w-full items-center justify-between gap-4">
-              <div className="flex min-w-[100px] flex-col items-center gap-1">
-                <span className="text-xs text-gray-600">
+            <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:gap-2">
+              <div className="flex min-w-0 flex-col items-center gap-1">
+                <span className="text-center text-xs text-gray-600">
                   {ehAcrescimo ? 'Acréscimo' : 'Desconto'}
                 </span>
                 <Switch
                   checked={ehAcrescimo}
                   onChange={e => {
                     onEhAcrescimoChange(e.target.checked)
-                    onValorDescontoAcrescimoChange('0')
+                    onValorDescontoAcrescimoChange(ehPorcentagem ? '0' : '0,00')
                   }}
                   color="default"
                   sx={ehAcrescimo ? sxSwitchAcrescimo : sxSwitchDesconto}
                 />
               </div>
 
-              <div className="max-w-[100px] flex-1">
-                <Input
+              <div className="flex shrink-0 items-center gap-1">
+                <input
                   type="text"
-                  value={valorDescontoAcrescimo}
+                  inputMode="decimal"
+                  aria-label={ehPorcentagem ? 'Valor em porcentagem' : 'Valor em reais'}
+                  value={
+                    ehPorcentagem
+                      ? valorDescontoAcrescimo
+                      : valorDescontoAcrescimo === '0' || valorDescontoAcrescimo === ''
+                        ? '0,00'
+                        : valorDescontoAcrescimo
+                  }
                   onChange={e => {
                     let valorStr = e.target.value.replace(/\./g, '').replace(',', '').replace(/\D/g, '')
                     if (valorStr === '') {
-                      onValorDescontoAcrescimoChange('0')
+                      onValorDescontoAcrescimoChange(ehPorcentagem ? '0' : '0,00')
                       return
                     }
                     if (ehPorcentagem) {
@@ -383,29 +391,25 @@ export function PainelEdicaoProdutoLinhaPedido({
                   disabled={
                     (ehAcrescimo && !permiteAcrescimo) || (!ehAcrescimo && !permiteDesconto)
                   }
-                  className="w-full text-center"
                   placeholder={ehPorcentagem ? '0' : '0,00'}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      padding: '4px 8px',
-                      '& input': {
-                        padding: '4px 8px',
-                        textAlign: 'center',
-                      },
-                    },
-                  }}
+                  className="h-12 w-[6.5rem] min-w-[6.5rem] rounded-lg border border-gray-300 bg-white px-1.5 text-center text-lg font-semibold tabular-nums text-gray-900 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:bg-gray-50 disabled:text-gray-500"
                 />
+                {ehPorcentagem ? (
+                  <span className="text-sm font-semibold text-gray-600" aria-hidden>
+                    %
+                  </span>
+                ) : null}
               </div>
 
-              <div className="flex min-w-[100px] flex-col items-center gap-1">
-                <span className="text-xs text-gray-600">
+              <div className="flex min-w-0 flex-col items-center gap-1">
+                <span className="text-center text-xs text-gray-600">
                   {ehPorcentagem ? 'Porcentagem' : 'Valor Fixo'}
                 </span>
                 <Switch
                   checked={ehPorcentagem}
                   onChange={e => {
                     onEhPorcentagemChange(e.target.checked)
-                    onValorDescontoAcrescimoChange('0')
+                    onValorDescontoAcrescimoChange(e.target.checked ? '0' : '0,00')
                   }}
                   color="default"
                   sx={{
