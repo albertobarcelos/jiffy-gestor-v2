@@ -41,12 +41,14 @@ import {
 type PedidoCarrinhoLinhaProdutoProps = {
   produto: ProdutoSelecionado
   index: number
+  compacto?: boolean
   onPedirRemocao: (produto: ProdutoPendendoRemocao) => void
 }
 
 export function PedidoCarrinhoLinhaProduto({
   produto,
   index,
+  compacto = false,
   onPedirRemocao,
 }: PedidoCarrinhoLinhaProdutoProps) {
   const {
@@ -90,14 +92,7 @@ export function PedidoCarrinhoLinhaProduto({
     },
   })
 
-  return (
-    <div className="space-y-0">
-      <div
-        className={`rounded ${
-          index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-        } cursor-pointer hover:bg-gray-100 ${CARRINHO_PRODUTOS_GRID_CLASS}`}
-        {...longPress}
-      >
+  const qtdStepper = (
         <PedidoCarrinhoQtdStepper
           ariaLabelMenos="Diminuir quantidade"
           ariaLabelMais="Aumentar quantidade"
@@ -181,6 +176,201 @@ export function PedidoCarrinhoLinhaProduto({
             }
           }}
         />
+  )
+
+  const fundoLinha = index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+  const unidLabel = formatarUnidadeMedidaProdutoExibicao(unidadeMedida)
+  const descLabel = formatarDescontoAcrescimo(produto)
+
+  if (compacto) {
+    const temComplementos = produto.complementos.length > 0
+    return (
+      <div className={`overflow-hidden rounded-lg border border-gray-100 ${fundoLinha}`}>
+        <div
+          className={`flex cursor-pointer items-start gap-2 px-2 pt-1.5 ${
+            temComplementos ? 'pb-0' : 'pb-1.5'
+          }`}
+          {...longPress}
+        >
+          <div className="shrink-0 pt-0.5">{qtdStepper}</div>
+          <div className="min-w-0 flex-1">
+            <span
+              className="block text-sm font-medium leading-tight text-gray-900"
+              title="Duplo clique para editar o produto"
+              onDoubleClick={e => {
+                e.stopPropagation()
+                handleAbrirEdicaoProdutoDetalhes(produto.produtoId, {
+                  initialStepProduto: 0,
+                })
+              }}
+            >
+              {produto.nome}
+            </span>
+            <p className="mt-0.5 truncate text-[11px] text-gray-500">
+              {[unidLabel, permiteAlterarPreco ? null : valorUnitarioExibicao, descLabel]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {permiteAlterarPreco ? (
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label="Valor unitário"
+                value={
+                  valoresEmEdicao[index] !== undefined
+                    ? valoresEmEdicao[index]
+                    : produto.valorUnitario > 0
+                      ? formatarNumeroComMilhar(produto.valorUnitario)
+                      : ''
+                }
+                onClick={e => e.stopPropagation()}
+                onChange={e => {
+                  e.stopPropagation()
+                  let valorStr = e.target.value
+                  if (valorStr === '') {
+                    setValoresEmEdicao((prev: Record<string | number, string>) => ({
+                      ...prev,
+                      [index]: '',
+                    }))
+                    atualizarProduto(index, 'valorUnitario', 0)
+                    return
+                  }
+                  valorStr = valorStr.replace(/\./g, '').replace(',', '').replace(/\D/g, '')
+                  if (valorStr === '') {
+                    setValoresEmEdicao((prev: Record<string | number, string>) => ({
+                      ...prev,
+                      [index]: '',
+                    }))
+                    atualizarProduto(index, 'valorUnitario', 0)
+                    return
+                  }
+                  const valorCentavos = parseInt(valorStr, 10)
+                  const valorReais = valorCentavos / 100
+                  setValoresEmEdicao((prev: Record<string | number, string>) => ({
+                    ...prev,
+                    [index]: formatarNumeroComMilhar(valorReais),
+                  }))
+                  atualizarProduto(index, 'valorUnitario', valorReais)
+                }}
+                onFocus={e => {
+                  e.stopPropagation()
+                  const valorAtual = produto.valorUnitario
+                  setValoresEmEdicao((prev: Record<string | number, string>) => ({
+                    ...prev,
+                    [index]: valorAtual > 0 ? formatarNumeroComMilhar(valorAtual) : '',
+                  }))
+                  setTimeout(() => e.target.select(), 0)
+                }}
+                onBlur={e => {
+                  e.stopPropagation()
+                  const valor = produto.valorUnitario
+                  if (valor > 0) {
+                    setValoresEmEdicao((prev: Record<string | number, string>) => ({
+                      ...prev,
+                      [index]: formatarNumeroComMilhar(valor),
+                    }))
+                    setTimeout(() => {
+                      setValoresEmEdicao((prev: Record<string | number, string>) => {
+                        const novo = { ...prev }
+                        delete novo[index]
+                        return novo
+                      })
+                    }, 100)
+                  } else {
+                    setValoresEmEdicao((prev: Record<string | number, string>) => {
+                      const novo = { ...prev }
+                      delete novo[index]
+                      return novo
+                    })
+                  }
+                }}
+                placeholder="0,00"
+                className="mt-1 h-7 w-24 rounded border border-gray-200 bg-white px-1 text-right text-xs tabular-nums focus:ring-1 focus:ring-primary"
+              />
+            ) : null}
+          </div>
+          <div className="flex shrink-0 flex-col items-end">
+            <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-gray-900">
+              R$ {formatarNumeroComMilhar(totalProdutoComComplementos)}
+            </span>
+            <div
+              className="flex items-center justify-end gap-0.5"
+              role="group"
+              aria-label="Ações do produto"
+              onClick={e => e.stopPropagation()}
+              onMouseDown={e => e.stopPropagation()}
+            >
+              <DropdownMenu
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                trigger={
+                  <button type="button" aria-label="Mais ações do produto" className={ACAO_BTN_CLASS}>
+                    <MdMoreHoriz className="h-5 w-5" />
+                  </button>
+                }
+              >
+                <DropdownMenuItem
+                  icon={<MdEdit className="h-4 w-4 text-primary" />}
+                  onClick={() => void abrirModalEdicaoProduto(index)}
+                >
+                  <span className="text-xs">Editar produto</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  icon={<MdLaunch className="h-4 w-4 text-primary" />}
+                  onClick={() => void abrirModalComplementosProdutoExistente(index)}
+                >
+                  <span className="text-xs">Editar complementos</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  icon={<MdNote className="h-4 w-4 text-primary" />}
+                  onClick={() => abrirModalObservacaoProduto(index)}
+                >
+                  <span className="text-xs">Observação do item</span>
+                </DropdownMenuItem>
+              </DropdownMenu>
+              <button
+                onClick={() => onPedirRemocao({ index, nome: produto.nome })}
+                type="button"
+                title="Remover produto"
+                aria-label="Remover produto"
+                className={ACAO_REMOVER_CLASS}
+              >
+                <MdDeleteOutline className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+        {produto.observacao?.trim() ? (
+          <p className="break-words px-2 pb-1 text-[11px] leading-tight text-gray-500">
+            Obs: {produto.observacao.trim()}
+          </p>
+        ) : null}
+        {temComplementos ? (
+          <div className="pb-1">
+            {produto.complementos.map((complemento, compIndex) => (
+              <PedidoCarrinhoLinhaComplemento
+                key={`comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`}
+                produto={produto}
+                index={index}
+                complemento={complemento}
+                compIndex={compIndex}
+                unidadeMedida={unidadeMedida}
+                compacto
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-0">
+      <div
+        className={`rounded ${fundoLinha} cursor-pointer hover:bg-gray-100 ${CARRINHO_PRODUTOS_GRID_CLASS}`}
+        {...longPress}
+      >
+        {qtdStepper}
         <div className="min-w-0 py-0.5">
           <span
             className="block truncate text-xs text-gray-900 cursor-pointer"
@@ -198,11 +388,6 @@ export function PedidoCarrinhoLinhaProduto({
         <div>
           <span className="block text-center text-xs text-gray-600">
             {formatarUnidadeMedidaProdutoExibicao(unidadeMedida)}
-          </span>
-        </div>
-        <div>
-          <span className="block truncate text-right text-xs text-gray-600">
-            {formatarDescontoAcrescimo(produto)}
           </span>
         </div>
         <div className="min-w-0">
@@ -307,6 +492,11 @@ export function PedidoCarrinhoLinhaProduto({
           )}
         </div>
         <div>
+          <span className="block truncate text-right text-xs text-gray-600">
+            {formatarDescontoAcrescimo(produto)}
+          </span>
+        </div>
+        <div>
           <span className="block whitespace-nowrap px-1 text-right text-xs font-semibold tabular-nums text-gray-900">
             R$ {formatarNumeroComMilhar(totalProdutoComComplementos)}
           </span>
@@ -380,7 +570,7 @@ export function PedidoCarrinhoLinhaProduto({
 
       {produto.complementos.map((complemento, compIndex) => (
         <PedidoCarrinhoLinhaComplemento
-          key={`comp-${index}-${complemento.grupoId}-${complemento.id}`}
+          key={`comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`}
           produto={produto}
           index={index}
           complemento={complemento}

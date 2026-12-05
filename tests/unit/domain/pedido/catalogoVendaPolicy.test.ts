@@ -4,6 +4,7 @@ import { Produto } from '@/src/domain/entities/Produto'
 import {
   MIN_CARACTERES_BUSCA_CATALOGO_VENDA,
   buscaCatalogoVendaAtiva,
+  catalogoVendaGradeCarregando,
   montarGruposCatalogoVenda,
   montarProdutosCatalogoVenda,
   mesclarProdutosNoCatalogo,
@@ -39,6 +40,44 @@ describe('CatalogoVendaPolicy', () => {
     expect(MIN_CARACTERES_BUSCA_CATALOGO_VENDA).toBe(2)
     expect(buscaCatalogoVendaAtiva('a')).toBe(false)
     expect(buscaCatalogoVendaAtiva(' ab')).toBe(true)
+  })
+
+  it('não trava a grade da busca no loading dos grupos', () => {
+    expect(
+      catalogoVendaGradeCarregando({
+        emBusca: true,
+        isLoadingGrupos: true,
+        isLoadingBusca: false,
+        isLoadingGrupo: true,
+      })
+    ).toBe(false)
+    expect(
+      catalogoVendaGradeCarregando({
+        emBusca: true,
+        isLoadingGrupos: false,
+        isLoadingBusca: true,
+        isLoadingGrupo: false,
+      })
+    ).toBe(true)
+    expect(
+      catalogoVendaGradeCarregando({
+        emBusca: false,
+        isLoadingGrupos: true,
+        isLoadingBusca: false,
+        isLoadingGrupo: false,
+      })
+    ).toBe(true)
+  })
+
+  it('na busca não mistura produtos do grupo enquanto a página ainda não chegou', () => {
+    expect(
+      montarProdutosCatalogoVenda({
+        menuId: 'menu-1',
+        buscaFiltrada: 'agua',
+        produtosBusca: [],
+        produtosGrupo: [produto({ id: 'p1', nome: 'Pastel' })],
+      })
+    ).toEqual([])
   })
 
   it('não monta grupos sem menu', () => {

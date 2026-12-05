@@ -9,6 +9,8 @@ import {
   isRotaPedidos,
 } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
 import { useSuperficieQuadroPedidos } from '@/src/presentation/gestor-pedidos/kiosk/useSuperficieQuadroPedidos'
+import { useCascoFredyAndroid } from '@/src/presentation/gestor-pedidos/kiosk/useCascoFredyAndroid'
+import { useQuadroCompacto } from '@/src/presentation/components/features/kanban/hooks/useQuadroCompacto'
 import { WhatsAppWebViewHost } from '@/src/presentation/gestor-pedidos/whatsapp/WhatsAppWebViewHost'
 import { DeliveryRealtimeBridge } from '@/src/presentation/realtime/DeliveryRealtimeBridge'
 import { useDetectCacheLeaks } from '@/src/presentation/hooks/useDetectCacheLeaks'
@@ -21,6 +23,8 @@ function ErpAppShellInner({ children }: { children: ReactNode }) {
   const superficie = useSuperficieQuadroPedidos()
   const pedidos = isRotaPedidos(stripGestaoEmpresaSlugFromPath(pathname ?? ''))
   const [clientePronto, setClientePronto] = useState(false)
+  const compacto = useQuadroCompacto()
+  const cascoAndroid = useCascoFredyAndroid()
 
   useEffect(() => {
     setClientePronto(true)
@@ -33,9 +37,11 @@ function ErpAppShellInner({ children }: { children: ReactNode }) {
   })
 
   return (
-    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-gray-50">
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-gray-50 pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]">
       <DeliveryRealtimeBridge />
-      {superficie === 'fredy' && clientePronto ? <WhatsAppWebViewHost /> : null}
+      {superficie === 'fredy' && clientePronto && !cascoAndroid && !compacto ? (
+        <WhatsAppWebViewHost />
+      ) : null}
       {mostrarTopNav ? <TopNav /> : null}
 
       <main

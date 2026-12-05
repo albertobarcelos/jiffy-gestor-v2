@@ -1,8 +1,8 @@
 /**
- * Casco `/pedidos` (browser + Windows).
+ * Casco `/pedidos` (browser + Windows + Android).
  *
  * quadro/     — adapter do VendasKanban
- * kiosk/      — Tauri ou `?gestor`
+ * kiosk/      — Tauri, Kotlin ou `?gestor`
  * sessao/     — login, hub, paths
  * windows/    — protocolo + instalador
  * superficie/ — gate do operador exclusivo
@@ -32,14 +32,11 @@ export const PEDIDOS_WINDOWS_PROTOCOLO = 'gestor-pedidos://open'
 /** `/pedidos?gestor` esconde o TopNav (dev no browser). No .exe a marca é o User-Agent. */
 export const QUERY_GESTOR = 'gestor'
 
-/**
- * Marca do Fredy no User-Agent do WebView. O Chrome da loja nunca tem isto.
- * Espelhado em `apps/jiffy-flow` (`Fredy/` na janela principal).
- */
-export const TOKEN_USER_AGENT_FREDY = 'Fredy/'
-
-/** User-Agent do casco antigo. O Gestor ainda reconhece para não partir instalações velhas. */
-export const TOKEN_USER_AGENT_JIFFY_FLOW = 'JiffyFlow/'
+export {
+  TOKEN_USER_AGENT_FREDY,
+  TOKEN_USER_AGENT_FREDY_ANDROID,
+  TOKEN_USER_AGENT_JIFFY_FLOW,
+} from '@/src/domain/casco/tokensCascoFredy'
 
 /** HTML estático da bolha (public/). O middleware não pode redirecionar isto para /pedidos. */
 export const PATH_BOLHA_HTML = '/jiffy-flow-bolha.html'

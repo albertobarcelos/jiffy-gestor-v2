@@ -43,8 +43,8 @@ describe('relogioPedidoKanban — cronômetro de preparo', () => {
       colunaId: 'EM_PREPARO',
       slaPreparoMinutos: 30,
     })
-    expect(relogio.rotuloDecorrido).toBe('08:00')
-    expect(relogio.rotuloHa).toBe('08:00')
+    expect(relogio.rotuloDecorrido).toBe('8min')
+    expect(relogio.rotuloHa).toBe('8min')
     expect(relogio.rotuloAtraso).toBeNull()
     expect(relogio.tom).toBe('ok')
   })
@@ -55,14 +55,14 @@ describe('relogioPedidoKanban — cronômetro de preparo', () => {
       colunaId: 'EM_PREPARO',
       slaPreparoMinutos: 30,
     })
-    expect(alerta.rotuloDecorrido).toBe('20:00')
+    expect(alerta.rotuloDecorrido).toBe('20min')
     expect(alerta.tom).toBe('alerta')
 
     const atraso = relogioPedidoKanban(venda, INICIO + 30 * 60_000, {
       colunaId: 'EM_PREPARO',
       slaPreparoMinutos: 30,
     })
-    expect(atraso.rotuloDecorrido).toBe('30:00')
+    expect(atraso.rotuloDecorrido).toBe('30min')
     expect(atraso.tom).toBe('atraso')
   })
 
@@ -77,8 +77,8 @@ describe('relogioPedidoKanban — cronômetro de preparo', () => {
       colunaId: 'PRONTO_ENTREGA',
       slaPreparoMinutos: 30,
     })
-    expect(relogio.rotuloDecorrido).toBe('12:00')
-    expect(relogio.rotuloHa).toBe('12:00')
+    expect(relogio.rotuloDecorrido).toBe('12min')
+    expect(relogio.rotuloHa).toBe('12min')
     expect(minutosPreparoConcluido(venda)).toBe(12)
   })
 
@@ -89,8 +89,8 @@ describe('relogioPedidoKanban — cronômetro de preparo', () => {
       colunaId: 'EM_PREPARO',
       slaPreparoMinutos: 30,
     })
-    expect(relogio.rotuloDecorrido).toBe('06:14')
-    expect(formatarCronometroMmSs(3661)).toBe('1:01:01')
+    expect(relogio.rotuloDecorrido).toBe('6min 14s')
+    expect(formatarCronometroMmSs(3661)).toBe('1h 1min')
   })
 
   it('prefere dataInicioPreparo à âncora local', () => {
@@ -132,6 +132,15 @@ describe('relogioPedidoKanban — cronômetro de preparo', () => {
     expect(
       escolherIsoMaisRecente('2026-06-15T10:00:00.000Z', '2026-06-15T07:30:00-03:00')
     ).toBe('2026-06-15T07:30:00-03:00')
+  })
+
+  it('a partir de 1 hora some o segundo e a partir de 24h vira dia', () => {
+    expect(formatarCronometroMmSs(59 * 60 + 59)).toBe('59min 59s')
+    expect(formatarCronometroMmSs(60 * 60)).toBe('1h')
+    expect(formatarCronometroMmSs(60 * 60 + 90)).toBe('1h 1min')
+    expect(formatarCronometroMmSs(24 * 3600)).toBe('1 dia')
+    expect(formatarCronometroMmSs(25 * 3600 + 12 * 60)).toBe('1 dia')
+    expect(formatarCronometroMmSs(49 * 3600 + 3 * 60)).toBe('2 dias')
   })
 
   it('clone não apaga dataInicioPreparo quando o patch manda null', () => {

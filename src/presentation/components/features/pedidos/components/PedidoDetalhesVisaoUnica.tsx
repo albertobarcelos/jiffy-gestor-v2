@@ -34,7 +34,7 @@ import {
 
 function Cartao({ children }: { children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+    <section className="rounded-xl border border-gray-200 bg-white px-3 py-3 shadow-sm sm:px-4">
       {children}
     </section>
   )
@@ -208,12 +208,16 @@ export function PedidoDetalhesVisaoUnica() {
   }
 
   return (
-    <div className="space-y-3 bg-gray-50 py-2" role="tabpanel" aria-labelledby="tab-detalhes-info-pedido">
+    <div
+      className="@container space-y-3 bg-gray-50 py-2"
+      role="tabpanel"
+      aria-labelledby="tab-detalhes-info-pedido"
+    >
       <Cartao>
-        <div className="flex flex-wrap items-center justify-between gap-3 pr-5">
+        <div className="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-start min-[420px]:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-lg font-bold leading-tight text-gray-900">
+              <p className="break-words text-lg font-bold leading-tight text-gray-900">
                 {clienteNome?.trim() || 'SEM CLIENTE'}
               </p>
               <span className="rounded-md border-2 border-gray-800 px-2 py-0.5 text-base font-bold tabular-nums leading-none text-gray-900">
@@ -245,7 +249,6 @@ export function PedidoDetalhesVisaoUnica() {
             </div>
             <p className="mt-1 inline-flex flex-wrap items-center gap-x-1.5 text-sm text-gray-600">
               <span>Feito às {horaCriacao}</span>
-              {codigo ? <span>· #{codigo}</span> : null}
               {temSeloCanalOrigem(origem) ? (
                 <OrigemCanalMark origem={origem} size={24} />
               ) : origem ? (
@@ -254,22 +257,22 @@ export function PedidoDetalhesVisaoUnica() {
             </p>
             {pedidoEntrega && previsao !== '—' ? (
               <span className="mt-2 inline-flex items-center gap-1 text-sm text-gray-700">
-                <MdAccessTime className="h-4 w-4 text-primary" aria-hidden />
+                <MdAccessTime className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                 Entrega prevista: {previsao}
               </span>
             ) : null}
           </div>
           {pedidoEntrega ? (
-            <div className="ml-auto min-w-[8.5rem] max-w-[11rem] shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-right">
-              <p className="flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+            <div className="w-full min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 min-[420px]:w-auto min-[420px]:max-w-[11rem] min-[420px]:shrink-0 min-[420px]:text-right">
+              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-gray-500 min-[420px]:justify-end">
                 Entregador
                 <MdSportsMotorsports className="h-3.5 w-3.5 text-primary" aria-hidden />
               </p>
-              <p className="mt-0.5 text-sm font-bold leading-tight text-gray-900">
+              <p className="mt-0.5 break-words text-sm font-bold leading-tight text-gray-900">
                 {nomeEntregador || 'Sem entregador'}
               </p>
               {telefoneEntregador ? (
-                <div className="mt-1 flex justify-end">
+                <div className="mt-1 flex min-[420px]:justify-end">
                   <BotaoWhatsappNumero
                     telefone={telefoneEntregador}
                     label="entregador"

@@ -151,7 +151,7 @@ export function KanbanListaRenderer(props: KanbanBoardRendererProps) {
 
             {aberto ? (
               <div
-                className="max-h-[min(28rem,55vh)] overflow-y-auto border-t border-gray-100"
+                className="max-h-[min(28rem,55vh)] overflow-x-auto overflow-y-auto border-t border-gray-100"
                 onScroll={event => onColumnScroll(colId, event)}
               >
                 {vendas.length === 0 ? (

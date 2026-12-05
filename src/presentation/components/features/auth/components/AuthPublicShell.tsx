@@ -90,6 +90,7 @@ export function AuthPublicShell({
           transparentBackdrop
           panelSurface="glass"
           panelClassName="w-[min(28rem,calc(100vw-1rem))] max-w-[100vw] sm:w-[min(28rem,min(92vw,calc(100vw-1.5rem)))]"
+          fullScreenOnMobile
           scrollableBody
           zIndex={1300}
         >

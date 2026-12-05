@@ -16,6 +16,7 @@ export async function fetchMenuProdutosPagina(
     tipo?: MenuProdutoCatalogTipoFiltro
     limit?: number
     offset?: number
+    signal?: AbortSignal
   }
 ): Promise<{ items: MenuProduto[]; count: number }> {
   const limit = filters?.limit ?? PAGE_LIMIT
@@ -31,7 +32,8 @@ export async function fetchMenuProdutosPagina(
 
   const data = await fetchBffJson<{ items?: MenuProduto[]; count?: number }>(
     `/api/menus/${encodeURIComponent(menuId)}/produtos?${params}`,
-    token
+    token,
+    filters?.signal ? { signal: filters.signal } : undefined
   )
   const items = Array.isArray(data.items) ? data.items : []
   return {

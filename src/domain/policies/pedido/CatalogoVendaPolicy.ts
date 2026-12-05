@@ -3,6 +3,8 @@ import type { Produto } from '@/src/domain/entities/Produto'
 import type { CanalVendaCatalogo } from '@/src/domain/repositories/INovoPedidoReadRepository'
 
 export const MIN_CARACTERES_BUSCA_CATALOGO_VENDA = 2
+/** Evita uma request por tecla no BFF de menus. */
+export const DEBOUNCE_BUSCA_CATALOGO_VENDA_MS = 250
 /** Máximo aceito pelo BFF de menus (`limit` ≤ 100). */
 export const TAMANHO_PAGINA_CATALOGO_GRUPO = 100
 /** Primeira página da busca: suficiente para o operador, sem varrer o menu. */
@@ -13,6 +15,17 @@ type ProdutoCatalogo = Pick<Produto, 'getNome' | 'isAtivo'>
 
 export function buscaCatalogoVendaAtiva(textoBusca: string): boolean {
   return textoBusca.trim().length >= MIN_CARACTERES_BUSCA_CATALOGO_VENDA
+}
+
+/** Busca não espera grupos; skeleton só na primeira resposta, sem resultados ainda. */
+export function catalogoVendaGradeCarregando(args: {
+  emBusca: boolean
+  isLoadingGrupos: boolean
+  isLoadingBusca: boolean
+  isLoadingGrupo: boolean
+}): boolean {
+  if (args.emBusca) return args.isLoadingBusca
+  return args.isLoadingGrupos || args.isLoadingGrupo
 }
 
 /** Delivery manual e delivery público usam `menuDeliveryId`; balcão usa `menuVendaGestorId`. */
