@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        webView = WebView(this)
+        webView = FredyWebView(this)
         setContentView(webView)
         WindowInsetsControllerCompat(window, webView).let { barras ->
             barras.hide(WindowInsetsCompat.Type.systemBars())
@@ -132,6 +132,22 @@ class MainActivity : ComponentActivity() {
 
         pedirDispositivosPorPertoSePrecisar()
         webView.loadUrl(urlQuadro())
+    }
+
+    override fun onPause() {
+        super.onPause()
+        webView.resumeTimers()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        webView.resumeTimers()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+        webView.resumeTimers()
     }
 
     override fun onDestroy() {
