@@ -67,7 +67,7 @@ async function invalidarCanalEEmpresa(
   dispararEmpresaDeliveryAtualizada()
 }
 
-export function useCanalWhatsAppDelivery() {
+export function useCanalWhatsAppDelivery(options?: { enabled?: boolean }) {
   return useSecureTenantQuery<CanalWhatsAppDeliveryDTO | null>(
     CANAL_WHATSAPP_QUERY_KEY,
     async ({ token }) => {
@@ -77,6 +77,7 @@ export function useCanalWhatsAppDelivery() {
       return normalizarCanalWhatsApp(res.data)
     },
     {
+      enabled: options?.enabled ?? true,
       staleTime: 1000 * 15,
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
