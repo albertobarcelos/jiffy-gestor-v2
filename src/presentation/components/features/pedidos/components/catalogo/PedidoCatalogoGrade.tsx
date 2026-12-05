@@ -2,7 +2,10 @@
 
 import type { UIEvent } from 'react'
 import type { Produto } from '@/src/domain/entities/Produto'
-import { PEDIDO_CATALOGO_GRADE_CLASS } from './pedidoCatalogoLayout'
+import {
+  PEDIDO_CATALOGO_GRADE_CLASS,
+  PEDIDO_CATALOGO_GRADE_COMPACTO_CLASS,
+} from './pedidoCatalogoLayout'
 import { PedidoCatalogoProdutoBotao } from './PedidoCatalogoProdutoBotao'
 
 const SCROLL_PROXIMA_PAGINA_PX = 160
@@ -14,6 +17,7 @@ type PedidoCatalogoGradeProps = {
   hasNextPage?: boolean
   isFetchingNextPage?: boolean
   onLoadMore?: () => void
+  compacto?: boolean
 }
 
 export function PedidoCatalogoGrade({
@@ -23,6 +27,7 @@ export function PedidoCatalogoGrade({
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
+  compacto = false,
 }: PedidoCatalogoGradeProps) {
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
     if (!hasNextPage || isFetchingNextPage || !onLoadMore) return
@@ -33,7 +38,7 @@ export function PedidoCatalogoGrade({
 
   return (
     <div
-      className={`scrollbar-thin ${PEDIDO_CATALOGO_GRADE_CLASS} overflow-y-auto`}
+      className={`scrollbar-thin ${compacto ? PEDIDO_CATALOGO_GRADE_COMPACTO_CLASS : PEDIDO_CATALOGO_GRADE_CLASS} overflow-y-auto`}
       style={{ backgroundColor: `${corHex}15` }}
       onScroll={handleScroll}
     >

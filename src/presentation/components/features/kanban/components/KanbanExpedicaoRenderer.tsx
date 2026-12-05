@@ -167,11 +167,13 @@ export function KanbanExpedicaoRenderer(props: KanbanBoardRendererProps) {
     )
   }
 
-  const grelhaProducao = 'grid grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))] gap-2'
-  const grelhaLateral = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2'
+  const grelhaProducao =
+    'grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))]'
+  const grelhaLateral =
+    'grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-2 py-2 lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-2 py-2 lg:flex-row lg:overflow-hidden">
       {blocoColuna(primaria, grelhaProducao, true)}
 
       {laterais.length > 0 || arquivo ? (

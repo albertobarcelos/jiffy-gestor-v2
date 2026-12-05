@@ -25,6 +25,7 @@ export interface INovoPedidoReadRepository {
       q?: string
       limit: number
       offset: number
+      signal?: AbortSignal
     }
   ): Promise<{ produtos: Produto[]; count: number; hasMore: boolean }>
 

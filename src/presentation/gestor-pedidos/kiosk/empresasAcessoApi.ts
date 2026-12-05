@@ -6,6 +6,8 @@ export type PaginaEmpresasAcesso = {
   items: LoginEmpresaSnapshot[]
   hasNext: boolean
   count: number
+  /** Offset do próximo GET no backend (não usar `items.length` após filtrar delivery). */
+  nextOffset: number
 }
 
 export function mapEmpresaAcessoItem(raw: unknown): LoginEmpresaSnapshot | null {
@@ -38,11 +40,16 @@ export function parsePaginaEmpresasAcesso(payload: unknown): PaginaEmpresasAcess
     .map(mapEmpresaAcessoItem)
     .filter((e): e is LoginEmpresaSnapshot => e !== null)
   const count = typeof rec.count === 'number' ? rec.count : items.length
+  const offset = typeof rec.offset === 'number' ? rec.offset : 0
   const hasNext =
     typeof rec.hasNext === 'boolean'
       ? rec.hasNext
-      : items.length > 0 && items.length + (typeof rec.offset === 'number' ? rec.offset : 0) < count
-  return { items, hasNext, count }
+      : items.length > 0 && items.length + offset < count
+  const nextOffset =
+    typeof rec.nextOffset === 'number' && Number.isFinite(rec.nextOffset)
+      ? rec.nextOffset
+      : offset + items.length
+  return { items, hasNext, count, nextOffset }
 }
 
 export function deveIrAoLoginPorSessao(status: number, message: string): boolean {
@@ -86,4 +93,59 @@ export async function fetchEmpresasAcessoPagina(input: {
     throw err
   }
   return parsePaginaEmpresasAcesso(body)
+}
+
+const inflightIdsDelivery = new Map<string, Promise<Set<string>>>()
+
+/** Filtra ids do hub: só lojas com empresa delivery configurada. */
+export async function fetchIdsEmpresasComDelivery(input: {
+  bearer: string
+  ids: readonly string[]
+}): Promise<Set<string>> {
+  const ids = [...new Set(input.ids.map(id => id.trim()).filter(Boolean))].sort()
+  if (ids.length === 0) return new Set()
+  const chave = ids.join(',')
+  const emCurso = inflightIdsDelivery.get(chave)
+  if (emCurso) return emCurso
+
+  const pedido = (async () => {
+    const res = await fetch('/api/auth/empresas-acesso/com-delivery', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Authorization: `Bearer ${input.bearer}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ids }),
+    })
+    const body = (await res.json().catch(() => null)) as
+      | { ids?: unknown; message?: string; error?: string }
+      | null
+    if (!res.ok) {
+      const message =
+        body && typeof body.message === 'string'
+          ? body.message
+          : body && typeof body.error === 'string'
+            ? body.error
+            : `Erro ${res.status}`
+      const err = new Error(message) as Error & { status?: number }
+      err.status = res.status
+      throw err
+    }
+    const ok = Array.isArray(body?.ids)
+      ? body.ids.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : []
+    return new Set(ok)
+  })().finally(() => {
+    inflightIdsDelivery.delete(chave)
+  })
+  inflightIdsDelivery.set(chave, pedido)
+  return pedido
+}
+
+export function filtrarEmpresasPorIdsComDelivery(
+  empresas: readonly LoginEmpresaSnapshot[],
+  idsComDelivery: ReadonlySet<string>
+): LoginEmpresaSnapshot[] {
+  return empresas.filter(e => idsComDelivery.has(e.id))
 }

@@ -6,6 +6,7 @@ import {
   footerBarPrimaryMutedSx,
   footerBarPrimaryTint10BarSx,
   footerSavePrimaryBarSx,
+  RAIO_PAINEL_RODAPE,
 } from '@/src/presentation/components/ui/jiffy-side-panel-modal'
 import { MdArrowBack, MdArrowForward, MdCancel } from 'react-icons/md'
 import { resolverModoTaxaEntregaOverride } from '@/src/shared/constants/taxaEntregaPedido'
@@ -18,7 +19,14 @@ import { useNovoPedidoDetalheContext } from '../../context/NovoPedidoDetalheCont
 import { useNovoPedidoFormContext } from '../../context/NovoPedidoFormContext'
 import { useNovoPedidoUIContext } from '../../context/NovoPedidoUIContext'
 
-const FOOTER_BTN_CLASS = 'h-12 min-h-12 w-full font-semibold shadow-none'
+const FOOTER_BTN_CLASS =
+  'h-12 min-h-12 w-full px-0.5 text-[11px] font-semibold leading-tight shadow-none sm:px-2 sm:text-sm sm:leading-normal'
+
+const FOOTER_TIPOGRAFIA_SX = {
+  fontSize: { xs: '11px', sm: '14px' },
+  lineHeight: { xs: 1.15, sm: 1.5 },
+  px: { xs: 0.5, sm: 1 },
+} as const
 
 export interface PedidoDetalhesFooterProps {
   createPending: boolean
@@ -91,7 +99,6 @@ export function PedidoDetalhesFooter({
       chaves.push('fechar')
     }
     const n = chaves.length
-    const painelRaioEsqInf = '0.75rem'
 
     return (
       <div className="shrink-0 bg-white">
@@ -122,7 +129,11 @@ export function PedidoDetalhesFooter({
                     setModalCancelarVendaOpen(true)
                   }}
                   className={FOOTER_BTN_CLASS}
-                  sx={footerBarErrorBarSx(i === 0)}
+                  sx={{
+                    ...footerBarErrorBarSx(i === 0),
+                    ...FOOTER_TIPOGRAFIA_SX,
+                    ...(i === n - 1 ? { borderBottomRightRadius: RAIO_PAINEL_RODAPE } : {}),
+                  }}
                   fullWidth
                 >
                   {podeExibirCancelarPedidoDeliveryOperacional ? 'Cancelar pedido' : 'Cancelar venda'}
@@ -143,7 +154,11 @@ export function PedidoDetalhesFooter({
                     setModalCancelarVendaOpen(true)
                   }}
                   className={FOOTER_BTN_CLASS}
-                  sx={footerBarErrorBarSx(i === 0)}
+                  sx={{
+                    ...footerBarErrorBarSx(i === 0),
+                    ...FOOTER_TIPOGRAFIA_SX,
+                    ...(i === n - 1 ? { borderBottomRightRadius: RAIO_PAINEL_RODAPE } : {}),
+                  }}
                   fullWidth
                 >
                   Cancelar NF-e
@@ -158,7 +173,8 @@ export function PedidoDetalhesFooter({
                   className={FOOTER_BTN_CLASS}
                   sx={{
                     ...footerSavePrimaryBarSx(i === 0),
-                    ...(i === n - 1 ? { borderBottomRightRadius: painelRaioEsqInf } : {}),
+                    ...FOOTER_TIPOGRAFIA_SX,
+                    ...(i === n - 1 ? { borderBottomRightRadius: RAIO_PAINEL_RODAPE } : {}),
                   }}
                   fullWidth
                 >
@@ -177,7 +193,8 @@ export function PedidoDetalhesFooter({
                   className={FOOTER_BTN_CLASS}
                   sx={{
                     ...footerBarPrimaryTint10BarSx(i === 0),
-                    ...(i === n - 1 ? { borderBottomRightRadius: painelRaioEsqInf } : {}),
+                    ...FOOTER_TIPOGRAFIA_SX,
+                    ...(i === n - 1 ? { borderBottomRightRadius: RAIO_PAINEL_RODAPE } : {}),
                   }}
                   fullWidth
                 >
@@ -191,7 +208,6 @@ export function PedidoDetalhesFooter({
     )
   }
 
-  const painelRaioEsqInf = '0.75rem'
   const showVoltar = currentStep > 1
   const geoEnderecoSelecionado = Boolean(
     moradaEntregaSelecionada?.endereco &&
@@ -224,24 +240,20 @@ export function PedidoDetalhesFooter({
             color={showVoltar ? 'inherit' : 'error'}
             onClick={showVoltar ? onPreviousStep : handleClose}
             fullWidth
-            className={
-              showVoltar ?
-                'h-12 min-h-12 w-full font-semibold shadow-none'
-              : 'h-12 min-h-12 w-full'
-            }
+            className={FOOTER_BTN_CLASS}
             sx={
               showVoltar ?
-                footerBarPrimaryMutedSx(true)
+                { ...footerBarPrimaryMutedSx(true), ...FOOTER_TIPOGRAFIA_SX }
               : {
+                  ...FOOTER_TIPOGRAFIA_SX,
                   borderRadius: 0,
-                  borderBottomLeftRadius: painelRaioEsqInf,
+                  borderBottomLeftRadius: RAIO_PAINEL_RODAPE,
                   boxShadow: 'none',
                   border: 'none',
                   backgroundColor: '#fecaca',
                   '&.MuiButton-outlinedError': {
                     backgroundColor: '#fecaca',
                   },
-                  
                 }
             }
           >
@@ -269,12 +281,11 @@ export function PedidoDetalhesFooter({
               title={mensagemBloqueioTaxa ?? undefined}
               onClick={onNextStep}
               fullWidth
-              className={`h-12 min-h-12 w-full font-semibold shadow-none${
-                mensagemBloqueioTaxa ? ' opacity-60' : ''
-              }`}
+              className={`${FOOTER_BTN_CLASS}${mensagemBloqueioTaxa ? ' opacity-60' : ''}`}
               sx={{
                 ...footerSavePrimaryBarSx(false),
-                borderBottomRightRadius: painelRaioEsqInf,
+                ...FOOTER_TIPOGRAFIA_SX,
+                borderBottomRightRadius: RAIO_PAINEL_RODAPE,
               }}
             >
               <span className="inline-flex w-full items-center justify-center gap-1.5">
@@ -293,10 +304,11 @@ export function PedidoDetalhesFooter({
                 void onSubmit()
               }}
               fullWidth
-              className={`h-12 min-h-12 w-full font-semibold shadow-none${!createPending && !canSubmit() ? ' opacity-60' : ''}`}
+              className={`${FOOTER_BTN_CLASS}${!createPending && !canSubmit() ? ' opacity-60' : ''}`}
               sx={{
                 ...footerSavePrimaryBarSx(false),
-                borderBottomRightRadius: painelRaioEsqInf,
+                ...FOOTER_TIPOGRAFIA_SX,
+                borderBottomRightRadius: RAIO_PAINEL_RODAPE,
               }}
             >
               {createPending ? 'Salvando...' : 'Finalizar pedido'}

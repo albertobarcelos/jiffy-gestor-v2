@@ -30,7 +30,7 @@ export function LoginHeading() {
         Sua operação mais inteligente
         <span className="block">começa aqui!</span>
       </h1>
-      <p className="mb-8 text-center text-base font-semibold text-secondary">
+      <p className="mb-8 px-2 text-center text-base font-semibold text-secondary">
         Faça login para acessar o sistema
       </p>
     </>

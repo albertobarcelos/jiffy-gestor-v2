@@ -4,6 +4,7 @@ import { Button } from '@/src/presentation/components/ui/button'
 import {
   footerBarPrimaryMutedSx,
   footerSavePrimaryBarSx,
+  RAIO_PAINEL_RODAPE,
 } from '@/src/presentation/components/ui/jiffy-side-panel-modal'
 import { MdCheck, MdClose } from 'react-icons/md'
 
@@ -15,7 +16,6 @@ export interface EdicaoProdutosFooterProps {
 
 /** Rodapé do modo "Editar produtos" de um pedido delivery: Cancelar + Salvar alterações. */
 export function EdicaoProdutosFooter({ salvando, onCancelar, onSalvar }: EdicaoProdutosFooterProps) {
-  const painelRaioEsqInf = '0.75rem'
 
   return (
     <div className="shrink-0 bg-white">
@@ -52,7 +52,7 @@ export function EdicaoProdutosFooter({ salvando, onCancelar, onSalvar }: EdicaoP
             className="h-12 min-h-12 w-full font-semibold shadow-none"
             sx={{
               ...footerSavePrimaryBarSx(false),
-              borderBottomRightRadius: painelRaioEsqInf,
+              borderBottomRightRadius: RAIO_PAINEL_RODAPE,
             }}
           >
             <span className="inline-flex w-full items-center justify-center gap-1.5">
