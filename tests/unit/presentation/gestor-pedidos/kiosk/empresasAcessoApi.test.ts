@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   deveIrAoLoginPorSessao,
+  filtrarEmpresasPorIdsComDelivery,
   mapEmpresaAcessoItem,
   parsePaginaEmpresasAcesso,
 } from '@/src/presentation/gestor-pedidos/kiosk/empresasAcessoApi'
@@ -32,6 +33,25 @@ describe('empresasAcessoApi', () => {
     expect(pagina.items).toHaveLength(1)
     expect(pagina.count).toBe(25)
     expect(pagina.hasNext).toBe(true)
+    expect(pagina.nextOffset).toBe(1)
+  })
+
+  it('preserva nextOffset do BFF após filtro de delivery', () => {
+    const pagina = parsePaginaEmpresasAcesso({
+      items: [{ id: 'a', nomeFantasia: 'A', cnpj: '00', bloqueado: false }],
+      count: 25,
+      hasNext: true,
+      nextOffset: 10,
+    })
+    expect(pagina.nextOffset).toBe(10)
+  })
+
+  it('mantém só empresas cujo id tem delivery', () => {
+    const lista = [
+      { id: 'com', nomeFantasia: 'A', cnpj: '1', bloqueado: false },
+      { id: 'sem', nomeFantasia: 'B', cnpj: '2', bloqueado: false },
+    ]
+    expect(filtrarEmpresasPorIdsComDelivery(lista, new Set(['com'])).map(e => e.id)).toEqual(['com'])
   })
 
   it('token 401 ou mensagem de expirado manda ao login', () => {

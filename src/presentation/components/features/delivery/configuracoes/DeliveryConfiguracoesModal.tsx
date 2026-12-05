@@ -741,7 +741,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
             }
             info={
               cascoAndroid
-                ? 'Para cada nome do Gestor, informe o IP da térmica na porta 9100. A via de produção vale no cupom separado, na reimpressão da cozinha e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
+                ? 'Para cada nome do Gestor, informe o IP e a porta da térmica. A via de produção vale no cupom separado, na reimpressão da cozinha e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
                 : 'Para cada nome do Gestor, escolha a impressora deste PC. A via de produção vale no cupom separado, na reimpressão da cozinha (ícone da impressora) e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
             }
             resetExpandedWhen={open}

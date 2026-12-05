@@ -17,7 +17,11 @@ import {
   formatTcpPrinterRef,
   isTcpPrinterRef,
   parseTcpPrinterRef,
+  refTcpEmEdicao,
+  vinculoFisicoIncompativelComApk,
 } from '@/src/domain/estacao-impressao/tcpPrinterRef'
+import { CampoHostTcpImpressora } from './CampoHostTcpImpressora'
+import { CampoPortaTcpImpressora } from './CampoPortaTcpImpressora'
 import {
   MODO_IMPRESSAO_IMPRESSORA_OPCOES,
   parseModoImpressaoImpressora,
@@ -112,7 +116,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
     let mudou = false
     const next = { ...vinculos }
     for (const [id, nome] of Object.entries(next)) {
-      if (nome.trim() && !isTcpPrinterRef(nome)) {
+      if (vinculoFisicoIncompativelComApk(nome)) {
         next[id] = ''
         mudou = true
       }
@@ -206,7 +210,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
         <ul className="divide-y divide-gray-100">
           {impressorasLogicas.map(logica => {
             const atual = vinculos[logica.id]?.trim() ?? ''
-            const usandoTcp = isTcpPrinterRef(atual)
+            const usandoTcp = isTcpPrinterRef(atual) || refTcpEmEdicao(atual)
             const tcp = parseTcpPrinterRef(atual)
             const selectValue = usandoTcp ? OPCAO_TCP : somenteTcp ? (atual ? OPCAO_TCP : '') : atual
             const bloquearPorAgente = !somenteTcp && (carregandoFisicas || Boolean(erroFisicas))
@@ -232,7 +236,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                       if (value === OPCAO_TCP) {
                         setVinculo(
                           logica.id,
-                          formatTcpPrinterRef(tcp?.host || '192.168.0.10', tcp?.port || 9100)
+                          formatTcpPrinterRef(tcp?.host || '192.168.0.10', tcp?.port ?? 9100)
                         )
                         return
                       }
@@ -247,7 +251,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                             {nome}
                           </option>
                         ))}
-                    <option value={OPCAO_TCP}>Rede (IP / porta 9100)</option>
+                    <option value={OPCAO_TCP}>Rede (IP e porta)</option>
                   </VinculoSelect>
                   <div className="flex min-w-0 items-center gap-2 sm:block">
                     <span className="shrink-0 text-xs font-semibold text-secondary-text sm:hidden">
@@ -272,30 +276,24 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
 
                 {usandoTcp || (somenteTcp && selectValue === OPCAO_TCP) ? (
                   <div className="flex flex-wrap items-center gap-2 sm:pl-[calc(9rem+0.75rem)]">
-                    <input
-                      aria-label={`IP da impressora ${logica.nome}`}
-                      value={tcp?.host ?? ''}
+                    <CampoHostTcpImpressora
+                      ariaLabel={`IP da impressora ${logica.nome}`}
+                      host={tcp?.host ?? ''}
                       disabled={disabled || (!somenteTcp && Boolean(erroFisicas))}
-                      onChange={e =>
-                        setVinculo(logica.id, formatTcpPrinterRef(e.target.value.trim(), tcp?.port || 9100))
+                      onHostValido={host =>
+                        setVinculo(logica.id, formatTcpPrinterRef(host, tcp?.port ?? 9100))
                       }
-                      placeholder="192.168.0.10"
-                      className="h-9 w-40 rounded-lg border border-gray-200 px-3 text-sm outline-none focus:border-secondary"
                     />
-                    <input
-                      aria-label={`Porta da impressora ${logica.nome}`}
-                      type="number"
-                      min={1}
-                      max={65535}
-                      value={tcp?.port ?? 9100}
+                    <CampoPortaTcpImpressora
+                      ariaLabel={`Porta da impressora ${logica.nome}`}
+                      porta={tcp?.port ?? null}
                       disabled={disabled || (!somenteTcp && Boolean(erroFisicas))}
-                      onChange={e =>
+                      onPortaValida={porta =>
                         setVinculo(
                           logica.id,
-                          formatTcpPrinterRef(tcp?.host || '192.168.0.10', Number(e.target.value) || 9100)
+                          formatTcpPrinterRef(tcp?.host || '192.168.0.10', porta)
                         )
                       }
-                      className="h-9 w-20 rounded-lg border border-gray-200 px-3 text-sm outline-none focus:border-secondary"
                     />
                   </div>
                 ) : null}

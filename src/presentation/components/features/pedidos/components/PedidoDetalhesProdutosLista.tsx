@@ -135,9 +135,9 @@ export function PedidoDetalhesProdutosLista() {
                           ) : null}
                         </div>
                       </div>
-                      {produto.complementos.map(complemento => (
+                      {produto.complementos.map((complemento, compIndex) => (
                         <p
-                          key={`comp-${index}-${complemento.grupoId}-${complemento.id}`}
+                          key={`comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`}
                           className="mt-1 flex justify-between gap-3 pl-3 text-xs text-gray-600"
                         >
                           <span className="min-w-0 break-words">
@@ -287,9 +287,9 @@ export function PedidoDetalhesProdutosLista() {
                           </span>
                         </div>
                       </div>
-                      {produto.complementos.map(complemento => (
+                      {produto.complementos.map((complemento, compIndex) => (
                         <div
-                          key={`comp-${index}-${complemento.grupoId}-${complemento.id}`}
+                          key={`comp-${index}-${compIndex}-${complemento.grupoId}-${complemento.id}`}
                           className={`-mt-0.5 flex items-center gap-1 rounded ${
                             index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
                           }`}

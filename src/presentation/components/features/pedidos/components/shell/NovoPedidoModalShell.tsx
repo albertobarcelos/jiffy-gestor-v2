@@ -10,6 +10,7 @@ import { NovoPedidoAuxiliaryModals } from '../NovoPedidoAuxiliaryModals'
 import { PedidoWizardStepsView } from '../PedidoWizardStepsView'
 import { PedidoDetalhesView } from '../PedidoDetalhesView'
 import { PedidoDetalhesFooter } from '../detalhes/PedidoDetalhesFooter'
+import { PedidoDetalhesReimprimirFlutuante } from '../detalhes/PedidoDetalhesReimprimirFlutuante'
 import { EdicaoProdutosFooter } from '../detalhes/EdicaoProdutosFooter'
 import type { NovoPedidoShellProps } from '../../hooks/orchestrator/types'
 import { useNovoPedidoFormContext } from '../../context/NovoPedidoFormContext'
@@ -118,6 +119,7 @@ export function NovoPedidoModalShell(props: NovoPedidoShellProps) {
       >
         <DialogContent
           sx={{
+            position: 'relative',
             width: '100%',
             height: '100%',
             maxHeight: '100dvh',
@@ -162,36 +164,40 @@ export function NovoPedidoModalShell(props: NovoPedidoShellProps) {
             <PedidoDetalhesView />
           </div>
 
-          {modoEdicaoProdutos ? (
-            <NovoPedidoFooterShell>
-              <EdicaoProdutosFooter
-                salvando={salvandoProdutos}
-                onCancelar={onCancelarEdicaoProdutos}
-                onSalvar={onSalvarProdutos}
-              />
-            </NovoPedidoFooterShell>
-          ) : (
-            !(modoVisualizacao && isLoadingVenda) && (
+          <div className="relative shrink-0">
+            {!modoEdicaoProdutos && <PedidoDetalhesReimprimirFlutuante />}
+
+            {modoEdicaoProdutos ? (
               <NovoPedidoFooterShell>
-                <PedidoDetalhesFooter
-                  createPending={createPending}
-                  canSubmit={canSubmit}
-                  onSubmit={onSubmit}
-                  onNextStep={onNextStep}
-                  onPreviousStep={onPreviousStep}
-                  onClose={onClose}
-                  onSuccess={onSuccess}
-                  podeExibirCancelarVendaGestor={podeExibirCancelarVendaGestor}
-                  podeExibirCancelarPedidoDeliveryOperacional={
-                    podeExibirCancelarPedidoDeliveryOperacional
-                  }
-                  podeExibirCancelarNotaFiscal={podeExibirCancelarNotaFiscal}
-                  isSavingPagamentoEntrega={isSavingPagamentoEntrega}
-                  onSalvarPagamentoEntrega={onSalvarPagamentoEntrega}
+                <EdicaoProdutosFooter
+                  salvando={salvandoProdutos}
+                  onCancelar={onCancelarEdicaoProdutos}
+                  onSalvar={onSalvarProdutos}
                 />
               </NovoPedidoFooterShell>
-            )
-          )}
+            ) : (
+              !(modoVisualizacao && isLoadingVenda) && (
+                <NovoPedidoFooterShell>
+                  <PedidoDetalhesFooter
+                    createPending={createPending}
+                    canSubmit={canSubmit}
+                    onSubmit={onSubmit}
+                    onNextStep={onNextStep}
+                    onPreviousStep={onPreviousStep}
+                    onClose={onClose}
+                    onSuccess={onSuccess}
+                    podeExibirCancelarVendaGestor={podeExibirCancelarVendaGestor}
+                    podeExibirCancelarPedidoDeliveryOperacional={
+                      podeExibirCancelarPedidoDeliveryOperacional
+                    }
+                    podeExibirCancelarNotaFiscal={podeExibirCancelarNotaFiscal}
+                    isSavingPagamentoEntrega={isSavingPagamentoEntrega}
+                    onSalvarPagamentoEntrega={onSalvarPagamentoEntrega}
+                  />
+                </NovoPedidoFooterShell>
+              )
+            )}
+          </div>
         </DialogContent>
 
         <NovoPedidoAuxiliaryModals />

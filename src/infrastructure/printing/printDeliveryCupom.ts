@@ -38,7 +38,7 @@ function mensagemFalhaRede(): string {
 
 /**
  * Windows/Chrome: POST no Jiffy Print (`127.0.0.1:38471`).
- * Fredy Android: ponte Kotlin → TCP 9100. Destino físico continua no `printerName`.
+ * Fredy Android: ponte Kotlin → TCP (IP e porta do `printerName`).
  */
 export async function printDeliveryCupom(
   input: PrintDeliveryCupomInput,

@@ -9,6 +9,7 @@ import {
   modalidadeLogisticaDetalhePedido,
   pedidoDetalheEhEntrega,
   pedidoDetalheEhRetirada,
+  podeReimprimirCupomNoDetalhe,
   rotuloEtapaDetalhePedido,
   rotuloTipoAtendimento,
 } from '@/src/presentation/components/features/pedidos/utils/detalheVisaoUnica'
@@ -113,6 +114,63 @@ describe('aplicarHintKanbanNoDtoDetalhe', () => {
     )
     expect(merged.detalhesEntregaPedido?.entregadorNome).toBe('Maria')
     expect(merged.detalhesEntregaPedido?.entregadorTelefone).toBe('65911112222')
+  })
+})
+
+describe('podeReimprimirCupomNoDetalhe', () => {
+  it('libera reimpressão no detalhe delivery nas colunas operacionais, inclusive Novos', () => {
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: true,
+        pedidoDelivery: true,
+        coluna: 'NOVOS_PEDIDOS',
+      })
+    ).toBe(true)
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: true,
+        pedidoDelivery: true,
+        coluna: 'EM_PREPARO',
+      })
+    ).toBe(true)
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: true,
+        pedidoDelivery: true,
+        coluna: 'PRONTO_ENTREGA',
+      })
+    ).toBe(true)
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: true,
+        pedidoDelivery: true,
+        coluna: 'EM_ROTA',
+      })
+    ).toBe(true)
+  })
+
+  it('bloqueia balcão, finalizadas e wizard de criação', () => {
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: true,
+        pedidoDelivery: true,
+        coluna: 'FINALIZADAS',
+      })
+    ).toBe(false)
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: true,
+        pedidoDelivery: false,
+        coluna: 'EM_PREPARO',
+      })
+    ).toBe(false)
+    expect(
+      podeReimprimirCupomNoDetalhe({
+        modoVisualizacao: false,
+        pedidoDelivery: true,
+        coluna: 'EM_PREPARO',
+      })
+    ).toBe(false)
   })
 })
 

@@ -1,18 +1,22 @@
 package br.com.nexsyn.fredy.print
 
+import android.net.Network
+import android.util.Log
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 
 class TcpPrintService(
-    private val connectTimeoutMs: Int = 8_000,
+    private val connectTimeoutMs: Int = 15_000,
     private val soTimeoutMs: Int = 45_000,
+    private val redesLan: () -> List<Network> = { emptyList() },
 ) {
     private val recentes = ConcurrentHashMap<String, Long>()
 
     fun imprimir(job: PrintJob): Resultado {
         val dest = TcpPrinterRefParser.parse(job.printerName)
-            ?: return Resultado.erro("No Android a impressora precisa ser de rede (IP e porta 9100).")
+            ?: return Resultado.erro("No Android a impressora precisa ser de rede (IP e porta).")
 
         val agora = System.currentTimeMillis()
         limparVelhos(agora)
@@ -26,21 +30,37 @@ class TcpPrintService(
             return Resultado.erro("Cupom sem conteúdo para imprimir.")
         }
 
-        return try {
-            Socket().use { socket ->
-                socket.soTimeout = soTimeoutMs
-                socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(dest.host, dest.port), connectTimeoutMs)
-                val out = socket.getOutputStream()
-                repeat(job.copies) { out.write(payload) }
-                out.flush()
+        val alvo = InetSocketAddress(TcpPrinterRefParser.inetAddress(dest.host), dest.port)
+        var ultimo: Exception? = null
+
+        for (rede in redesLan()) {
+            try {
+                enviar(rede.socketFactory.createSocket(), alvo, payload, job.copies)
+                return Resultado(ok = true, duplicate = false)
+            } catch (erro: Exception) {
+                ultimo = erro
+                Log.w(TAG, "TCP $alvo falhou na Wi-Fi/cabo", erro)
             }
+        }
+
+        return try {
+            enviar(Socket(Proxy.NO_PROXY), alvo, payload, job.copies)
             Resultado(ok = true, duplicate = false)
-        } catch (_: Exception) {
+        } catch (erro: Exception) {
             recentes.remove(job.jobId)
-            Resultado.erro(
-                "Não deu para alcançar ${dest.host}:${dest.port}. Confira o IP e se a impressora está na mesma Wi-Fi.",
-            )
+            Log.w(TAG, "TCP $alvo falhou", erro)
+            Resultado.erro(TcpPrintErros.alcance(dest.host, dest.port, ultimo ?: erro))
+        }
+    }
+
+    private fun enviar(socket: Socket, alvo: InetSocketAddress, payload: ByteArray, copies: Int) {
+        socket.use {
+            it.connect(alvo, connectTimeoutMs)
+            it.tcpNoDelay = true
+            it.soTimeout = soTimeoutMs
+            val out = it.getOutputStream()
+            repeat(copies) { _ -> out.write(payload) }
+            out.flush()
         }
     }
 
@@ -68,5 +88,9 @@ class TcpPrintService(
         companion object {
             fun erro(mensagem: String) = Resultado(ok = false, mensagem = mensagem)
         }
+    }
+
+    companion object {
+        private const val TAG = "FredyPrint"
     }
 }

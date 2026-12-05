@@ -14,7 +14,30 @@ export function ipv4Valido(host: string): boolean {
   return partes.length === 4 && partes.every(octetoIpv4)
 }
 
-function portaValida(raw: string): number | null {
+/** Digitação de IPv4: só dígitos e pontos, no máximo 4 octetos de 3 dígitos. */
+export function sanitizarRascunhoIpv4(texto: string): string {
+  const partes = texto.replace(/[^\d.]/g, '').split('.').slice(0, 4)
+  return partes.map(parte => parte.slice(0, 3)).join('.')
+}
+
+/** Prefixo `tcp://` ainda em edição — não é spooler Windows. */
+export function refTcpEmEdicao(ref: string): boolean {
+  return ref.trim().toLowerCase().startsWith('tcp://')
+}
+
+/** No APK, apaga nome de impressora local. Mantém rascunho `tcp://`. */
+export function vinculoFisicoIncompativelComApk(nome: string): boolean {
+  const t = nome.trim()
+  if (!t || refTcpEmEdicao(t) || isTcpPrinterRef(t)) return false
+  return true
+}
+
+export function sanitizarRascunhoPorta(texto: string): string {
+  return texto.replace(/\D/g, '').slice(0, 5)
+}
+
+export function portaTcpValida(raw: string): number | null {
+  if (!/^\d{1,5}$/.test(raw)) return null
   const port = Number.parseInt(raw, 10)
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null
   return port
@@ -27,7 +50,7 @@ export function parseTcpPrinterRef(ref: string): TcpPrinterRef | null {
 
   const tcpMatch = trimmed.match(/^tcp:\/\/([^:/]+):(\d{1,5})$/i)
   if (tcpMatch) {
-    const port = portaValida(tcpMatch[2])
+    const port = portaTcpValida(tcpMatch[2])
     if (port == null) return null
     const host = tcpMatch[1]
     if (host.includes('.') && /^\d/.test(host) && !ipv4Valido(host)) return null
@@ -36,7 +59,7 @@ export function parseTcpPrinterRef(ref: string): TcpPrinterRef | null {
 
   const ipPortMatch = trimmed.match(/^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/)
   if (ipPortMatch) {
-    const port = portaValida(ipPortMatch[2])
+    const port = portaTcpValida(ipPortMatch[2])
     if (port == null || !ipv4Valido(ipPortMatch[1])) return null
     return { host: ipPortMatch[1], port }
   }

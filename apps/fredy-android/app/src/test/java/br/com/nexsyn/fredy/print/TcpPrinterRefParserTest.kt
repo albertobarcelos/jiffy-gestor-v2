@@ -13,6 +13,15 @@ class TcpPrinterRefParserTest {
     }
 
     @Test
+    fun respeitaPortaDiferenteDe9100() {
+        val ref = TcpPrinterRefParser.parse("tcp://10.0.0.8:9101")
+        assertEquals("10.0.0.8", ref?.host)
+        assertEquals(9101, ref?.port)
+        val hostPorta = TcpPrinterRefParser.parse("192.168.0.10:4000")
+        assertEquals(4000, hostPorta?.port)
+    }
+
+    @Test
     fun assumePorta9100ParaIpPuro() {
         val ref = TcpPrinterRefParser.parse("10.0.0.8")
         assertEquals("10.0.0.8", ref?.host)
@@ -26,5 +35,12 @@ class TcpPrinterRefParserTest {
         assertNull(TcpPrinterRefParser.parse("tcp://192.168.1.300:9100"))
         assertNull(TcpPrinterRefParser.parse("EPSON TM-T20"))
         assertNull(TcpPrinterRefParser.parse("192.168.1.0001"))
+    }
+
+    @Test
+    fun inetAddressIpv4NaoDependeDeDns() {
+        val addr = TcpPrinterRefParser.inetAddress("192.168.1.50")
+        assertEquals("192.168.1.50", addr.hostAddress)
+        assertEquals(false, addr.isLoopbackAddress)
     }
 }

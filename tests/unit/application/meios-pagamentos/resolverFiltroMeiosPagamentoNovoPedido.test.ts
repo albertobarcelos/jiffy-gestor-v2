@@ -1,47 +1,88 @@
 import { describe, expect, it } from 'vitest'
 import { MeioPagamento } from '@/src/domain/entities/MeioPagamento'
 import {
-  coletarMeiosDasPaginas,
-  meioVisivelNoPedidoManual,
-  unirMeiosPedidoManual,
+  filtrarMeiosPedidoManual,
+  filtroListagemMeiosPedidoManual,
+  meioVisivelNoPedidoBalcao,
+  meioVisivelParaTipoPedidoManual,
 } from '@/src/application/meios-pagamentos/resolverFiltroMeiosPagamentoNovoPedido'
 
-function meio(id: string, entrega: boolean, retirada: boolean) {
-  return MeioPagamento.create(id, id, false, 'pix', true, false, null, entrega, retirada)
+function meio(
+  id: string,
+  entrega: boolean,
+  retirada: boolean,
+  ativo = true
+) {
+  return MeioPagamento.create(id, id, false, 'pix', ativo, false, null, entrega, retirada)
 }
 
-describe('meioVisivelNoPedidoManual', () => {
-  it('mostra se entrega ou retirada estiver ligada', () => {
-    expect(meioVisivelNoPedidoManual(meio('pix', true, false))).toBe(true)
-    expect(meioVisivelNoPedidoManual(meio('pix', false, true))).toBe(true)
-    expect(meioVisivelNoPedidoManual(meio('pix', true, true))).toBe(true)
+describe('filtroListagemMeiosPedidoManual', () => {
+  it('balcão pede só Terminal, sem canal delivery nem legado', () => {
+    expect(filtroListagemMeiosPedidoManual(null)).toEqual({ ativo: true })
+    expect(filtroListagemMeiosPedidoManual(undefined)).toEqual({ ativo: true })
   })
 
-  it('esconde o meio só de POS, com as duas flags desligadas', () => {
-    expect(meioVisivelNoPedidoManual(meio('pos', false, false))).toBe(false)
+  it('entrega pede só o canal entrega', () => {
+    expect(filtroListagemMeiosPedidoManual('entrega')).toEqual({ ativoEntregaDelivery: true })
+  })
+
+  it('retirada pede só o canal retirada', () => {
+    expect(filtroListagemMeiosPedidoManual('retirada')).toEqual({ ativoRetiradaDelivery: true })
   })
 })
 
-describe('unirMeiosPedidoManual', () => {
-  it('junta entrega-only e retirada-only e ignora POS', () => {
-    const soEntrega = meio('entrega', true, false)
-    const soRetirada = meio('retirada', false, true)
-    const soPos = meio('pos', false, false)
-    const unidos = unirMeiosPedidoManual([soEntrega, soPos], [soRetirada, soPos])
-    expect(unidos.map(item => item.getId()).sort()).toEqual(['entrega', 'retirada'])
+describe('meioVisivelNoPedidoBalcao', () => {
+  it('mostra meio com Terminal ativo, mesmo sem canal delivery', () => {
+    expect(meioVisivelNoPedidoBalcao(meio('pos', false, false, true))).toBe(true)
   })
 
-  it('não duplica meio que veio nas duas listas', () => {
-    const ambos = meio('pix', true, true)
-    const unidos = unirMeiosPedidoManual([ambos], [ambos])
-    expect(unidos).toHaveLength(1)
-    expect(unidos[0].getId()).toBe('pix')
+  it('esconde meio com Terminal desligado', () => {
+    expect(meioVisivelNoPedidoBalcao(meio('off', true, true, false))).toBe(false)
+  })
+})
+
+describe('meioVisivelParaTipoPedidoManual', () => {
+  it('em pedido de retirada só aceita canal retirada', () => {
+    expect(meioVisivelParaTipoPedidoManual(meio('pix', true, false), 'retirada')).toBe(false)
+    expect(meioVisivelParaTipoPedidoManual(meio('pix', false, true), 'retirada')).toBe(true)
+    expect(meioVisivelParaTipoPedidoManual(meio('pix', true, true), 'retirada')).toBe(true)
   })
 
-  it('esgota páginas antes de unir', () => {
-    const page1 = { meiosPagamento: [meio('a', true, false)] }
-    const page2 = { meiosPagamento: [meio('b', false, true)] }
-    const unidos = unirMeiosPedidoManual(coletarMeiosDasPaginas([page1, page2]))
-    expect(unidos.map(item => item.getId()).sort()).toEqual(['a', 'b'])
+  it('em pedido de entrega só aceita canal entrega', () => {
+    expect(meioVisivelParaTipoPedidoManual(meio('pix', true, false), 'entrega')).toBe(true)
+    expect(meioVisivelParaTipoPedidoManual(meio('pix', false, true), 'entrega')).toBe(false)
+  })
+
+  it('sem tipo (balcão) usa Terminal, não o canal delivery', () => {
+    expect(meioVisivelParaTipoPedidoManual(meio('pos', false, false, true), null)).toBe(true)
+    expect(meioVisivelParaTipoPedidoManual(meio('delivery-only', true, false, false), null)).toBe(
+      false
+    )
+  })
+})
+
+describe('filtrarMeiosPedidoManual', () => {
+  it('sem tipo (balcão) mantém só Terminal ativo', () => {
+    const terminal = meio('terminal', false, false, true)
+    const soEntregaInativo = meio('entrega-off', true, false, false)
+    expect(filtrarMeiosPedidoManual([terminal, soEntregaInativo], null).map(item => item.getId())).toEqual([
+      'terminal',
+    ])
+  })
+
+  it('com tipo retirada descarta meio só de entrega', () => {
+    const soEntrega = meio('totem-pix', true, false)
+    const soRetirada = meio('parcela', false, true)
+    expect(
+      filtrarMeiosPedidoManual([soEntrega, soRetirada], 'retirada').map(item => item.getId())
+    ).toEqual(['parcela'])
+  })
+
+  it('com tipo entrega descarta meio só de retirada', () => {
+    const soEntrega = meio('totem-pix', true, false)
+    const soRetirada = meio('parcela', false, true)
+    expect(
+      filtrarMeiosPedidoManual([soEntrega, soRetirada], 'entrega').map(item => item.getId())
+    ).toEqual(['totem-pix'])
   })
 })

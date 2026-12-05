@@ -29,6 +29,7 @@ describe('fredyAndroidPrintBridge', () => {
   it('recusa impressora que não é TCP', () => {
     expect(mensagemImpressaoFredyAndroid('EPSON TM-T20')).toMatch(/rede/i)
     expect(mensagemImpressaoFredyAndroid('tcp://10.0.0.8:9100')).toBeNull()
+    expect(mensagemImpressaoFredyAndroid('tcp://10.0.0.8:9101')).toBeNull()
   })
 
   it('entrega o PrintJob à ponte nativa e devolve o resultado', async () => {
