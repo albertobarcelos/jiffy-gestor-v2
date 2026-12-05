@@ -1,35 +1,28 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MdDelete, MdLock, MdQrCode2, MdSearch } from 'react-icons/md'
 import { Tooltip as MuiTooltip } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
-import { useAuthStore } from '@/src/presentation/stores/authStore'
+import type {
+  EntregadorCadastroResumo,
+  FiltroStatusEntregadorCadastro,
+} from '@/src/application/dto/delivery/EntregadorCadastroDTO'
 import { useTenantEmpresaId } from '@/src/presentation/hooks/useTenantQueryKey'
 import { invalidarQueriesEntregadores } from '@/src/presentation/components/features/pedidos/hooks/data/useEntregadoresQuery'
-import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
+import {
+  useAlterarStatusEntregadorCadastro,
+  useEntregadoresCadastroLista,
+  useExcluirEntregadorCadastro,
+} from '@/src/presentation/hooks/useEntregadoresCadastroLista'
 import { showToast } from '@/src/shared/utils/toast'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import { formatarTelefoneBr } from '@/src/shared/utils/telefoneBr'
-import { textoErroCorpoApi } from '@/src/infrastructure/api/apiClient'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/src/presentation/components/ui/dialog'
 import { EntregadorDeliveryModal } from './EntregadorDeliveryModal'
 import { EntregadorSenhaDialog } from './EntregadorSenhaDialog'
 import { EntregadorPwaQrDialog } from './EntregadorPwaQrDialog'
-
-export interface EntregadorDeliveryResumo {
-  id: string
-  nome: string | null
-  telefone?: string | null
-  ativo: boolean
-}
+import { EntregadorDialogExclusao } from './EntregadorDialogExclusao'
 
 const LISTA_GRADE =
   'grid w-full min-w-0 grid-cols-[minmax(0,1fr)_3rem_2.75rem_1.75rem] items-center gap-x-2 md:grid-cols-[minmax(0,1.4fr)_minmax(8rem,1fr)_4.5rem_3.5rem_1.75rem] md:gap-x-2.5'
@@ -46,93 +39,29 @@ const TOOLTIP_SLOT_PROPS = {
   },
 } as const
 
-function parseAtivoCampo(value: unknown): boolean | null {
-  if (typeof value === 'boolean') return value
-  if (value === 'true' || value === 1 || value === '1') return true
-  if (value === 'false' || value === 0 || value === '0') return false
-  return null
-}
-
-function normalizarResumo(
-  raw: unknown,
-  fallbackAtivo?: boolean
-): EntregadorDeliveryResumo | null {
-  if (!raw || typeof raw !== 'object') return null
-  const row = raw as Record<string, unknown>
-  const id = String(row.id ?? '').trim()
-  if (!id) return null
-  const ativoApi = parseAtivoCampo(row.ativo)
-  return {
-    id,
-    nome: row.nome != null ? String(row.nome) : null,
-    telefone: row.telefone != null ? String(row.telefone) : null,
-    ativo: ativoApi ?? fallbackAtivo ?? true,
-  }
-}
-
-function extrairItems(payload: unknown): unknown[] {
-  if (Array.isArray(payload)) return payload
-  if (payload && typeof payload === 'object') {
-    const o = payload as Record<string, unknown>
-    if (Array.isArray(o.items)) return o.items
-    if (Array.isArray(o.data)) return o.data
-  }
-  return []
-}
-
-async function mensagemErroHttp(res: Response): Promise<string> {
-  const raw: unknown = await res.json().catch(() => ({}))
-  return (
-    textoErroCorpoApi(raw) ||
-    (raw &&
-    typeof raw === 'object' &&
-    'error' in raw &&
-    typeof (raw as { error: unknown }).error === 'string'
-      ? (raw as { error: string }).error
-      : '') ||
-    `Erro HTTP ${res.status}`
-  )
-}
-
 function telefoneListaExibicao(valor?: string | null): string {
   if (!valor?.trim()) return '-'
   return formatarTelefoneBr(valor) || valor
 }
 
 export function EntregadoresList() {
-  const { isAuthenticated } = useAuthStore()
   const queryClient = useQueryClient()
   const empresaId = useTenantEmpresaId()
-  const [entregadores, setEntregadores] = useState<EntregadorDeliveryResumo[]>([])
-  const [isLoading, setIsLoading] = useState(false)
   const [searchText, setSearchText] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [filterStatus, setFilterStatus] = useState<'Todos' | 'Ativo' | 'Desativado'>('Ativo')
-  const [total, setTotal] = useState(0)
+  const [filterStatus, setFilterStatus] = useState<FiltroStatusEntregadorCadastro>('Ativo')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletingNome, setDeletingNome] = useState<string | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
   const [senhaEntregadorId, setSenhaEntregadorId] = useState<string | null>(null)
   const [senhaEntregadorNome, setSenhaEntregadorNome] = useState<string | null>(null)
   const [pwaQrAberto, setPwaQrAberto] = useState(false)
-  const [togglingAtivo, setTogglingAtivo] = useState<Record<string, boolean>>({})
+  const [ativoOtimista, setAtivoOtimista] = useState<Record<string, boolean>>({})
 
-  const searchTextRef = useRef('')
-  const filterStatusRef = useRef(filterStatus)
   const debounceTimerRef = useRef<NodeJS.Timeout | undefined>(undefined)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const hasLoadedInitialRef = useRef(false)
-
-  useEffect(() => {
-    searchTextRef.current = debouncedSearch
-  }, [debouncedSearch])
-
-  useEffect(() => {
-    filterStatusRef.current = filterStatus
-  }, [filterStatus])
 
   useEffect(() => {
     if (debounceTimerRef.current) {
@@ -150,87 +79,23 @@ export function EntregadoresList() {
     }
   }, [searchText])
 
-  const loadEntregadores = useCallback(async () => {
-    const token = useAuthStore.getState().tenantAuth?.getAccessToken()
-    if (!token) return
+  const listaQuery = useEntregadoresCadastroLista(debouncedSearch.trim(), filterStatus)
+  const alterarStatus = useAlterarStatusEntregadorCadastro()
+  const excluirCadastro = useExcluirEntregadorCadastro()
 
-    setIsLoading(true)
-    try {
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      }
-      const q = searchTextRef.current.trim()
-      const status = filterStatusRef.current
-
-      const montarParams = (ativo?: boolean) => {
-        const params = new URLSearchParams({ limit: '100', offset: '0' })
-        if (q) params.set('q', q)
-        if (ativo === true) params.set('ativo', 'true')
-        if (ativo === false) params.set('ativo', 'false')
-        return params
-      }
-
-      const buscar = async (ativo?: boolean) => {
-        const res = await fetchGestorApi(
-          `/api/delivery/entregadores?${montarParams(ativo).toString()}`,
-          { headers }
-        )
-        if (!res.ok) {
-          throw new Error(await mensagemErroHttp(res))
-        }
-        const data: unknown = await res.json()
-        const count =
-          data &&
-          typeof data === 'object' &&
-          'count' in data &&
-          typeof (data as { count: unknown }).count === 'number'
-            ? (data as { count: number }).count
-            : null
-        const items = extrairItems(data)
-          .map(raw =>
-            normalizarResumo(
-              raw,
-              ativo === undefined ? undefined : ativo
-            )
-          )
-          .filter((item): item is EntregadorDeliveryResumo => item !== null)
-        return { items, count: count ?? items.length }
-      }
-
-      // A listagem do BE (summary) não envia `ativo`; inferimos pelo filtro
-      // (e em "Todos" buscamos ativos + desativados em paralelo).
-      if (status === 'Todos') {
-        const [ativos, desativados] = await Promise.all([
-          buscar(true),
-          buscar(false),
-        ])
-        const items = [...ativos.items, ...desativados.items]
-        setEntregadores(items)
-        setTotal(ativos.count + desativados.count)
-      } else {
-        const resultado = await buscar(status === 'Ativo')
-        setEntregadores(resultado.items)
-        setTotal(resultado.count)
-      }
-    } catch (error) {
-      console.error('Erro ao listar entregadores:', error)
-      showToast.error(error instanceof Error ? error.message : 'Erro ao listar entregadores')
-      setEntregadores([])
-      setTotal(0)
-    } finally {
-      setIsLoading(false)
-      hasLoadedInitialRef.current = true
-    }
-  }, [])
+  const entregadores = (listaQuery.data?.items ?? []).map(item =>
+    ativoOtimista[item.id] === undefined ? item : { ...item, ativo: ativoOtimista[item.id] }
+  )
+  const total = listaQuery.data?.total ?? 0
+  const isLoading = listaQuery.isLoading
+  const jaCarregou = listaQuery.isFetched || listaQuery.isError
 
   useEffect(() => {
-    if (!isAuthenticated) return
-    const token = useAuthStore.getState().tenantAuth?.getAccessToken()
-    if (!token) return
-
-    void loadEntregadores()
-  }, [isAuthenticated, debouncedSearch, filterStatus, loadEntregadores])
+    if (!listaQuery.error) return
+    showToast.error(
+      listaQuery.error instanceof Error ? listaQuery.error.message : 'Erro ao listar entregadores'
+    )
+  }, [listaQuery.error])
 
   const abrirCriar = () => {
     setEditingId(null)
@@ -250,10 +115,9 @@ export function EntregadoresList() {
   const handleSalvo = () => {
     fecharModal()
     invalidarQueriesEntregadores(queryClient, empresaId)
-    void loadEntregadores()
   }
 
-  const abrirSenha = (entregador: EntregadorDeliveryResumo) => {
+  const abrirSenha = (entregador: EntregadorCadastroResumo) => {
     setSenhaEntregadorId(entregador.id)
     setSenhaEntregadorNome(entregador.nome?.trim() || null)
   }
@@ -263,99 +127,55 @@ export function EntregadoresList() {
     setSenhaEntregadorNome(null)
   }
 
-  const handleSenhaSalva = () => {
-    fecharSenha()
+  const handleToggleAtivo = (entregador: EntregadorCadastroResumo, novoAtivo: boolean) => {
+    if (entregador.ativo === novoAtivo) return
+
+    setAtivoOtimista(prev => ({ ...prev, [entregador.id]: novoAtivo }))
+    alterarStatus.mutate(
+      { id: entregador.id, ativo: novoAtivo },
+      {
+        onSuccess: () => {
+          showToast.success(novoAtivo ? 'Entregador ativado.' : 'Entregador desativado.')
+        },
+        onError: error => {
+          showToast.error(error instanceof Error ? error.message : 'Erro ao atualizar status')
+        },
+        onSettled: () => {
+          setAtivoOtimista(prev => {
+            const { [entregador.id]: _, ...rest } = prev
+            return rest
+          })
+        },
+      }
+    )
   }
 
-  const handleToggleAtivo = useCallback(
-    async (entregador: EntregadorDeliveryResumo, novoAtivo: boolean) => {
-      if (entregador.ativo === novoAtivo) return
-
-      const token = useAuthStore.getState().tenantAuth?.getAccessToken()
-      if (!token) {
-        showToast.error('Sessão expirada.')
-        return
-      }
-
-      const previous = entregadores
-      setTogglingAtivo(prev => ({ ...prev, [entregador.id]: true }))
-      setEntregadores(prev =>
-        prev.map(item =>
-          item.id === entregador.id ? { ...item, ativo: novoAtivo } : item
-        )
-      )
-
-      try {
-        const res = await fetchGestorApi(
-          `/api/delivery/entregadores/${encodeURIComponent(entregador.id)}`,
-          {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-            body: JSON.stringify({ ativo: novoAtivo }),
-          }
-        )
-        if (!res.ok) {
-          throw new Error(await mensagemErroHttp(res))
-        }
-
-        showToast.success(
-          novoAtivo ? 'Entregador ativado.' : 'Entregador desativado.'
-        )
-        invalidarQueriesEntregadores(queryClient, empresaId)
-        void loadEntregadores()
-      } catch (error) {
-        setEntregadores(previous)
-        showToast.error(
-          error instanceof Error ? error.message : 'Erro ao atualizar status'
-        )
-      } finally {
-        setTogglingAtivo(prev => {
-          const { [entregador.id]: _, ...rest } = prev
-          return rest
-        })
-      }
-    },
-    [empresaId, entregadores, loadEntregadores, queryClient]
-  )
-
-  const solicitarExclusao = (entregador: EntregadorDeliveryResumo) => {
+  const solicitarExclusao = (entregador: EntregadorCadastroResumo) => {
     setDeletingId(entregador.id)
     setDeletingNome(entregador.nome?.trim() || null)
     setConfirmDeleteOpen(true)
   }
 
-  const confirmarExclusao = async () => {
-    if (!deletingId) return
-    const token = useAuthStore.getState().tenantAuth?.getAccessToken()
-    if (!token) {
-      showToast.error('Sessão expirada.')
-      return
-    }
+  const fecharExclusao = () => {
+    if (excluirCadastro.isPending) return
+    setConfirmDeleteOpen(false)
+    setDeletingId(null)
+    setDeletingNome(null)
+  }
 
-    setIsDeleting(true)
-    try {
-      const res = await fetchGestorApi(`/api/delivery/entregadores/${encodeURIComponent(deletingId)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (!res.ok) {
-        throw new Error(await mensagemErroHttp(res))
-      }
-      showToast.success('Entregador removido.')
-      setConfirmDeleteOpen(false)
-      setDeletingId(null)
-      setDeletingNome(null)
-      invalidarQueriesEntregadores(queryClient, empresaId)
-      void loadEntregadores()
-    } catch (error) {
-      showToast.error(error instanceof Error ? error.message : 'Erro ao remover entregador')
-    } finally {
-      setIsDeleting(false)
-    }
+  const confirmarExclusao = () => {
+    if (!deletingId) return
+    excluirCadastro.mutate(deletingId, {
+      onSuccess: () => {
+        showToast.success('Entregador excluído da listagem.')
+        setConfirmDeleteOpen(false)
+        setDeletingId(null)
+        setDeletingNome(null)
+      },
+      onError: error => {
+        showToast.error(error instanceof Error ? error.message : 'Erro ao excluir entregador')
+      },
+    })
   }
 
   return (
@@ -415,7 +235,7 @@ export function EntregadoresList() {
               <select
                 value={filterStatus}
                 onChange={e =>
-                  setFilterStatus(e.target.value as 'Todos' | 'Ativo' | 'Desativado')
+                  setFilterStatus(e.target.value as FiltroStatusEntregadorCadastro)
                 }
                 className="h-8 w-full rounded-lg border border-gray-200 bg-info px-5 text-sm text-primary-text focus:border-primary focus:outline-none"
               >
@@ -451,13 +271,13 @@ export function EntregadoresList() {
         className="mt-1 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-1 scrollbar-hide md:px-[20px]"
         style={{ maxHeight: 'calc(100vh - 300px)' }}
       >
-        {(isLoading || !hasLoadedInitialRef.current) && entregadores.length === 0 && (
+        {(isLoading || !jaCarregou) && entregadores.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2 py-12">
             <JiffyLoading />
           </div>
         )}
 
-        {entregadores.length === 0 && !isLoading && hasLoadedInitialRef.current && (
+        {entregadores.length === 0 && !isLoading && jaCarregou && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">Nenhum entregador encontrado.</p>
           </div>
@@ -466,6 +286,7 @@ export function EntregadoresList() {
         {entregadores.map((entregador, index) => {
           const isZebraEven = index % 2 === 0
           const bgClass = isZebraEven ? 'bg-gray-50' : 'bg-white'
+          const toggling = ativoOtimista[entregador.id] !== undefined
 
           return (
             <div
@@ -495,9 +316,9 @@ export function EntregadoresList() {
                       checked={entregador.ativo}
                       onChange={e => {
                         e.stopPropagation()
-                        void handleToggleAtivo(entregador, e.target.checked)
+                        handleToggleAtivo(entregador, e.target.checked)
                       }}
-                      disabled={Boolean(togglingAtivo[entregador.id])}
+                      disabled={toggling}
                       bordered={false}
                       size="sm"
                       className="shrink-0 px-0 py-0"
@@ -535,11 +356,11 @@ export function EntregadoresList() {
                 onTouchStart={e => e.stopPropagation()}
               >
                 {!entregador.ativo ? (
-                  <MuiTooltip title="Remover entregador" placement="bottom" slotProps={TOOLTIP_SLOT_PROPS}>
+                  <MuiTooltip title="Excluir da listagem" placement="bottom" slotProps={TOOLTIP_SLOT_PROPS}>
                     <button
                       type="button"
-                      aria-label="Remover entregador"
-                      disabled={isDeleting && deletingId === entregador.id}
+                      aria-label="Excluir entregador da listagem"
+                      disabled={excluirCadastro.isPending && deletingId === entregador.id}
                       onClick={() => solicitarExclusao(entregador)}
                       className="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-red-50 disabled:opacity-50"
                     >
@@ -552,7 +373,7 @@ export function EntregadoresList() {
           )
         })}
 
-        {isLoading && entregadores.length > 0 && (
+        {listaQuery.isFetching && entregadores.length > 0 && (
           <div className="flex justify-center py-4">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           </div>
@@ -574,48 +395,16 @@ export function EntregadoresList() {
         entregadorId={senhaEntregadorId}
         entregadorNome={senhaEntregadorNome}
         onClose={fecharSenha}
-        onSalvo={handleSenhaSalva}
+        onSalvo={fecharSenha}
       />
 
-      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remover cadastro permanentemente?</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 text-sm text-secondary-text">
-            <p>
-              {deletingNome
-                ? `O cadastro do entregador "${deletingNome}" será removido de forma permanente.`
-                : 'O cadastro deste entregador será removido de forma permanente.'}
-            </p>
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700">
-              Atenção: esta ação não poderá ser desfeita e não será possível
-              recadastrar este entregador.
-            </p>
-          </div>
-          <DialogFooter className="gap-2 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmDeleteOpen(false)
-                setDeletingId(null)
-                setDeletingNome(null)
-              }}
-              className="rounded-lg border border-gray-200 px-4 py-2 text-sm"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={isDeleting}
-              onClick={() => void confirmarExclusao()}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {isDeleting ? 'Removendo...' : 'Remover permanentemente'}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EntregadorDialogExclusao
+        aberto={confirmDeleteOpen}
+        nome={deletingNome}
+        excluindo={excluirCadastro.isPending}
+        onCancelar={fecharExclusao}
+        onConfirmar={confirmarExclusao}
+      />
     </div>
   )
 }
