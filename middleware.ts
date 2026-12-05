@@ -68,16 +68,6 @@ function veioDoAppEntregador(request: NextRequest): boolean {
   )
 }
 
-function isRotaRelatorioProdutosVendidosBloqueada(pathname: string): boolean {
-  const modulo = stripGestaoEmpresaSlugFromPath(pathname)
-  return (
-    modulo === '/relatorios-produtos-vendidos' ||
-    modulo.startsWith('/relatorios-produtos-vendidos/') ||
-    modulo === '/relatorios-produtos-vendidos-mvp' ||
-    modulo.startsWith('/relatorios-produtos-vendidos-mvp/')
-  )
-}
-
 function urlLoginPreservandoGestor(request: NextRequest): URL {
   const dest = new URL('/login', request.url)
   if (veioDoAppEntregador(request) || request.nextUrl.searchParams.has(QUERY_EXPEDICAO)) {
@@ -242,21 +232,6 @@ export function middleware(request: NextRequest) {
   // Antiga URL /dashboard/v2 → /dashboard
   if (pathname === '/dashboard/v2' || pathname === '/dashboard/v2/') {
     return NextResponse.redirect(new URL('/dashboard', request.url))
-  }
-
-  /**
-   * Relatório de produtos vendidos fora do ar: a montagem no BFF sobrecarrega a API.
-   * 307 para poder reabrir depois sem redirect permanente no navegador.
-   * Cobre /gestao/{empresa}/... e o alias -mvp.
-   */
-  if (isRotaRelatorioProdutosVendidosBloqueada(pathname)) {
-    const empresaSlugRelatorio = parseEmpresaSlugFromPath(pathname)
-    const dest = request.nextUrl.clone()
-    dest.pathname = empresaSlugRelatorio
-      ? buildGestaoPath(empresaSlugRelatorio, '/dashboard')
-      : '/dashboard'
-    dest.search = ''
-    return NextResponse.redirect(dest, 307)
   }
 
   // Rota renomeada: /painel-contador → /portal-contador

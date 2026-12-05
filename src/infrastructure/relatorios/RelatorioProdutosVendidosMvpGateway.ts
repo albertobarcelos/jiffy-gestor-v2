@@ -348,6 +348,7 @@ function prepararContexto(input: ConsultarRelatorioProdutosVendidosMvpInput): Co
   const pipelineBase: PipelineOptsForCache = {
     apiClient,
     headers,
+    empresaId: input.empresaId,
     paramsIntervaloPdV,
     sort,
     grupoIdSet: parseIdSet(input.grupoIdsParam),

@@ -1,24 +1,54 @@
 import { serializarPedidosDeliveryQueryParams } from '@/src/application/dto/api/pedidoDeliveryListQuery'
+import { comRetry429 } from '@/src/application/shared/retryHttp429'
 import type { PedidosDeliveryListResponse } from '@/src/application/dto/api/pedidoDeliveryListApi'
 import type { PedidoDeliverySummaryApi } from '@/src/application/dto/api/pedidoDeliveryListApi'
 import type { ApiClient } from '@/src/infrastructure/api/apiClient'
 
 const PAGE_SIZE = 100
 const MAX_PAGES = 200
+const CACHE_TTL_MS = 90_000
 
-/**
- * Lista FINALIZADO + CANCELADO do módulo delivery no mesmo período do dashboard.
- * Não substitui o fetch PDV — só devolve o que será somado depois.
- */
-export async function buscarPedidosDeliveryPeriodoDashboard(input: {
+type CacheEntry = {
+  expiresAt: number
+  pedidos: PedidoDeliverySummaryApi[]
+}
+
+type GlobalCache = typeof globalThis & {
+  __jiffyDashboardDeliveryListCache?: Map<string, CacheEntry>
+  __jiffyDashboardDeliveryListInflight?: Map<string, Promise<PedidoDeliverySummaryApi[]>>
+}
+
+export function buildDashboardDeliveryPeriodoCacheKey(input: {
+  empresaId: string
+  inicioIso: string
+  fimIso: string
+}): string {
+  return `${input.empresaId}|${input.inicioIso}|${input.fimIso}`
+}
+
+function getStore(): Map<string, CacheEntry> {
+  const g = globalThis as GlobalCache
+  if (!g.__jiffyDashboardDeliveryListCache) {
+    g.__jiffyDashboardDeliveryListCache = new Map()
+  }
+  return g.__jiffyDashboardDeliveryListCache
+}
+
+function getInflight(): Map<string, Promise<PedidoDeliverySummaryApi[]>> {
+  const g = globalThis as GlobalCache
+  if (!g.__jiffyDashboardDeliveryListInflight) {
+    g.__jiffyDashboardDeliveryListInflight = new Map()
+  }
+  return g.__jiffyDashboardDeliveryListInflight
+}
+
+async function carregarPedidosDeliveryPeriodo(input: {
   apiClient: ApiClient
   headers: HeadersInit
   inicioIso: string
   fimIso: string
 }): Promise<PedidoDeliverySummaryApi[]> {
   const { apiClient, headers, inicioIso, fimIso } = input
-  if (!inicioIso || !fimIso) return []
-
   const items: PedidoDeliverySummaryApi[] = []
   let offset = 0
   let total: number | null = null
@@ -32,9 +62,11 @@ export async function buscarPedidosDeliveryPeriodoDashboard(input: {
       dataFinalizacaoFinal: fimIso,
     })
 
-    const response = await apiClient.request<PedidosDeliveryListResponse>(
-      `/api/v1/delivery/pedidos?${qs.toString()}`,
-      { method: 'GET', headers }
+    const response = await comRetry429(() =>
+      apiClient.request<PedidosDeliveryListResponse>(`/api/v1/delivery/pedidos?${qs.toString()}`, {
+        method: 'GET',
+        headers,
+      })
     )
 
     const data = response.data
@@ -50,4 +82,48 @@ export async function buscarPedidosDeliveryPeriodoDashboard(input: {
   }
 
   return items
+}
+
+/**
+ * Lista FINALIZADO + CANCELADO do módulo delivery no mesmo período do dashboard.
+ * Compartilha dump ~90s entre resumo, evolução, top produtos e métodos de pagamento.
+ */
+export async function buscarPedidosDeliveryPeriodoDashboard(input: {
+  apiClient: ApiClient
+  headers: HeadersInit
+  inicioIso: string
+  fimIso: string
+  empresaId?: string
+}): Promise<PedidoDeliverySummaryApi[]> {
+  const { apiClient, headers, inicioIso, fimIso, empresaId = '' } = input
+  if (!inicioIso || !fimIso) return []
+
+  const cacheKey = buildDashboardDeliveryPeriodoCacheKey({ empresaId, inicioIso, fimIso })
+  const store = getStore()
+  const hit = store.get(cacheKey)
+  if (hit && hit.expiresAt > Date.now()) {
+    return hit.pedidos
+  }
+
+  const inflight = getInflight()
+  const pending = inflight.get(cacheKey)
+  if (pending) return pending
+
+  const promise = carregarPedidosDeliveryPeriodo({ apiClient, headers, inicioIso, fimIso })
+    .then(pedidos => {
+      store.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, pedidos })
+      if (store.size > 30) {
+        const now = Date.now()
+        for (const [k, v] of store) {
+          if (now > v.expiresAt) store.delete(k)
+        }
+      }
+      return pedidos
+    })
+    .finally(() => {
+      inflight.delete(cacheKey)
+    })
+
+  inflight.set(cacheKey, promise)
+  return promise
 }

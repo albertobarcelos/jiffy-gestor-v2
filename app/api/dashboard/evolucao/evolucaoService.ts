@@ -1,6 +1,7 @@
 import { ApiClient } from '@/src/infrastructure/api/apiClient'
 import { resolverTimezoneAgregacaoEmpresa } from '@/src/shared/utils/timezoneAgregacaoEmpresa'
 import { buscarPedidosDeliveryPeriodoDashboard } from '@/src/infrastructure/dashboard/buscarPedidosDeliveryPeriodoDashboard'
+import { obterListaVendasPdvPeriodo } from '@/src/infrastructure/dashboard/dashboardVendasListaPeriodoCache'
 import {
   pedidoDeliveryEhCancelado,
   pedidoDeliveryEhFinalizado,
@@ -12,13 +13,6 @@ export type VendaLike = {
   dataFinalizacao?: string
   valorFinal?: number
   dataCancelamento?: string | null
-}
-
-export type VendasPage = {
-  items?: VendaLike[]
-  totalPages?: number
-  count?: number
-  limit?: number
 }
 
 export async function obterFusoAgregacaoDaEmpresaLogada(
@@ -167,53 +161,21 @@ export async function fetchAllVendasStatus(args: {
   dataFinalizacaoInicial?: string
   dataFinalizacaoFinal?: string
   status: Status
+  empresaId?: string
 }): Promise<VendaLike[]> {
-  const { apiClient, headers, dataFinalizacaoInicial, dataFinalizacaoFinal, status } = args
-  const limit = 100
-  let offset = 0
-  let totalPages = 1
-  const all: VendaLike[] = []
-
-  while (offset / limit < totalPages) {
-    const params = new URLSearchParams()
-    if (dataFinalizacaoInicial) params.append('dataFinalizacaoInicial', dataFinalizacaoInicial)
-    if (dataFinalizacaoFinal) params.append('dataFinalizacaoFinal', dataFinalizacaoFinal)
-    params.append('status', status)
-    params.append('limit', String(limit))
-    params.append('offset', String(offset))
-
-    const resp = await apiClient.request<VendasPage>(
-      `/api/v1/operacao-pdv/vendas?${params.toString()}`,
-      {
-        method: 'GET',
-        headers,
-      }
-    )
-
-    const page = resp.data ?? {}
-    const items = Array.isArray(page.items) ? page.items : []
-    all.push(...items)
-
-    if (offset === 0) {
-      if (typeof page.totalPages === 'number' && page.totalPages > 0) {
-        totalPages = page.totalPages
-      } else if (
-        typeof page.count === 'number' &&
-        typeof page.limit === 'number' &&
-        page.limit > 0
-      ) {
-        totalPages = Math.ceil(page.count / page.limit)
-      } else {
-        totalPages = items.length < limit ? 1 : 200
-      }
-      totalPages = Math.max(1, Math.min(totalPages, 200))
-    }
-
-    if (items.length < limit) break
-    offset += limit
-  }
-
-  return all
+  const lista = await obterListaVendasPdvPeriodo({
+    apiClient: args.apiClient,
+    headers: args.headers,
+    empresaId: args.empresaId ?? '',
+    status: args.status,
+    inicioIso: args.dataFinalizacaoInicial ?? '',
+    fimIso: args.dataFinalizacaoFinal ?? '',
+  })
+  return lista.map(item => ({
+    dataFinalizacao: item.dataFinalizacao,
+    valorFinal: item.valorFinal,
+    dataCancelamento: item.dataCancelamento,
+  }))
 }
 
 export async function fetchEvolucaoPoints(args: {
@@ -224,8 +186,18 @@ export async function fetchEvolucaoPoints(args: {
   selectedStatuses: Status[]
   intervaloHora: number | null
   fusoAgregacao: string
+  empresaId?: string
 }) {
-  const { apiClient, headers, periodoInicial, periodoFinal, selectedStatuses, intervaloHora, fusoAgregacao } = args
+  const {
+    apiClient,
+    headers,
+    periodoInicial,
+    periodoFinal,
+    selectedStatuses,
+    intervaloHora,
+    fusoAgregacao,
+    empresaId = '',
+  } = args
   
   const isCustomDates = Boolean(periodoInicial && periodoFinal)
 
@@ -237,6 +209,7 @@ export async function fetchEvolucaoPoints(args: {
           dataFinalizacaoInicial: periodoInicial || undefined,
           dataFinalizacaoFinal: periodoFinal || undefined,
           status: 'FINALIZADA',
+          empresaId,
         })
       : Promise.resolve([]),
     selectedStatuses.includes('CANCELADA')
@@ -246,6 +219,7 @@ export async function fetchEvolucaoPoints(args: {
           dataFinalizacaoInicial: periodoInicial || undefined,
           dataFinalizacaoFinal: periodoFinal || undefined,
           status: 'CANCELADA',
+          empresaId,
         })
       : Promise.resolve([]),
     periodoInicial && periodoFinal
@@ -254,6 +228,7 @@ export async function fetchEvolucaoPoints(args: {
           headers,
           inicioIso: periodoInicial,
           fimIso: periodoFinal,
+          empresaId,
         }).catch(err => {
           console.warn('Dashboard: não foi possível somar delivery na evolução', err)
           return []

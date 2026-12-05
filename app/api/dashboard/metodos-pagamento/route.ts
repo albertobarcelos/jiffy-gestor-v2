@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { HTTP_CONCORRENCIA_PADRAO, mapearComLimite } from '@/src/application/shared/executarComLimite'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { calcularPeriodoNoFusoEmpresa } from '@/src/shared/utils/periodoNoFusoEmpresa'
 import { ApiClient } from '@/src/infrastructure/api/apiClient'
@@ -7,13 +8,12 @@ import {
   acrescentarCobrancasDeliveryAoAgregado,
   idsMeiosCobrancasDelivery,
 } from '@/src/infrastructure/dashboard/agregarMetricasDeliveryDashboard'
-
-interface VendaListApiResponse {
-  items: { id: string }[]
-  count?: number
-  totalPages?: number
-  limit?: number
-}
+import {
+  buildDashboardVendasPeriodoCacheKey,
+  obterDetalhesVendasFinalizadasPeriodo,
+} from '@/src/infrastructure/dashboard/dashboardVendasPeriodoCache'
+import { montarParamsDashboardVendasPeriodo } from '@/src/infrastructure/dashboard/montarParamsDashboardPeriodo'
+import type { VendaDetalheProdutos } from '@/src/infrastructure/dashboard/agregarVendasPorProdutoPdv'
 
 interface VendaDetalhesApiResponse {
   id: string
@@ -40,94 +40,29 @@ interface MeioPagamentoApiResponse {
   formaPagamentoFiscal?: string
 }
 
-const VENDAS_LIST_PAGE_SIZE = 100
-const VENDAS_DETALHE_CONCORRENCIA = 64
 const MEIOS_LIST_PAGE_SIZE = 100
-const MEIOS_FETCH_CONCORRENCIA = 16
 
-async function promisePool<T, R>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = []
-  for (let i = 0; i < items.length; i += concurrency) {
-    const chunk = items.slice(i, i + concurrency)
-    const chunkResults = await Promise.all(chunk.map(fn))
-    results.push(...chunkResults)
+function detalheParaPagamentos(detalhe: VendaDetalheProdutos): VendaDetalhesApiResponse | null {
+  if (!detalhe) return null
+  const rec = detalhe as VendaDetalheProdutos & { id?: string }
+  return {
+    id: typeof rec.id === 'string' ? rec.id : '',
+    status: rec.status,
+    dataFinalizacao: rec.dataFinalizacao,
+    dataCancelamento: rec.dataCancelamento,
+    troco: rec.troco,
+    valorFinal: rec.valorFinal,
+    pagamentos: (rec.pagamentos ?? []).map(pagamento => ({
+      id: String(pagamento.id ?? ''),
+      valor: typeof pagamento.valor === 'number' ? pagamento.valor : 0,
+      meioPagamentoId: String(pagamento.meioPagamentoId ?? ''),
+      cancelado: pagamento.cancelado === true,
+      canceladoPorId: pagamento.canceladoPorId,
+      dataCancelamento: pagamento.dataCancelamento,
+      isTefUsed: pagamento.isTefUsed,
+      isTefConfirmed: pagamento.isTefConfirmed,
+    })),
   }
-  return results
-}
-
-async function fetchVendasListPage(
-  baseUrl: string,
-  headers: HeadersInit,
-  baseParams: URLSearchParams,
-  pageIndex: number
-): Promise<VendaListApiResponse> {
-  const currentParams = new URLSearchParams(baseParams.toString())
-  currentParams.append('limit', VENDAS_LIST_PAGE_SIZE.toString())
-  currentParams.append('offset', (pageIndex * VENDAS_LIST_PAGE_SIZE).toString())
-  const vendasUrl = `${baseUrl}/api/v1/operacao-pdv/vendas?${currentParams.toString()}`
-  const vendasResponse = await fetch(vendasUrl, { headers })
-  if (!vendasResponse.ok) {
-    const detalhe = await vendasResponse.text().catch(() => '')
-    throw new Error(
-      `Erro ao buscar vendas finalizadas (página ${pageIndex + 1}) [HTTP ${vendasResponse.status}]${detalhe ? `: ${detalhe.slice(0, 300)}` : ''}`
-    )
-  }
-  return vendasResponse.json() as Promise<VendaListApiResponse>
-}
-
-async function fetchAllVendasFinalizadas(
-  baseUrl: string,
-  headers: HeadersInit,
-  periodoInicial: string,
-  periodoFinal: string
-): Promise<string[]> {
-  const baseParams = new URLSearchParams()
-  if (periodoInicial && periodoFinal) {
-    baseParams.append('dataFinalizacaoInicial', periodoInicial)
-    baseParams.append('dataFinalizacaoFinal', periodoFinal)
-  }
-  baseParams.append('status', 'FINALIZADA')
-
-  const firstData = await fetchVendasListPage(baseUrl, headers, baseParams, 0)
-  const allIds = firstData.items.map(v => v.id)
-
-  let totalPages = 1
-  if (typeof firstData.totalPages === 'number' && firstData.totalPages > 0) {
-    totalPages = firstData.totalPages
-  } else if (firstData.count != null && firstData.limit != null && firstData.limit > 0) {
-    totalPages = Math.ceil(firstData.count / firstData.limit)
-  } else if (allIds.length < VENDAS_LIST_PAGE_SIZE) {
-    return allIds
-  } else {
-    let page = 1
-    for (;;) {
-      const data = await fetchVendasListPage(baseUrl, headers, baseParams, page)
-      const ids = data.items.map(v => v.id)
-      allIds.push(...ids)
-      if (ids.length < VENDAS_LIST_PAGE_SIZE) {
-        break
-      }
-      page++
-    }
-    return allIds
-  }
-
-  if (totalPages <= 1) {
-    return allIds
-  }
-
-  const restIndexes = Array.from({ length: totalPages - 1 }, (_, i) => i + 1)
-  const restPages = await Promise.all(
-    restIndexes.map(pi => fetchVendasListPage(baseUrl, headers, baseParams, pi))
-  )
-  for (const d of restPages) {
-    allIds.push(...d.items.map(v => v.id))
-  }
-  return allIds
 }
 
 async function fetchAllMeiosPagamentoMap(
@@ -176,35 +111,23 @@ async function garantirMeiosFaltantesNoCache(
   const faltantes = [...idsNecessarios].filter(id => id && !cache.has(id))
   if (faltantes.length === 0) return
 
-  await promisePool(faltantes, MEIOS_FETCH_CONCORRENCIA, async id => {
-    const res = await fetch(`${baseUrl}/api/v1/pagamento/meios-pagamento/${id}`, { headers })
-    if (!res.ok) {
-      return
-    }
-    const data = (await res.json()) as MeioPagamentoApiResponse
-    const mid = String(data.id ?? id)
-    cache.set(mid, {
-      id: mid,
-      nome: data.nome ?? 'Desconhecido',
-      formaPagamentoFiscal: data.formaPagamentoFiscal,
-    })
-  })
-}
-
-async function fetchDetalhesVendasEmLotes(
-  baseUrl: string,
-  headers: HeadersInit,
-  vendaIds: string[]
-): Promise<(VendaDetalhesApiResponse | null)[]> {
-  return promisePool(vendaIds, VENDAS_DETALHE_CONCORRENCIA, async vendaId => {
-    const detalhesResponse = await fetch(`${baseUrl}/api/v1/operacao-pdv/vendas/${vendaId}`, {
-      headers,
-    })
-    if (!detalhesResponse.ok) {
-      return null
-    }
-    return detalhesResponse.json() as Promise<VendaDetalhesApiResponse>
-  })
+  await mapearComLimite(
+    faltantes,
+    async id => {
+      const res = await fetch(`${baseUrl}/api/v1/pagamento/meios-pagamento/${id}`, { headers })
+      if (!res.ok) {
+        return
+      }
+      const data = (await res.json()) as MeioPagamentoApiResponse
+      const mid = String(data.id ?? id)
+      cache.set(mid, {
+        id: mid,
+        nome: data.nome ?? 'Desconhecido',
+        formaPagamentoFiscal: data.formaPagamentoFiscal,
+      })
+    },
+    HTTP_CONCORRENCIA_PADRAO
+  )
 }
 
 function isVendaFinalizada(venda: VendaDetalhesApiResponse): boolean {
@@ -320,27 +243,42 @@ export async function GET(request: NextRequest) {
       headers,
       inicioIso: periodoInicialStr,
       fimIso: periodoFinalStr,
+      empresaId: tokenInfo.empresaId ?? '',
     }).catch(err => {
       console.warn('Dashboard: não foi possível somar delivery nas formas de pagamento', err)
       return []
     })
 
-    const meiosPromise = fetchAllMeiosPagamentoMap(baseUrl, headers)
-    const vendaIds = await fetchAllVendasFinalizadas(baseUrl, headers, periodoInicialStr, periodoFinalStr)
+    const paramsPdv = montarParamsDashboardVendasPeriodo({
+      requestSearchParams: searchParams,
+      periodo,
+      timezone,
+      status: 'FINALIZADA',
+    })
+    const cacheKey = buildDashboardVendasPeriodoCacheKey({
+      empresaId: tokenInfo.empresaId ?? '',
+      paramsComIntervalo: paramsPdv,
+    })
 
-    const [paymentMethodCache, detalhesBrutos, deliveryPedidos] = await Promise.all([
-      meiosPromise,
-      vendaIds.length > 0
-        ? fetchDetalhesVendasEmLotes(baseUrl, headers, vendaIds)
-        : Promise.resolve([] as (VendaDetalhesApiResponse | null)[]),
+    const [paymentMethodCache, detalhesPeriodo, deliveryPedidos] = await Promise.all([
+      fetchAllMeiosPagamentoMap(baseUrl, headers),
+      obterDetalhesVendasFinalizadasPeriodo({
+        apiClient,
+        headers,
+        paramsComIntervalo: paramsPdv,
+        cacheKey,
+        empresaId: tokenInfo.empresaId ?? '',
+      }),
       deliveryPromise,
     ])
 
-    if (vendaIds.length === 0 && deliveryPedidos.length === 0) {
+    if (detalhesPeriodo.length === 0 && deliveryPedidos.length === 0) {
       return NextResponse.json([])
     }
-    
-    const allDetailedVendas = detalhesBrutos.filter(Boolean) as VendaDetalhesApiResponse[]
+
+    const allDetailedVendas = detalhesPeriodo
+      .map(detalheParaPagamentos)
+      .filter((item): item is VendaDetalhesApiResponse => item != null)
     const detailedVendas = allDetailedVendas.filter(venda => isVendaFinalizada(venda))
 
     const vendasComPagamentosValidos: Array<{

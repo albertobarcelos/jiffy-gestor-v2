@@ -4,10 +4,12 @@ import {
   type CardapioProdutoMini,
   agregarProdutosLancadosPorProdutoId,
   buscarCardapioMiniPorProdutoIds,
-  buscarDetalhesVendasComProdutosLancados,
-  listarIdsVendasFinalizadasNoPeriodo,
   somarValorFinalDasVendas,
 } from '@/src/infrastructure/dashboard/agregarVendasPorProdutoPdv'
+import {
+  buildDashboardVendasPeriodoCacheKey,
+  obterDetalhesVendasFinalizadasPeriodo,
+} from '@/src/infrastructure/dashboard/dashboardVendasPeriodoCache'
 import type {
   RelatorioProdutoVendidoClasseAbc,
   RelatorioProdutoVendidoLinhaDTO,
@@ -28,6 +30,7 @@ export type LinhaRelatorioProdutoInterna = {
 export type ExecRelatorioProdutosVendidosInput = {
   apiClient: ApiClient
   headers: Record<string, string>
+  empresaId: string
   /** Intervalo vindos de `montarParamsVendasPdvPeriodo` (somente datas de finalização). */
   paramsIntervaloPdV: URLSearchParams
   sort: RelatorioProdutosVendidosSort
@@ -59,6 +62,7 @@ export async function executarRelatorioProdutosVendidosPipeline(
   const {
     apiClient,
     headers,
+    empresaId,
     paramsIntervaloPdV,
     sort,
     grupoIdSet,
@@ -71,13 +75,18 @@ export async function executarRelatorioProdutosVendidosPipeline(
     offset,
   } = opts
 
-  const vendaIdsArray = await listarIdsVendasFinalizadasNoPeriodo({
+  const detalhes = await obterDetalhesVendasFinalizadasPeriodo({
     apiClient,
     headers,
     paramsComIntervalo: paramsIntervaloPdV,
+    cacheKey: buildDashboardVendasPeriodoCacheKey({
+      empresaId,
+      paramsComIntervalo: paramsIntervaloPdV,
+    }),
+    empresaId,
   })
 
-  if (vendaIdsArray.length === 0) {
+  if (detalhes.length === 0) {
     return {
       body: {
         items: [],
@@ -98,27 +107,24 @@ export async function executarRelatorioProdutosVendidosPipeline(
     }
   }
 
-  const detalhes = await buscarDetalhesVendasComProdutosLancados({
-    apiClient,
-    headers,
-    vendaIds: vendaIdsArray,
-  })
-
   const aggregationByProdutoId = agregarProdutosLancadosPorProdutoId(detalhes)
   const produtoIds = Array.from(aggregationByProdutoId.keys())
+  const precisaGrupo = Boolean(grupoIdSet && grupoIdSet.size > 0)
 
-  const miniMap = await buscarCardapioMiniPorProdutoIds({
-    apiClient,
-    headers,
-    produtoIds,
-  })
+  const miniMap = precisaGrupo
+    ? await buscarCardapioMiniPorProdutoIds({
+        apiClient,
+        headers,
+        produtoIds,
+      })
+    : new Map<string, CardapioProdutoMini>()
 
   const linhas: LinhaRelatorioProdutoInterna[] = Array.from(aggregationByProdutoId.entries()).map(
     ([produtoId, agg]) => {
       const mini = miniMap.get(produtoId)
       return {
         produtoId,
-        nome: mini?.nome ?? 'Produto Desconhecido',
+        nome: mini?.nome ?? agg.nome,
         grupoId: mini?.grupoId ?? null,
         grupoNome: mini?.nomeGrupo ?? null,
         quantidade: agg.quantidade,

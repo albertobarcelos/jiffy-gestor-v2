@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { HTTP_CONCORRENCIA_PADRAO, mapearComLimite } from '@/src/application/shared/executarComLimite'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiClient, ApiError } from '@/src/infrastructure/api/apiClient'
 import {
@@ -76,8 +77,9 @@ export async function GET(request: NextRequest) {
 
     const userNames: Record<string, string> = {}
 
-    await Promise.all(
-      uniqueUserIds.map(async (id) => {
+    await mapearComLimite(
+      uniqueUserIds,
+      async id => {
         try {
           const userResp = await apiClient.request<UsuarioPdvResponse>(`/api/v1/pessoas/usuarios-pdv/${id}`, {
             method: 'GET',
@@ -88,7 +90,8 @@ export async function GET(request: NextRequest) {
         } catch {
           // Se falhar, apenas não preenche o nome (client usa fallback).
         }
-      })
+      },
+      HTTP_CONCORRENCIA_PADRAO
     )
 
     const hasMore = items.length === limit

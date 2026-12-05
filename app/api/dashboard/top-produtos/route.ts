@@ -3,7 +3,6 @@ import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiClient, ApiError } from '@/src/infrastructure/api/apiClient'
 import {
   agregarProdutosLancadosPorProdutoId,
-  buscarCardapioMiniPorProdutoIds,
   somarValorFinalDasVendas,
 } from '@/src/infrastructure/dashboard/agregarVendasPorProdutoPdv'
 import {
@@ -11,11 +10,9 @@ import {
   obterDetalhesVendasFinalizadasPeriodo,
 } from '@/src/infrastructure/dashboard/dashboardVendasPeriodoCache'
 import { montarParamsDashboardVendasPeriodo } from '@/src/infrastructure/dashboard/montarParamsDashboardPeriodo'
-import { buscarPedidosDeliveryPeriodoDashboard } from '@/src/infrastructure/dashboard/buscarPedidosDeliveryPeriodoDashboard'
 import {
-  buscarDetalhesPedidosDeliveryDashboard,
-  idsPedidosDeliveryFinalizados,
   mesclarAgregacaoPorProdutoId,
+  obterDetalhesPedidosDeliveryPeriodo,
 } from '@/src/infrastructure/dashboard/buscarDetalhesPedidosDeliveryDashboard'
 
 const TOP_PRODUTOS_CARD_LIMIT = 10
@@ -59,25 +56,18 @@ export async function GET(request: NextRequest) {
         headers,
         paramsComIntervalo: params,
         cacheKey,
+        empresaId: tokenInfo.empresaId ?? '',
       }),
-      (async () => {
-        try {
-          const pedidos = await buscarPedidosDeliveryPeriodoDashboard({
-            apiClient,
-            headers,
-            inicioIso,
-            fimIso,
-          })
-          return buscarDetalhesPedidosDeliveryDashboard({
-            apiClient,
-            headers,
-            pedidoIds: idsPedidosDeliveryFinalizados(pedidos),
-          })
-        } catch (err) {
-          console.warn('Dashboard: não foi possível somar delivery no top produtos', err)
-          return []
-        }
-      })(),
+      obterDetalhesPedidosDeliveryPeriodo({
+        apiClient,
+        headers,
+        empresaId: tokenInfo.empresaId ?? '',
+        inicioIso,
+        fimIso,
+      }).catch(err => {
+        console.warn('Dashboard: não foi possível somar delivery no top produtos', err)
+        return []
+      }),
     ])
 
     if (detalhes.length === 0 && deliveryDetalhes.length === 0) {
@@ -91,18 +81,10 @@ export async function GET(request: NextRequest) {
       agregarProdutosLancadosPorProdutoId(detalhes),
       agregarProdutosLancadosPorProdutoId(deliveryDetalhes)
     )
-    const produtoIds = Array.from(aggregationByProdutoId.keys())
-
-    const miniMap = await buscarCardapioMiniPorProdutoIds({
-      apiClient,
-      headers,
-      produtoIds,
-      concurrency: 20,
-    })
 
     const todasOrdenadas = Array.from(aggregationByProdutoId.entries())
-      .map(([produtoId, agg]) => ({
-        produto: miniMap.get(produtoId)?.nome ?? 'Produto Desconhecido',
+      .map(([, agg]) => ({
+        produto: agg.nome,
         quantidade: agg.quantidade,
         valorTotal: agg.valorTotal,
       }))

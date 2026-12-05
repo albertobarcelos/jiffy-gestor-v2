@@ -228,6 +228,7 @@ async function buscarPontosPeriodo(args: {
   fim: Date
   intervaloHora: number | null
   fusoAgregacao: string
+  empresaId: string
 }): Promise<EvolucaoPoint[]> {
   const selectedStatuses: Status[] = ['FINALIZADA', 'CANCELADA']
   return fetchEvolucaoPoints({
@@ -238,6 +239,7 @@ async function buscarPontosPeriodo(args: {
     selectedStatuses,
     intervaloHora: args.intervaloHora,
     fusoAgregacao: args.fusoAgregacao,
+    empresaId: args.empresaId,
   })
 }
 
@@ -322,6 +324,7 @@ export async function GET(request: NextRequest) {
           fim: fimAtual,
           intervaloHora,
           fusoAgregacao,
+          empresaId: tokenInfo.empresaId ?? '',
         })
       }
       anterior = await buscarPontosPeriodo({
@@ -331,6 +334,7 @@ export async function GET(request: NextRequest) {
         fim: fimAnterior,
         intervaloHora,
         fusoAgregacao,
+        empresaId: tokenInfo.empresaId ?? '',
       })
     } else {
       atual = await buscarPontosPeriodo({
@@ -340,6 +344,7 @@ export async function GET(request: NextRequest) {
         fim: fimAtual,
         intervaloHora,
         fusoAgregacao,
+        empresaId: tokenInfo.empresaId ?? '',
       })
       anterior = []
     }
