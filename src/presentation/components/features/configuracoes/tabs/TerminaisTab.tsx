@@ -3,6 +3,18 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import {
+  DEFAULT_PREFERENCIAS_FINALIZACAO,
+  MODOS_IMPRESSAO_FINALIZACAO_OPCOES,
+  type CamposUpsertPreferenciasTerminal,
+  type PreferenciasFinalizacaoTerminal,
+} from '@/src/application/dto/terminais/PreferenciasFinalizacaoTerminalDTO'
+import {
+  isModoImpressaoFinalizacao,
+  parsePreferenciasFinalizacaoDeApi,
+  terminalIdDePreferencia,
+  valorModoStoneAoAlternar,
+} from '@/src/application/mappers/PreferenciasFinalizacaoTerminalNormalizer'
+import {
   getPreferenciaTerminal,
   listarImpressorasPagina,
   listarPreferenciasPagina,
@@ -10,6 +22,10 @@ import {
   patchTerminal,
   salvarPreferenciasTerminal,
 } from '@/src/infrastructure/api/terminaisConfigApi'
+import {
+  obterPreferenciasTerminalUseCase,
+  salvarPreferenciasTerminalUseCase,
+} from '@/src/infrastructure/composition/preferenciasTerminalUseCases'
 import { Terminal } from '@/src/domain/entities/Terminal'
 import { MdDelete, MdPhone, MdSearch } from 'react-icons/md'
 import { showToast } from '@/src/shared/utils/toast'
@@ -50,7 +66,7 @@ const TERMINAIS_COL_HEADER =
   'font-semibold text-[10px] leading-tight text-primary-text uppercase'
 
 const TERMINAIS_GRID =
-  'grid items-center gap-x-2 min-w-[86rem] [grid-template-columns:minmax(6.5rem,1.1fr)_minmax(7rem,1.3fr)_minmax(6rem,1fr)_3.5rem_minmax(7rem,1fr)_minmax(8.5rem,1.1fr)_repeat(7,5.5rem)_2.5rem]'
+  'grid items-center gap-x-2 min-w-[90rem] [grid-template-columns:minmax(6.5rem,1.1fr)_minmax(7rem,1.3fr)_minmax(6rem,1fr)_3.5rem_minmax(7rem,1fr)_minmax(8.5rem,1.1fr)_minmax(8.5rem,1.1fr)_repeat(6,5.5rem)_2.5rem]'
 
 const OPCOES_TERMINAL_COLUNAS = [
   {
@@ -72,28 +88,22 @@ const OPCOES_TERMINAL_COLUNAS = [
     hint: 'Liga ou desliga o leitor de código de barras',
   },
   {
-    key: 'finalizaDireto',
-    label: 'Finalização direta',
-    header: 'Finalização\ndireta',
-    hint: 'Finaliza sem abrir o modal de opções depois do pagamento',
-  },
-  {
-    key: 'imprimeFinalizacao',
-    label: 'Imprimir cupom',
-    header: 'Imprimir\ncupom',
-    hint: 'Com a finalização direta ligada, define se o cupom sai na hora',
-  },
-  {
-    key: 'finalizaAutomatico',
-    label: 'Finalização automática',
-    header: 'Finalização\nautomática',
-    hint: 'Finaliza sozinho depois do último pagamento no TEF',
-  },
-  {
     key: 'stoneTexto',
     label: 'Stone em texto',
     header: 'Stone em\ntexto',
     hint: 'Stone imprime em texto; desligado segue no modo padrão, por arquivo',
+  },
+  {
+    key: 'finalizaUltimoTef',
+    label: 'Fin. Ulti. TEF',
+    header: 'Fin. Ulti.\nTEF',
+    hint: 'No último pagamento TEF que quita a venda, finaliza direto',
+  },
+  {
+    key: 'remoteLoggingEnabled',
+    label: 'Log remoto',
+    header: 'Log\nremoto',
+    hint: 'Envia o log deste terminal',
   },
 ] as const
 
@@ -138,6 +148,9 @@ function TerminaisListColumnHeader() {
       <div className={`text-center ${TERMINAIS_COL_HEADER}`}>Versão APK</div>
       <div className={`whitespace-pre-line ${TERMINAIS_COL_HEADER}`}>Data última{'\n'}venda</div>
       <div className={TERMINAIS_COL_HEADER}>Imp. Finalização</div>
+      <div className={`whitespace-pre-line ${TERMINAIS_COL_HEADER}`}>
+        Modo de{'\n'}impressão
+      </div>
       {OPCOES_TERMINAL_COLUNAS.map(coluna => (
         <div
           key={coluna.key}
@@ -165,51 +178,60 @@ interface TerminalData {
   rawData: any // Dados brutos da API para campos extras
 }
 
-/** Valor que o PDV trata como impressão Stone em texto na finalização. */
-const MODO_STONE_TEXTO = 'texto'
-
-interface TerminalPreferenceData {
+interface TerminalPreferenceData extends PreferenciasFinalizacaoTerminal {
   compartilharMesas: boolean
   impressoraFinalizacaoNome: string
   impressoraFinalizacaoId?: string
   fiscalAtivo: boolean
   leitorHabilitado: boolean
-  finalizaDireto: boolean
-  finalizaAutomatico: boolean
-  imprimeFinalizacao: boolean
-  modoImpressaoFechamentoStone: string | null
+  remoteLoggingEnabled: boolean
 }
 
-function modoStoneFromApi(valor: unknown): string | null {
-  if (typeof valor !== 'string') return null
+function textoCampo(valor: unknown): string | undefined {
+  if (typeof valor !== 'string') return undefined
   const trimmed = valor.trim()
-  return trimmed.length > 0 ? trimmed : null
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+function impressoraDePreferencia(raw: Record<string, unknown>): {
+  id?: string
+  nome: string
+} {
+  const nested =
+    raw.impressoraFinalizacao && typeof raw.impressoraFinalizacao === 'object'
+      ? (raw.impressoraFinalizacao as Record<string, unknown>)
+      : null
+  const inner =
+    nested?.impressora && typeof nested.impressora === 'object'
+      ? (nested.impressora as Record<string, unknown>)
+      : null
+  const id =
+    textoCampo(raw.impressoraFinalizacaoId) ||
+    textoCampo(nested?.id) ||
+    textoCampo(nested?.impressoraId) ||
+    textoCampo(inner?.id)
+  const nome =
+    textoCampo(nested?.name) ||
+    textoCampo(nested?.nome) ||
+    textoCampo(raw.impressoraFinalizacaoNome) ||
+    textoCampo(inner?.nome) ||
+    textoCampo(inner?.name) ||
+    'Nenhuma'
+  return { id, nome }
 }
 
 /** Normaliza resposta de GET único ou item da lista de preferências */
-function rawToPreferenceData(data: any): TerminalPreferenceData {
-  const impressoraId =
-    data.impressoraFinalizacaoId ||
-    data.impressoraFinalizacao?.id ||
-    data.impressoraFinalizacao?.impressoraId ||
-    data.impressoraFinalizacao?.impressora?.id
-  const impressoraNome =
-    data.impressoraFinalizacao?.name ||
-    data.impressoraFinalizacao?.nome ||
-    data.impressoraFinalizacaoNome ||
-    data.impressoraFinalizacao?.impressora?.nome ||
-    data.impressoraFinalizacao?.impressora?.name ||
-    'Nenhuma'
+function rawToPreferenceData(data: unknown): TerminalPreferenceData {
+  const row = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  const impressora = impressoraDePreferencia(row)
   return {
-    compartilharMesas: !!data.compartilharMesas,
-    impressoraFinalizacaoNome: impressoraNome,
-    impressoraFinalizacaoId: impressoraId,
-    fiscalAtivo: !!data.fiscalAtivo,
-    leitorHabilitado: !!data.leitorHabilitado,
-    finalizaDireto: !!data.finalizaDireto,
-    finalizaAutomatico: !!data.finalizaAutomatico,
-    imprimeFinalizacao: !!data.imprimeFinalizacao,
-    modoImpressaoFechamentoStone: modoStoneFromApi(data.modoImpressaoFechamentoStone),
+    compartilharMesas: !!row.compartilharMesas,
+    impressoraFinalizacaoNome: impressora.nome,
+    impressoraFinalizacaoId: impressora.id,
+    fiscalAtivo: !!row.fiscalAtivo,
+    leitorHabilitado: !!row.leitorHabilitado,
+    remoteLoggingEnabled: !!row.remoteLoggingEnabled,
+    ...parsePreferenciasFinalizacaoDeApi(row),
   }
 }
 
@@ -220,10 +242,8 @@ const DEFAULT_TERMINAL_PREFERENCES: TerminalPreferenceData = {
   impressoraFinalizacaoId: undefined,
   fiscalAtivo: false,
   leitorHabilitado: false,
-  finalizaDireto: false,
-  finalizaAutomatico: false,
-  imprimeFinalizacao: false,
-  modoImpressaoFechamentoStone: null,
+  remoteLoggingEnabled: false,
+  ...DEFAULT_PREFERENCIAS_FINALIZACAO,
 }
 
 function patchPreference(
@@ -384,10 +404,10 @@ export function TerminaisTab() {
 
             listOk = true
             const listData = listResp.data
-            const items: any[] = listData.items || []
+            const items = Array.isArray(listData.items) ? listData.items : []
 
             for (const row of items) {
-              const tid = row.terminalId ?? row.terminal?.id
+              const tid = terminalIdDePreferencia(row)
               if (!tid) {
                 continue
               }
@@ -580,10 +600,10 @@ export function TerminaisTab() {
           impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId, // Preserva o ID da impressora
           fiscalAtivo: prev[terminalId]?.fiscalAtivo ?? false,
           leitorHabilitado: prev[terminalId]?.leitorHabilitado ?? false,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
         },
       }))
 
@@ -628,10 +648,10 @@ export function TerminaisTab() {
             impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId, // Preserva o ID da impressora
             fiscalAtivo: prev[terminalId]?.fiscalAtivo ?? false,
             leitorHabilitado: prev[terminalId]?.leitorHabilitado ?? false,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
           },
         }))
       } finally {
@@ -661,10 +681,10 @@ export function TerminaisTab() {
           impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId,
           fiscalAtivo: novoValor,
           leitorHabilitado: prev[terminalId]?.leitorHabilitado ?? false,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
         },
       }))
 
@@ -706,10 +726,10 @@ export function TerminaisTab() {
             impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId,
             fiscalAtivo: !novoValor,
             leitorHabilitado: prev[terminalId]?.leitorHabilitado ?? false,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
           },
         }))
       } finally {
@@ -739,10 +759,10 @@ export function TerminaisTab() {
           impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId,
           fiscalAtivo: prev[terminalId]?.fiscalAtivo ?? false,
           leitorHabilitado: novoValor,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
         },
       }))
 
@@ -784,10 +804,10 @@ export function TerminaisTab() {
             impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId,
             fiscalAtivo: prev[terminalId]?.fiscalAtivo ?? false,
             leitorHabilitado: !novoValor,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
-          modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+            modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+            finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+            remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
           },
         }))
       } finally {
@@ -805,7 +825,7 @@ export function TerminaisTab() {
       terminalId: string,
       campo: string,
       patch: Partial<TerminalPreferenceData>,
-      fields: Record<string, unknown>,
+      fields: CamposUpsertPreferenciasTerminal,
       mensagemOk: string
     ) => {
       const token = useAuthStore.getState().tenantAuth?.getAccessToken()
@@ -826,32 +846,27 @@ export function TerminaisTab() {
       })
 
       try {
-        const response = await salvarPreferenciasTerminal(token, {
-            terminaisId: terminalId,
-            fields,
-          })
-
-        if (!response.ok) {
-          throw new Error(response.error)
-        }
+        await salvarPreferenciasTerminalUseCase.execute(token, {
+          terminalId,
+          fields,
+        })
 
         try {
-          const prefsResponse = await getPreferenciaTerminal(token, terminalId)
-          if (prefsResponse.ok) {
-            const prefsData = prefsResponse.data
-            setPreferencesMap(prev => ({
-              ...prev,
-              [terminalId]: rawToPreferenceData(prefsData),
-            }))
-          }
+          const prefsData = await obterPreferenciasTerminalUseCase.execute(token, terminalId)
+          setPreferencesMap(prev => ({
+            ...prev,
+            [terminalId]: rawToPreferenceData(prefsData),
+          }))
         } catch (prefsError) {
           console.warn('Erro ao buscar preferências atualizadas:', prefsError)
         }
 
         showToast.success(mensagemOk)
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Erro ao atualizar finalização do terminal:', error)
-        showToast.error(error.message || 'Erro ao atualizar finalização do terminal')
+        showToast.error(
+          error instanceof Error ? error.message : 'Erro ao atualizar finalização do terminal'
+        )
         if (anterior) {
           const restaurar = anterior
           setPreferencesMap(prev => ({ ...prev, [terminalId]: restaurar }))
@@ -887,10 +902,10 @@ export function TerminaisTab() {
           impressoraFinalizacaoId: impressoraId || undefined,
           fiscalAtivo: prev[terminalId]?.fiscalAtivo ?? false,
           leitorHabilitado: prev[terminalId]?.leitorHabilitado ?? false,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
         },
       }))
 
@@ -922,10 +937,10 @@ export function TerminaisTab() {
             impressoraFinalizacaoId: prev[terminalId]?.impressoraFinalizacaoId,
             fiscalAtivo: prev[terminalId]?.fiscalAtivo ?? false,
             leitorHabilitado: prev[terminalId]?.leitorHabilitado ?? false,
-          finalizaDireto: prev[terminalId]?.finalizaDireto ?? false,
-          finalizaAutomatico: prev[terminalId]?.finalizaAutomatico ?? false,
-          imprimeFinalizacao: prev[terminalId]?.imprimeFinalizacao ?? false,
           modoImpressaoFechamentoStone: prev[terminalId]?.modoImpressaoFechamentoStone ?? null,
+          finalizaUltimoTef: prev[terminalId]?.finalizaUltimoTef ?? false,
+          remoteLoggingEnabled: prev[terminalId]?.remoteLoggingEnabled ?? false,
+          modoImpressaoFinalizacao: prev[terminalId]?.modoImpressaoFinalizacao ?? 'perguntar',
           },
         }))
       } finally {
@@ -1256,6 +1271,41 @@ export function TerminaisTab() {
               <div className="md:text-xs text-[10px] text-secondary-text">Carregando...</div>
             )}
           </div>
+          <div
+            className="md:text-sm text-[10px] text-secondary-text"
+            onClick={event => event.stopPropagation()}
+            onMouseDown={event => event.stopPropagation()}
+          >
+            {preferencesLoaded ? (
+              <select
+                value={prefs.modoImpressaoFinalizacao}
+                onChange={event => {
+                  event.stopPropagation()
+                  const modo = event.target.value
+                  if (!isModoImpressaoFinalizacao(modo)) return
+                  void salvarCampoFinalizacao(
+                    terminal.getId(),
+                    'modoImpressaoFinalizacao',
+                    { modoImpressaoFinalizacao: modo },
+                    { modoImpressaoFinalizacao: modo },
+                    'Modo de impressão atualizado!'
+                  )
+                }}
+                onClick={event => event.stopPropagation()}
+                disabled={finalizacaoOcupada('modoImpressaoFinalizacao')}
+                aria-label={`Modo de impressão — ${nome}`}
+                className="w-full max-w-[220px] h-8 rounded-lg border border-gray-200 bg-white md:text-sm text-xs text-primary-text px-2 focus:outline-none focus:border-primary"
+              >
+                {MODOS_IMPRESSAO_FINALIZACAO_OPCOES.map(opcao => (
+                  <option key={opcao.value} value={opcao.value}>
+                    {opcao.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="md:text-xs text-[10px] text-secondary-text">Carregando...</div>
+            )}
+          </div>
           {preferencesLoaded ? (
             <>
               <OpcaoTerminalColuna
@@ -1292,51 +1342,6 @@ export function TerminaisTab() {
                 onChange={ligado => handleToggleLeitorCodigoBarras(terminal.getId(), ligado)}
               />
               <OpcaoTerminalColuna
-                label="Finalização direta"
-                hint="Finaliza sem abrir o modal de opções depois do pagamento"
-                checked={prefs.finalizaDireto}
-                disabled={finalizacaoOcupada('finalizaDireto')}
-                onChange={ligado =>
-                  void salvarCampoFinalizacao(
-                    terminal.getId(),
-                    'finalizaDireto',
-                    { finalizaDireto: ligado },
-                    { finalizaDireto: ligado },
-                    'Finalização direta atualizada!'
-                  )
-                }
-              />
-              <OpcaoTerminalColuna
-                label="Imprimir cupom"
-                hint="Com a finalização direta ligada, define se o cupom sai na hora"
-                checked={prefs.imprimeFinalizacao}
-                disabled={finalizacaoOcupada('imprimeFinalizacao')}
-                onChange={ligado =>
-                  void salvarCampoFinalizacao(
-                    terminal.getId(),
-                    'imprimeFinalizacao',
-                    { imprimeFinalizacao: ligado },
-                    { imprimeFinalizacao: ligado },
-                    'Impressão da finalização atualizada!'
-                  )
-                }
-              />
-              <OpcaoTerminalColuna
-                label="Finalização automática"
-                hint="Finaliza sozinho depois do último pagamento no TEF"
-                checked={prefs.finalizaAutomatico}
-                disabled={finalizacaoOcupada('finalizaAutomatico')}
-                onChange={ligado =>
-                  void salvarCampoFinalizacao(
-                    terminal.getId(),
-                    'finalizaAutomatico',
-                    { finalizaAutomatico: ligado },
-                    { finalizaAutomatico: ligado },
-                    'Finalização automática atualizada!'
-                  )
-                }
-              />
-              <OpcaoTerminalColuna
                 label="Stone em texto"
                 hint={
                   stoneLigado
@@ -1346,9 +1351,10 @@ export function TerminaisTab() {
                 checked={stoneLigado}
                 disabled={finalizacaoOcupada('modoImpressaoFechamentoStone')}
                 onChange={ligado => {
-                  const proximo = ligado
-                    ? prefs.modoImpressaoFechamentoStone?.trim() || MODO_STONE_TEXTO
-                    : null
+                  const proximo = valorModoStoneAoAlternar(
+                    ligado,
+                    prefs.modoImpressaoFechamentoStone
+                  )
                   void salvarCampoFinalizacao(
                     terminal.getId(),
                     'modoImpressaoFechamentoStone',
@@ -1357,6 +1363,36 @@ export function TerminaisTab() {
                     ligado ? 'Stone em texto ligada!' : 'Stone em texto desligada!'
                   )
                 }}
+              />
+              <OpcaoTerminalColuna
+                label="Fin. Ulti. TEF"
+                hint="No último pagamento TEF que quita a venda, finaliza direto"
+                checked={prefs.finalizaUltimoTef}
+                disabled={finalizacaoOcupada('finalizaUltimoTef')}
+                onChange={ligado =>
+                  void salvarCampoFinalizacao(
+                    terminal.getId(),
+                    'finalizaUltimoTef',
+                    { finalizaUltimoTef: ligado },
+                    { finalizaUltimoTef: ligado },
+                    'Finalização no último TEF atualizada!'
+                  )
+                }
+              />
+              <OpcaoTerminalColuna
+                label="Log remoto"
+                hint="Envia o log deste terminal"
+                checked={prefs.remoteLoggingEnabled}
+                disabled={finalizacaoOcupada('remoteLoggingEnabled')}
+                onChange={ligado =>
+                  void salvarCampoFinalizacao(
+                    terminal.getId(),
+                    'remoteLoggingEnabled',
+                    { remoteLoggingEnabled: ligado },
+                    { remoteLoggingEnabled: ligado },
+                    ligado ? 'Log remoto ligado!' : 'Log remoto desligado!'
+                  )
+                }
               />
             </>
           ) : (

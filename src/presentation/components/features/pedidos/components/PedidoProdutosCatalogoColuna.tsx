@@ -2,14 +2,21 @@
 
 import { Label } from '@/src/presentation/components/ui/label'
 import { ShimmerLine } from '@/src/presentation/components/ui/shimmer'
-import { MdClear, MdSearch } from 'react-icons/md'
 import { useNovoPedidoFormContext } from '../context/NovoPedidoFormContext'
-import { BUSCA_PRODUTO_INPUT_ID } from '../hooks/form/useNovoPedidoAtalhosTeclado'
 import { usePedidoCatalogoColunaView } from '../hooks/catalogo/usePedidoCatalogoColunaView'
+import { PedidoCatalogoBusca } from './catalogo/PedidoCatalogoBusca'
 import { PedidoCatalogoGrade } from './catalogo/PedidoCatalogoGrade'
 import { PedidoCatalogoGradeSkeleton } from './catalogo/PedidoCatalogoGradeSkeleton'
 
-export function PedidoProdutosCatalogoColuna() {
+type PedidoProdutosCatalogoColunaProps = {
+  esconderBusca?: boolean
+  compacto?: boolean
+}
+
+export function PedidoProdutosCatalogoColuna({
+  esconderBusca = false,
+  compacto = false,
+}: PedidoProdutosCatalogoColunaProps) {
   const {
     adicionarProduto,
     buscaProdutoTexto,
@@ -21,7 +28,6 @@ export function PedidoProdutosCatalogoColuna() {
     menuCatalogoIndisponivel,
     produtosError,
     produtosList,
-    setBuscaProdutoTexto,
     tipoInicioPedido,
     hasNextProdutosCatalogo,
     isFetchingNextProdutosCatalogo,
@@ -47,29 +53,14 @@ export function PedidoProdutosCatalogoColuna() {
   })
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-[3.8] basis-0 flex-col gap-2">
-      <div className="relative shrink-0">
-        <MdSearch className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-        <input
-          id={BUSCA_PRODUTO_INPUT_ID}
-          type="text"
-          autoComplete="off"
-          placeholder="Pesquisar produto pelo nome..."
-          value={buscaProdutoTexto}
-          onChange={(e) => setBuscaProdutoTexto(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-        />
-        {buscaProdutoTexto.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setBuscaProdutoTexto('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            aria-label="Limpar busca"
-          >
-            <MdClear className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+    <div
+      className={
+        compacto
+          ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-2'
+          : 'flex min-h-0 min-w-0 flex-[3.8] basis-0 flex-col gap-2'
+      }
+    >
+      {esconderBusca ? null : <PedidoCatalogoBusca compacto={compacto} />}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-gray-50">
         {menuCatalogoIndisponivel ? (
@@ -91,8 +82,8 @@ export function PedidoProdutosCatalogoColuna() {
               )}
             </Label>
             {isLoadingCatalogo ? (
-              <PedidoCatalogoGradeSkeleton />
-            ) : !emBusca && produtosError ? (
+              <PedidoCatalogoGradeSkeleton compacto={compacto} />
+            ) : produtosError ? (
               <div className="flex flex-1 items-center justify-center py-4 text-center text-red-500">
                 Erro ao carregar produtos:{' '}
                 {produtosError instanceof Error ? produtosError.message : 'Erro desconhecido'}
@@ -111,13 +102,16 @@ export function PedidoProdutosCatalogoColuna() {
                 hasNextPage={hasNextProdutosCatalogo}
                 isFetchingNextPage={isFetchingNextProdutosCatalogo}
                 onLoadMore={carregarProximaPaginaProdutosCatalogo}
+                compacto={compacto}
               />
             )}
           </div>
         ) : (
           <div className="flex flex-1 items-center justify-center p-4">
             <p className="text-center text-sm text-gray-500">
-              Selecione uma categoria à esquerda ou pesquise pelo nome do produto
+              {compacto
+                ? 'Selecione uma categoria acima ou pesquise pelo nome do produto'
+                : 'Selecione uma categoria à esquerda ou pesquise pelo nome do produto'}
             </p>
           </div>
         )}

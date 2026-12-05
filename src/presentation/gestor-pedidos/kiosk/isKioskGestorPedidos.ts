@@ -25,8 +25,8 @@ export function estaNoAppJiffyFlow(): boolean {
   )
 }
 
-function pathSemQuery(pathModulo: string): string {
-  return pathModulo.split('?')[0] || ''
+function pathSemQuery(pathModulo: string | null | undefined): string {
+  return String(pathModulo ?? '').split('?')[0] || ''
 }
 
 export function isRotaPedidos(pathModulo: string): boolean {
@@ -64,7 +64,7 @@ export function isSinalKioskGestorPedidos(input: {
   return query.has(QUERY_GESTOR)
 }
 
-export function isRotaCascoFlowExclusivo(pathModulo: string): boolean {
+export function isRotaCascoFlowExclusivo(pathModulo?: string | null): boolean {
   const path = stripGestaoEmpresaSlugFromPath(pathSemQuery(pathModulo))
   return path === `${PEDIDOS_PATH}/empresas` || path === PEDIDOS_WHATSAPP_PATH
 }

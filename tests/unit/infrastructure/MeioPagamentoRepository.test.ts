@@ -28,7 +28,7 @@ describe('MeioPagamentoRepository', () => {
     )
   })
 
-  it('lista entrega com a flag nova e o legado na URL', async () => {
+  it('lista entrega só com a flag nova — legado ativoDelivery some da URL', async () => {
     const request = vi.fn().mockResolvedValue({
       data: { items: [], count: 0 },
     })
@@ -42,7 +42,7 @@ describe('MeioPagamentoRepository', () => {
     })
 
     expect(request).toHaveBeenCalledWith(
-      '/api/v1/pagamento/meios-pagamento?limit=100&offset=0&ativoEntregaDelivery=true&ativoDelivery=true',
+      '/api/v1/pagamento/meios-pagamento?limit=100&offset=0&ativoEntregaDelivery=true',
       expect.objectContaining({ method: 'GET' })
     )
   })

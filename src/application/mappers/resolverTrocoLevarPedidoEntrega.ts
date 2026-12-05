@@ -3,6 +3,7 @@ import {
   pagamentosDeVendaDeliveryParaTroco,
 } from '@/src/application/mappers/CobrancaDeliveryPagamentoMapper'
 import { calcularTrocoPedido } from '@/src/domain/services/pedido/CalculadoraPagamentoPedido'
+import { pagamentoEstaCancelado } from '@/src/domain/services/pedido/RegrasPagamentoPedido'
 import type { PagamentoSelecionado } from '@/src/domain/types/pedido'
 
 function roundCentavos(valor: number): number {
@@ -46,8 +47,9 @@ export function resolverTrocoLevarPedidoEntrega(
   const trocoPara = trocoParaDaVenda(vendaData)
   if (trocoPara > valorFinal) return roundCentavos(trocoPara - valorFinal)
 
-  const pagamentosValidos =
+  const pagamentosValidos = (
     pagamentos.length > 0 ? pagamentos : pagamentosDeVendaDeliveryParaTroco(vendaData)
+  ).filter(pagamento => !pagamentoEstaCancelado(pagamento))
   const nomes = {
     ...nomesMeiosPagamentoDeVendaDelivery(vendaData),
     ...nomesMeiosPagamentoPorId,

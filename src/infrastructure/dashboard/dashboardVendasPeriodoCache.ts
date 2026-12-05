@@ -31,18 +31,21 @@ export function buildDashboardVendasPeriodoCacheKey(input: {
   empresaId: string
   paramsComIntervalo: URLSearchParams
 }): string {
-  return `${input.empresaId}|${input.paramsComIntervalo.toString()}`
+  const ini = input.paramsComIntervalo.get('dataFinalizacaoInicial') ?? ''
+  const fim = input.paramsComIntervalo.get('dataFinalizacaoFinal') ?? ''
+  return `${input.empresaId}|${ini}|${fim}`
 }
 
 /**
  * Lista vendas finalizadas do período e busca o detalhe de cada uma (com cache ~90s).
- * Compartilhado entre `/dashboard/top-produtos` e `/dashboard/top-garcons`.
+ * Compartilhado entre top produtos, top garçons, métodos de pagamento e o relatório.
  */
 async function carregarDetalhesVendasFinalizadasPeriodo(args: {
   apiClient: ApiClient
   headers: Record<string, string>
   paramsComIntervalo: URLSearchParams
   cacheKey: string
+  empresaId: string
 }): Promise<VendaDetalheDashboard[]> {
   const store = getStore()
 
@@ -50,6 +53,7 @@ async function carregarDetalhesVendasFinalizadasPeriodo(args: {
     apiClient: args.apiClient,
     headers: args.headers,
     paramsComIntervalo: args.paramsComIntervalo,
+    empresaId: args.empresaId,
   })
 
   if (vendaIds.length === 0) {
@@ -62,7 +66,6 @@ async function carregarDetalhesVendasFinalizadasPeriodo(args: {
     apiClient: args.apiClient,
     headers: args.headers,
     vendaIds,
-    concurrency: 20,
   })) as VendaDetalheDashboard[]
 
   store.set(args.cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, detalhes })
@@ -82,6 +85,7 @@ export async function obterDetalhesVendasFinalizadasPeriodo(args: {
   headers: Record<string, string>
   paramsComIntervalo: URLSearchParams
   cacheKey: string
+  empresaId: string
 }): Promise<VendaDetalheDashboard[]> {
   const store = getStore()
   const hit = store.get(args.cacheKey)

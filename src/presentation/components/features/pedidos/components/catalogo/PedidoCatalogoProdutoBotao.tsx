@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react'
 import { Produto } from '@/src/domain/entities/Produto'
 import { transformarParaReal } from '@/src/shared/utils/formatters'
+import { PedidoToqueFeedback } from './PedidoToqueFeedback'
 import { resolverLayoutCatalogoProdutoPedido } from './pedidoCatalogoLayout'
+import { usePedidoToque } from './usePedidoToque'
 
 type PedidoCatalogoProdutoBotaoProps = {
   produto: Produto
@@ -19,6 +21,7 @@ export function PedidoCatalogoProdutoBotao({
   const imagemUrl = produto.getImagemUrl()
   const [imagemFalhou, setImagemFalhou] = useState(false)
   const layout = resolverLayoutCatalogoProdutoPedido(imagemUrl, imagemFalhou)
+  const { toque, confirmarToque, estaTocado } = usePedidoToque()
 
   useEffect(() => {
     setImagemFalhou(false)
@@ -26,6 +29,17 @@ export function PedidoCatalogoProdutoBotao({
 
   const nome = produto.getNome()
   const preco = transformarParaReal(produto.getValor())
+  const produtoId = produto.getId()
+  const tocado = estaTocado(produtoId)
+
+  const lancar = () => {
+    confirmarToque(produtoId)
+    onSelect(produtoId)
+  }
+
+  const feedback = (
+    <PedidoToqueFeedback ativo={tocado} nonce={toque?.n ?? 0} comCheck />
+  )
 
   if (layout === 'foto') {
     return (
@@ -33,8 +47,10 @@ export function PedidoCatalogoProdutoBotao({
         type="button"
         title={nome}
         data-layout="foto"
-        onClick={() => onSelect(produto.getId())}
-        className="group flex w-full min-w-0 cursor-pointer flex-col items-stretch gap-1 rounded-xl bg-transparent p-0.5 text-center transition-transform active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        onClick={lancar}
+        className={`group relative flex w-full min-w-0 cursor-pointer flex-col items-stretch gap-1 overflow-hidden rounded-xl bg-transparent p-0.5 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+          tocado ? 'pedido-toque-ok' : ''
+        }`}
         style={{ outlineColor: corHex }}
       >
         <span className="relative aspect-square w-full overflow-hidden rounded-2xl bg-gray-100">
@@ -45,6 +61,7 @@ export function PedidoCatalogoProdutoBotao({
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
             onError={() => setImagemFalhou(true)}
           />
+          {feedback}
         </span>
         <span className="flex flex-col items-center gap-0.5 px-0.5">
           <span className="line-clamp-2 text-[12px] font-semibold leading-tight text-gray-900">
@@ -64,14 +81,17 @@ export function PedidoCatalogoProdutoBotao({
         type="button"
         title={nome}
         data-layout="quadradinho"
-        onClick={() => onSelect(produto.getId())}
-        className="flex h-full w-full min-h-0 cursor-pointer flex-col items-center rounded-md border-2 px-1 py-1.5 text-center transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        onClick={lancar}
+        className={`relative flex h-full w-full min-h-0 cursor-pointer flex-col items-center overflow-hidden rounded-md border-2 px-1 py-1.5 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+          tocado ? 'pedido-toque-ok' : ''
+        }`}
         style={{
           borderColor: corHex,
           backgroundColor: '#ffffff',
           outlineColor: corHex,
         }}
       >
+        {feedback}
         <span className="flex min-h-0 w-full flex-1 items-end justify-center pb-0.5">
           <span className="line-clamp-2 w-full text-center text-[11px] font-medium leading-tight text-gray-900">
             {nome}

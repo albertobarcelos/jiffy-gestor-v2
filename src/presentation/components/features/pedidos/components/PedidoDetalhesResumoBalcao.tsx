@@ -21,9 +21,11 @@ function Linha({
   perigo?: boolean
 }) {
   return (
-    <div className={`flex justify-between px-1 ${destaque ? 'rounded-lg bg-white' : ''}`}>
-      <span className="text-gray-600">{label}</span>
-      <span className={`font-medium ${perigo ? 'text-red-600' : ''}`}>{value}</span>
+    <div className={`flex items-start justify-between gap-3 px-1 ${destaque ? 'rounded-lg bg-white' : ''}`}>
+      <span className="shrink-0 text-gray-600">{label}</span>
+      <span className={`min-w-0 break-words text-right font-medium ${perigo ? 'text-red-600' : ''}`}>
+        {value}
+      </span>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { HTTP_CONCORRENCIA_PADRAO, mapearComLimite } from '@/src/application/shared/executarComLimite'
 import { validateRequest } from '@/src/shared/utils/validateRequest'
 import { ApiClient, ApiError } from '@/src/infrastructure/api/apiClient'
 import {
@@ -29,23 +30,6 @@ function somaQuantidadeProdutos(
     s += typeof p.quantidade === 'number' ? p.quantidade : 0
   }
   return s
-}
-
-async function fetchWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  handler: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = new Array(items.length)
-  let idx = 0
-  const workers = Array.from({ length: Math.max(1, concurrency) }, async () => {
-    while (idx < items.length) {
-      const current = idx++
-      results[current] = await handler(items[current])
-    }
-  })
-  await Promise.all(workers)
-  return results
 }
 
 export async function GET(request: NextRequest) {
@@ -85,6 +69,7 @@ export async function GET(request: NextRequest) {
       headers,
       paramsComIntervalo: params,
       cacheKey,
+      empresaId: tokenInfo.empresaId ?? '',
     })
 
     if (detalhes.length === 0) {
@@ -135,7 +120,7 @@ export async function GET(request: NextRequest) {
     const totalUsuariosComVendas = ordenadosFull.length
     const ordenados = ordenadosFull.slice(0, limit)
 
-    const itemsComNome = await fetchWithConcurrency(ordenados, 12, async row => {
+    const itemsComNome = await mapearComLimite(ordenados, async row => {
       let nome = ''
       try {
         const userResp = await apiClient.request<{ nome?: string }>(
@@ -153,7 +138,7 @@ export async function GET(request: NextRequest) {
         qtdVendas: row.qtdVendas,
         valorTotal: row.valorTotal,
       }
-    })
+    }, HTTP_CONCORRENCIA_PADRAO)
 
     return NextResponse.json(
       { items: itemsComNome, totalUsuariosComVendas },

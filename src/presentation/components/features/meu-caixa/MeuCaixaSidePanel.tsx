@@ -52,6 +52,7 @@ export function MeuCaixaSidePanel({
       minimalHeader
       showCloseButton={false}
       panelClassName="w-[min(22rem,96vw)] max-w-[100vw]"
+      fullScreenOnMobile
       scrollableBody={false}
     >
       <div className="flex min-h-0 flex-1 flex-col">

@@ -1,7 +1,10 @@
 'use client'
 
 import { ShimmerFill, ShimmerLine, ShimmerRepeat } from '@/src/presentation/components/ui/shimmer'
-import { PEDIDO_CATALOGO_GRADE_CLASS } from './pedidoCatalogoLayout'
+import {
+  PEDIDO_CATALOGO_GRADE_CLASS,
+  PEDIDO_CATALOGO_GRADE_COMPACTO_CLASS,
+} from './pedidoCatalogoLayout'
 
 export function PedidoCatalogoProdutoSkeleton() {
   return (
@@ -19,10 +22,10 @@ export function PedidoCatalogoProdutoSkeleton() {
 
 const CATALOGO_SKELETON_ITENS = 8
 
-export function PedidoCatalogoGradeSkeleton() {
+export function PedidoCatalogoGradeSkeleton({ compacto = false }: { compacto?: boolean }) {
   return (
     <div
-      className={`${PEDIDO_CATALOGO_GRADE_CLASS} overflow-hidden`}
+      className={`${compacto ? PEDIDO_CATALOGO_GRADE_COMPACTO_CLASS : PEDIDO_CATALOGO_GRADE_CLASS} overflow-hidden`}
       aria-busy="true"
       aria-label="Carregando produtos"
     >

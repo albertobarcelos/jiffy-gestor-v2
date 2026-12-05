@@ -9,6 +9,7 @@ import { buscarPedidosDeliveryPeriodoDashboard } from '@/src/infrastructure/dash
 import {
   agregarMetricasDeliveryDashboard,
   overlayMetricasPdvComDelivery,
+  totalCanceladoDasMetricasPdv,
 } from '@/src/infrastructure/dashboard/agregarMetricasDeliveryDashboard'
 
 type VendasMetricas = {
@@ -24,19 +25,6 @@ type VendasResponse = {
   count?: number
   total?: number
   totalCount?: number
-}
-
-function sumCanceladas(items: unknown[]): number {
-  return items.reduce<number>((acc, raw) => {
-    if (!raw || typeof raw !== 'object') return acc
-    const venda = raw as Record<string, unknown>
-    const valor =
-      (typeof venda.valorFinal === 'number' && Number.isFinite(venda.valorFinal) ? venda.valorFinal : null) ??
-      (typeof venda.valorTotal === 'number' && Number.isFinite(venda.valorTotal) ? venda.valorTotal : null) ??
-      (typeof venda.valor === 'number' && Number.isFinite(venda.valor) ? venda.valor : null) ??
-      0
-    return acc + valor
-  }, 0)
 }
 
 function asNumber(value: unknown): number | null {
@@ -227,6 +215,7 @@ export async function GET(request: NextRequest) {
           headers,
           inicioIso: inicio.toISOString(),
           fimIso: fim.toISOString(),
+          empresaId: tokenInfo.empresaId ?? '',
         }).catch(err => {
           console.warn('Dashboard: não foi possível somar delivery no resumo', err)
           return []
@@ -240,39 +229,7 @@ export async function GET(request: NextRequest) {
       const totalMetricas = totalResp.data?.metricas ?? {}
       const finalizadasMetricas = finalizadasResp.data?.metricas ?? {}
       const canceladasMetricas = canceladasResp.data?.metricas ?? {}
-
-      let totalCancelado = 0
-      try {
-        const countCanceladas = resolveCountFromResponse(canceladasResp.data ?? {})
-        const limit = 100
-        const totalPages =
-          typeof countCanceladas === 'number' && countCanceladas >= 0
-            ? Math.ceil(countCanceladas / limit)
-            : 1
-        const safeTotalPages = Math.max(1, Math.min(totalPages, 200))
-
-        for (let page = 0; page < safeTotalPages; page++) {
-          const paramsPage = new URLSearchParams(paramsBase.toString())
-          paramsPage.append('status', 'CANCELADA')
-          paramsPage.append('limit', limit.toString())
-          paramsPage.append('offset', String(page * limit))
-
-          const resp = await apiClient.request<VendasResponse>(`/api/v1/operacao-pdv/vendas?${paramsPage.toString()}`, {
-            method: 'GET',
-            headers,
-          })
-
-          const items = Array.isArray(resp.data?.items) ? resp.data.items : []
-          totalCancelado += sumCanceladas(items)
-
-          if (typeof countCanceladas !== 'number' && items.length < limit) {
-            break
-          }
-        }
-      } catch (err) {
-        console.warn('Não foi possível calcular totalCancelado:', err)
-        totalCancelado = 0
-      }
+      const totalCancelado = totalCanceladoDasMetricasPdv(canceladasMetricas)
 
       const metricasPdv = {
         total: {

@@ -11,6 +11,7 @@ import { useTenantEmpresaId, useTenantQueryKey } from '@/src/presentation/hooks/
 export type TenantQueryContext = {
   token: string
   empresaId: string
+  signal?: AbortSignal
 }
 
 export type TenantQueryFn<T> = (ctx: TenantQueryContext) => Promise<T>
@@ -71,11 +72,11 @@ export function useSecureTenantQuery<T>(
 
   return useQuery<T, Error>({
     queryKey,
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       if (!token || !empresaId) {
         throw new Error('Sessão de empresa não encontrada')
       }
-      return queryFn({ token, empresaId })
+      return queryFn({ token, empresaId, signal })
     },
     ...options,
     enabled,

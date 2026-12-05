@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
       selectedStatuses,
       intervaloHora,
       fusoAgregacao,
+      empresaId: tokenInfo.empresaId ?? '',
     })
 
     return NextResponse.json(points)

@@ -77,6 +77,28 @@ describe('AlarmeSomPedidoNovo', () => {
     expect(tocar).toHaveBeenCalledTimes(2)
   })
 
+  it('android: loop nativo uma vez, sem setTimeout', () => {
+    const tocar = vi.fn()
+    const iniciar = vi.fn()
+    const parar = vi.fn()
+    const alarme = new AlarmeSomPedidoNovo({
+      tocar,
+      podeTocar: () => true,
+      agendar: (fn, ms) => setTimeout(fn, ms),
+      cancelar: id => clearTimeout(id),
+      iniciarLoopNativo: iniciar,
+      pararLoopNativo: parar,
+    })
+    alarme.onPedidoCriado('p1', 'aguardando_triagem')
+    expect(iniciar).toHaveBeenCalledTimes(1)
+    expect(tocar).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(5_000)
+    expect(iniciar).toHaveBeenCalledTimes(1)
+    expect(tocar).not.toHaveBeenCalled()
+    alarme.onPedidoResolvido('p1')
+    expect(parar).toHaveBeenCalledTimes(1)
+  })
+
   it('silencio para o loop de novos', () => {
     const ctx = criarAlarme()
     ctx.alarme.onPedidoCriado('p1', 'aguardando_triagem')

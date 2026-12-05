@@ -76,6 +76,33 @@ describe('resolverTrocoLevarPedidoEntrega', () => {
     ).toBe(200)
   })
 
+  it('nao soma cobrança cancelada na cédula do troco', () => {
+    expect(
+      resolverTrocoLevarPedidoEntrega({
+        valorFinal: 48,
+        totalFaltaPagar: 48,
+        troco: 0,
+        cobrancas: [
+          {
+            id: 'cob-antiga',
+            meioPagamentoId: 'mp-dinheiro',
+            valor: 45,
+            momentoCobranca: 'na_entrega',
+            status: 'cancelada',
+            dataCancelamento: '2026-09-10T22:00:00.000Z',
+          },
+          {
+            id: 'cob-nova',
+            meioPagamentoId: 'mp-dinheiro',
+            valor: 48,
+            momentoCobranca: 'na_entrega',
+            status: 'pendente',
+          },
+        ],
+      })
+    ).toBe(0)
+  })
+
   it('nao gera troco em PIX na entrega mesmo com valor acima do total', () => {
     expect(
       resolverTrocoLevarPedidoEntrega(

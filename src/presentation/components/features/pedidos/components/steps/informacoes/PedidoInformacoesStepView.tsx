@@ -171,12 +171,12 @@ export function PedidoInformacoesStepView() {
         </div>
       )}
 
-      <div className="rounded-lg border-2 border-primary/20 bg-gray-50 p-3">
-        <div className="mb-3 flex items-center gap-2">
-          <div className="rounded-lg bg-primary/10 p-2">
+      <div className="min-w-0 overflow-hidden rounded-lg border-2 border-primary/20 bg-gray-50 p-3">
+        <div className="mb-3 flex min-w-0 items-center gap-2">
+          <div className="shrink-0 rounded-lg bg-primary/10 p-2">
             <MdPersonOutline className="h-5 w-5 text-primary" />
           </div>
-          <span className="text-lg font-semibold text-primary">
+          <span className="min-w-0 text-base font-semibold leading-tight text-primary sm:text-lg">
             {pedidoComEntrega ? 'Cliente e endereço de entrega' : 'Cliente da retirada'}
           </span>
         </div>
