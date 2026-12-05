@@ -12,39 +12,33 @@ import {
 import { showToast } from '@/src/shared/utils/toast'
 
 /**
- * Aviso de canal WhatsApp no quadro delivery (Gestor e Fredy).
- * A regra de “deve avisar” fica na application.
+ * Um GET do canal já cacheado. Sem aviso em snooze, erro ou QR conectando.
+ * Painel de config só sobe no Configurar.
  */
 export function useAvisoCanalWhatsAppKanban() {
   const empresaId = useTenantEmpresaId()
-  const { data: canal, isLoading, isSuccess } = useCanalWhatsAppDelivery()
+  const snoozeAtivo = Boolean(empresaId) && estaEmSnooze(empresaId ?? '')
+  const { data: canal, isSuccess } = useCanalWhatsAppDelivery({
+    enabled: Boolean(empresaId) && !snoozeAtivo,
+  })
 
   const [painelConfigOpen, setPainelConfigOpen] = useState(false)
   const dispensadoNestaVisitaRef = useRef(false)
-
   const canalConectado = isSuccess && canal?.conectado === true
-  const deveAvisar =
-    Boolean(empresaId) &&
-    !isLoading &&
-    deveAvisarCanalWhatsAppKanban({
-      quadroDelivery: true,
-      snoozeAtivo: empresaId ? estaEmSnooze(empresaId) : false,
-      consultaOk: isSuccess,
-      canal: canal
-        ? { conectado: canal.conectado, status: canal.status }
-        : null,
-    })
-
-  useEffect(() => {
-    return () => {
-      showToast.dismiss(TOAST_AVISO_WHATSAPP_KANBAN_ID)
-    }
-  }, [])
+  const deveAvisar = deveAvisarCanalWhatsAppKanban({
+    quadroDelivery: true,
+    snoozeAtivo,
+    consultaOk: isSuccess,
+    canal: canal ? { conectado: canal.conectado, status: canal.status } : null,
+  })
 
   useEffect(() => {
     dispensadoNestaVisitaRef.current = false
     setPainelConfigOpen(false)
     showToast.dismiss(TOAST_AVISO_WHATSAPP_KANBAN_ID)
+    return () => {
+      showToast.dismiss(TOAST_AVISO_WHATSAPP_KANBAN_ID)
+    }
   }, [empresaId])
 
   const abrirPainelPeloToast = useCallback(() => {
@@ -53,13 +47,12 @@ export function useAvisoCanalWhatsAppKanban() {
   }, [])
 
   useEffect(() => {
-    if (!empresaId || dispensadoNestaVisitaRef.current) return
     if (canalConectado) {
       showToast.dismiss(TOAST_AVISO_WHATSAPP_KANBAN_ID)
+      setPainelConfigOpen(false)
       return
     }
-    if (!deveAvisar) return
-
+    if (!empresaId || dispensadoNestaVisitaRef.current || !deveAvisar) return
     exibirToastAvisoCanalWhatsAppKanban({
       empresaId,
       onConfigurar: abrirPainelPeloToast,
@@ -67,18 +60,10 @@ export function useAvisoCanalWhatsAppKanban() {
     dispensadoNestaVisitaRef.current = true
   }, [empresaId, canalConectado, deveAvisar, abrirPainelPeloToast])
 
-  useEffect(() => {
-    if (!painelConfigOpen || !canalConectado) return
-    setPainelConfigOpen(false)
-  }, [painelConfigOpen, canalConectado])
-
-  const fecharPainelConfig = useCallback(() => {
-    setPainelConfigOpen(false)
-  }, [])
+  const fecharPainelConfig = useCallback(() => setPainelConfigOpen(false), [])
 
   return {
     painelConfigOpen,
     fecharPainelConfig,
-    canalConectado,
   }
 }
