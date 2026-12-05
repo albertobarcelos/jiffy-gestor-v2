@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  mensagemSucessoSalvarAreasCobertura,
   montarSalvarAreasCobertura,
   removerDraftCriacaoPorId,
-} from '@/src/presentation/components/features/configuracoes/coberturaAreasDraft'
+} from '@/src/application/cobertura/montarSalvarAreasCobertura'
 import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
 import { pathsDeCirculo } from '@/src/shared/utils/geoJsonCircle'
 
@@ -28,15 +29,21 @@ const areaBase: AreaEntregaDTO = {
   dataAtualizacao: '2026-01-01T00:00:00.000Z',
 }
 
+const draftsVazios = {
+  taxasAreaDraft: {} as Record<string, string>,
+  prazosAreaDraft: {} as Record<string, string>,
+  ativosAreaDraft: {} as Record<string, boolean>,
+  nomesAreaDraft: {} as Record<string, string>,
+  geometriasAreaDraft: {},
+  areasCriacaoDraft: [] as [],
+}
+
 describe('montarSalvarAreasCobertura', () => {
   it('monta criação a partir de rascunho de círculo', () => {
     const paths = pathsDeCirculo({ lat: -23.55, lng: -46.63 }, 400)
     const resultado = montarSalvarAreasCobertura({
       areas: [],
-      taxasAreaDraft: {},
-      prazosAreaDraft: {},
-      ativosAreaDraft: {},
-      geometriasAreaDraft: {},
+      ...draftsVazios,
       areasCriacaoDraft: [
         {
           id: 'r1',
@@ -64,10 +71,7 @@ describe('montarSalvarAreasCobertura', () => {
     const paths = pathsDeCirculo({ lat: -23.55, lng: -46.63 }, 400)
     const semNome = montarSalvarAreasCobertura({
       areas: [],
-      taxasAreaDraft: {},
-      prazosAreaDraft: {},
-      ativosAreaDraft: {},
-      geometriasAreaDraft: {},
+      ...draftsVazios,
       areasCriacaoDraft: [
         {
           id: 'r1',
@@ -86,10 +90,7 @@ describe('montarSalvarAreasCobertura', () => {
 
     const semTaxa = montarSalvarAreasCobertura({
       areas: [],
-      taxasAreaDraft: {},
-      prazosAreaDraft: {},
-      ativosAreaDraft: {},
-      geometriasAreaDraft: {},
+      ...draftsVazios,
       areasCriacaoDraft: [
         {
           id: 'r1',
@@ -110,15 +111,37 @@ describe('montarSalvarAreasCobertura', () => {
   it('rejeita taxa inválida', () => {
     const resultado = montarSalvarAreasCobertura({
       areas: [areaBase],
+      ...draftsVazios,
       taxasAreaDraft: { a1: 'abc' },
-      prazosAreaDraft: {},
-      ativosAreaDraft: {},
-      geometriasAreaDraft: {},
-      areasCriacaoDraft: [],
     })
     expect(resultado.ok).toBe(false)
     if (resultado.ok) return
     expect(resultado.erro).toMatch(/Taxa inválida/)
+  })
+
+  it('inclui nome alterado no mesmo lote de PATCH', () => {
+    const resultado = montarSalvarAreasCobertura({
+      areas: [areaBase],
+      ...draftsVazios,
+      nomesAreaDraft: { a1: 'Centro Norte' },
+    })
+    expect(resultado.ok).toBe(true)
+    if (!resultado.ok) return
+    expect(resultado.patches).toEqual([{ id: 'a1', input: { nome: 'Centro Norte' } }])
+    expect(mensagemSucessoSalvarAreasCobertura({ criadas: 0, patches: resultado.patches })).toBe(
+      'Nome da área atualizado.'
+    )
+  })
+
+  it('não gera PATCH quando o nome do draft é o mesmo da API', () => {
+    const resultado = montarSalvarAreasCobertura({
+      areas: [areaBase],
+      ...draftsVazios,
+      nomesAreaDraft: { a1: 'Centro' },
+    })
+    expect(resultado.ok).toBe(true)
+    if (!resultado.ok) return
+    expect(resultado.patches).toHaveLength(0)
   })
 })
 

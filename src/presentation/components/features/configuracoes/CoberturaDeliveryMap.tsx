@@ -20,7 +20,7 @@ import {
   MdZoomOut,
 } from 'react-icons/md'
 import type { AreaEntregaDTO, RaioEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
-import type { AreaRascunhoCriacaoCobertura } from '@/src/presentation/components/features/configuracoes/coberturaAreasDraft'
+import type { AreaRascunhoCriacaoCobertura } from '@/src/application/cobertura/montarSalvarAreasCobertura'
 import {
   geoJsonPointFromLatLng,
   latLngFromGeoJsonPoint,
@@ -1233,7 +1233,7 @@ export function CoberturaDeliveryMap({
           : ferramenta === 'mover'
             ? 'Arraste uma área no mapa para reposicionar.'
             : ferramenta === 'apagar'
-              ? 'Clique em uma área para excluir.'
+              ? 'Clique em uma área para desativar.'
               : ajusteLivre
                 ? 'Mova o mapa e clique para marcar a loja. Confirme no card à esquerda.'
                 : !centroPin
@@ -1327,8 +1327,8 @@ export function CoberturaDeliveryMap({
           </button>
           <button
             type="button"
-            title="Apagar área"
-            aria-label="Apagar área"
+            title="Desativar área"
+            aria-label="Desativar área"
             onClick={() => onFerramentaChange?.(ferramenta === 'apagar' ? 'navegar' : 'apagar')}
             className={`p-2.5 ${classeBotaoFerramenta(ferramenta === 'apagar', true)}`}
           >

@@ -3,21 +3,21 @@ import type {
   UpdateAreaEntregaInput,
 } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
 import {
+  ativoCoberturaPendente,
+  parsePrazoDraftCobertura,
+  parseTaxaDraftCobertura,
+} from '@/src/application/cobertura/parseDraftCobertura'
+import {
   latLngPathsToGeoJsonPolygon,
   type GeoJsonPolygon,
   type LatLngLiteral,
 } from '@/src/shared/types/geoJsonPolygon'
-import {
-  ativoCoberturaPendente,
-  parsePrazoDraftCobertura,
-  parseTaxaDraftCobertura,
-} from '@/src/presentation/components/features/configuracoes/coberturaPainelAbas'
 
-/** Área desenhada ainda não persistida — nome e taxa entram no Salvar do painel. */
+/** Área desenhada ainda não persistida — nome, taxa e prazo entram no Salvar do painel. */
 export type AreaRascunhoCriacaoCobertura = {
   id: string
   paths: LatLngLiteral[]
-  /** Origem do desenho — círculos entram na edição por raio após salvar. */
+  /** Origem do desenho. Círculo vira Polygon desta área — não vai para raios-entrega. */
   forma?: 'circulo' | 'poligono'
   nome: string
   valorTaxa: string
@@ -46,13 +46,14 @@ export type ResultadoMontagemAreasCobertura =
 
 /**
  * Monta patches de atualização + geometrias de criação a partir dos rascunhos do painel.
- * Puro: validação de taxa/prazo/geometria sem efeitos colaterais.
+ * Puro: validação de nome/taxa/prazo/geometria sem efeitos colaterais.
  */
 export function montarSalvarAreasCobertura(params: {
   areas: AreaEntregaDTO[]
   taxasAreaDraft: Record<string, string>
   prazosAreaDraft: Record<string, string>
   ativosAreaDraft: Record<string, boolean>
+  nomesAreaDraft: Record<string, string>
   geometriasAreaDraft: Record<string, LatLngLiteral[]>
   areasCriacaoDraft: AreaRascunhoCriacaoCobertura[]
 }): ResultadoMontagemAreasCobertura {
@@ -61,6 +62,7 @@ export function montarSalvarAreasCobertura(params: {
     taxasAreaDraft,
     prazosAreaDraft,
     ativosAreaDraft,
+    nomesAreaDraft,
     geometriasAreaDraft,
     areasCriacaoDraft,
   } = params
@@ -68,6 +70,17 @@ export function montarSalvarAreasCobertura(params: {
   const patches: PatchAreaCobertura[] = []
   for (const area of areas) {
     const input: UpdateAreaEntregaInput = {}
+    const brutoNome = nomesAreaDraft[area.id]
+    if (brutoNome != null) {
+      const nome = brutoNome.trim()
+      if (!nome) {
+        return {
+          ok: false,
+          erro: `Informe o nome de ${area.nome?.trim() || 'área sem nome'}.`,
+        }
+      }
+      if (nome !== (area.nome ?? '').trim()) input.nome = nome
+    }
     const brutoTaxa = taxasAreaDraft[area.id]
     if (brutoTaxa != null) {
       const valor = parseTaxaDraftCobertura(brutoTaxa)
@@ -108,6 +121,7 @@ export function montarSalvarAreasCobertura(params: {
       }
     }
     if (
+      input.nome !== undefined ||
       input.valorTaxa !== undefined ||
       input.tempoEntregaInMinutes !== undefined ||
       input.ativo !== undefined ||
@@ -176,15 +190,19 @@ export function mensagemSucessoSalvarAreasCobertura(params: {
   const mudouTaxa = patches.some(p => p.input.valorTaxa !== undefined)
   const mudouPrazo = patches.some(p => p.input.tempoEntregaInMinutes !== undefined)
   const mudouAtivo = patches.some(p => p.input.ativo !== undefined)
+  const mudouNome = patches.some(p => p.input.nome !== undefined)
 
   if (criadas > 0 && patches.length === 0) {
     return criadas === 1 ? 'Área criada.' : `${criadas} áreas criadas.`
   }
   if (criadas > 0) return 'Cobertura das áreas atualizada.'
-  if (mudouGeometria && !mudouTaxa && !mudouPrazo && !mudouAtivo) {
+  if (mudouGeometria && !mudouTaxa && !mudouPrazo && !mudouAtivo && !mudouNome) {
     return patches.length === 1
       ? 'Posição da área atualizada.'
       : `${patches.length} áreas reposicionadas.`
+  }
+  if (mudouNome && !mudouGeometria && !mudouTaxa && !mudouPrazo && !mudouAtivo) {
+    return patches.length === 1 ? 'Nome da área atualizado.' : `${patches.length} nomes atualizados.`
   }
   if (mudouTaxa && mudouPrazo) return 'Taxas e prazos das áreas atualizados.'
   if (mudouPrazo) {

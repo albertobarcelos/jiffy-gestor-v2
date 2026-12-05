@@ -24,14 +24,15 @@ export function CoberturaDialogExclusaoArea({
     <Dialog open={area != null} onOpenChange={open => !open && onCancelar()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Excluir área de entrega?</DialogTitle>
+          <DialogTitle>Desativar área de entrega?</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-secondary-text">
           A área{' '}
           <span className="font-semibold text-primary-text">
             {area?.nome?.trim() || 'sem nome'}
           </span>{' '}
-          será removida. Endereços dentro dela podem deixar de receber cotação.
+          será desativada. Endereços dentro dela deixam de receber cotação. Você pode reativá-la
+          depois pelo interruptor.
         </p>
         <DialogFooter className="gap-2 sm:gap-2">
           <button
@@ -48,7 +49,7 @@ export function CoberturaDialogExclusaoArea({
             disabled={excluindo}
             className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
           >
-            {excluindo ? 'Excluindo…' : 'Excluir'}
+            {excluindo ? 'Desativando…' : 'Desativar'}
           </button>
         </DialogFooter>
       </DialogContent>

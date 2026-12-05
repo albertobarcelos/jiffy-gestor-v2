@@ -1,13 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
+import { nomeAreaCoberturaPendente } from '@/src/application/cobertura/parseDraftCobertura'
 import {
   mensagemSucessoSalvarAreasCobertura,
   montarSalvarAreasCobertura,
   removerDraftCriacaoPorId,
   type AreaRascunhoCriacaoCobertura,
-} from '@/src/presentation/components/features/configuracoes/coberturaAreasDraft'
+} from '@/src/application/cobertura/montarSalvarAreasCobertura'
+import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
+import { isSalvarAreasCoberturaParcial } from '@/src/application/errors/SalvarAreasCoberturaParcialError'
 import type {
   AcoesDesenhoCobertura,
   EstadoDesenhoCobertura,
@@ -20,10 +22,8 @@ import {
   type CoberturaPainelAba,
 } from '@/src/presentation/components/features/configuracoes/coberturaPainelAbas'
 import {
-  useAtualizarAreaEntregaDelivery,
-  useAtualizarAreasEntregaEmLote,
-  useCriarAreaEntregaDelivery,
   useExcluirAreaEntregaDelivery,
+  useSalvarAreasCobertura,
 } from '@/src/presentation/hooks/useAreasEntregaDelivery'
 import {
   geoJsonToLatLngPath,
@@ -51,7 +51,7 @@ export type UseCoberturaAreasPainelParams = {
 }
 
 /**
- * Estado e handlers do domínio Taxas por Área (drafts, desenho, salvar lote, exclusão).
+ * Estado de UI do painel Taxas por Área. Persistência do Salvar fica no use case.
  */
 export function useCoberturaAreasPainel({
   areas,
@@ -59,9 +59,7 @@ export function useCoberturaAreasPainel({
   onIrParaAbaAreas,
   onExibirMapa,
 }: UseCoberturaAreasPainelParams) {
-  const criarAreaMutation = useCriarAreaEntregaDelivery()
-  const atualizarAreaMutation = useAtualizarAreaEntregaDelivery()
-  const atualizarAreasLoteMutation = useAtualizarAreasEntregaEmLote()
+  const salvarAreasMutation = useSalvarAreasCobertura()
   const excluirAreaMutation = useExcluirAreaEntregaDelivery()
 
   const [areaExcluindo, setAreaExcluindo] = useState<AreaEntregaDTO | null>(null)
@@ -73,6 +71,7 @@ export function useCoberturaAreasPainel({
   const [taxasAreaDraft, setTaxasAreaDraft] = useState<Record<string, string>>({})
   const [prazosAreaDraft, setPrazosAreaDraft] = useState<Record<string, string>>({})
   const [ativosAreaDraft, setAtivosAreaDraft] = useState<Record<string, boolean>>({})
+  const [nomesAreaDraft, setNomesAreaDraft] = useState<Record<string, string>>({})
   const [geometriasAreaDraft, setGeometriasAreaDraft] = useState<Record<string, LatLngLiteral[]>>(
     {}
   )
@@ -84,23 +83,27 @@ export function useCoberturaAreasPainel({
     () =>
       areas.map(area => {
         const ativo = ativosAreaDraft[area.id] ?? area.ativo
+        const nome = nomesAreaDraft[area.id] ?? area.nome
         const pathsDraft = geometriasAreaDraft[area.id]
         // Sempre espelha o rascunho (trocar Editar↔Mover↔mão mantém a forma atual).
         // Remount durante edição de vértices é evitado no Map (signature estável por área).
         if (!pathsDraft) {
-          return { ...area, ativo }
+          return { ...area, ativo, nome }
         }
         try {
-          return { ...area, ativo, area: latLngPathsToGeoJsonPolygon(pathsDraft) }
+          return { ...area, ativo, nome, area: latLngPathsToGeoJsonPolygon(pathsDraft) }
         } catch {
-          return { ...area, ativo }
+          return { ...area, ativo, nome }
         }
       }),
-    [areas, ativosAreaDraft, geometriasAreaDraft]
+    [areas, ativosAreaDraft, geometriasAreaDraft, nomesAreaDraft]
   )
 
   const areasTaxaSignature = areas
-    .map(area => `${area.id}:${area.valorTaxa}:${area.tempoEntregaInMinutes}:${area.ativo ? 1 : 0}`)
+    .map(
+      area =>
+        `${area.id}:${area.nome ?? ''}:${area.valorTaxa}:${area.tempoEntregaInMinutes}:${area.ativo ? 1 : 0}`
+    )
     .join('|')
   useEffect(() => {
     setTaxasAreaDraft(
@@ -110,7 +113,8 @@ export function useCoberturaAreasPainel({
       Object.fromEntries(areas.map(area => [area.id, String(area.tempoEntregaInMinutes)]))
     )
     setAtivosAreaDraft(Object.fromEntries(areas.map(area => [area.id, area.ativo])))
-    // Só ressincroniza quando id/valor/prazo/ativo da API muda — não enquanto o operador edita.
+    setNomesAreaDraft(Object.fromEntries(areas.map(area => [area.id, area.nome ?? ''])))
+    // Só ressincroniza quando id/nome/valor/prazo/ativo da API muda — não enquanto o operador edita.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areasTaxaSignature])
 
@@ -164,17 +168,9 @@ export function useCoberturaAreasPainel({
     setGeometriasAreaDraft(prev => ({ ...prev, [areaId]: paths }))
   }, [])
 
-  const handleSalvarNomeArea = useCallback(
-    async (area: AreaEntregaDTO, nome: string) => {
-      try {
-        await atualizarAreaMutation.mutateAsync({ id: area.id, input: { nome } })
-        showToast.success('Nome da área atualizado.')
-      } catch (error) {
-        showToast.error(mensagemErroArea(error))
-      }
-    },
-    [atualizarAreaMutation]
-  )
+  const handleNomeAreaChange = useCallback((areaId: string, nome: string) => {
+    setNomesAreaDraft(prev => ({ ...prev, [areaId]: nome }))
+  }, [])
 
   const adicionarAreaCriacaoDraft = useCallback(
     (paths: LatLngLiteral[], forma: 'circulo' | 'poligono') => {
@@ -279,20 +275,18 @@ export function useCoberturaAreasPainel({
           prazosAreaDraft[area.id] ?? '',
           area.valorTaxa,
           area.tempoEntregaInMinutes
-        ) || ativoCoberturaPendente(ativosAreaDraft[area.id], area.ativo)
+        ) ||
+        ativoCoberturaPendente(ativosAreaDraft[area.id], area.ativo) ||
+        nomeAreaCoberturaPendente(nomesAreaDraft[area.id], area.nome)
     )
-  }, [areas, ativosAreaDraft, prazosAreaDraft, taxasAreaDraft])
+  }, [areas, ativosAreaDraft, nomesAreaDraft, prazosAreaDraft, taxasAreaDraft])
 
   const geometriasAreaPendentes = Object.keys(geometriasAreaDraft).length > 0
   const criacaoAreasPendentes = areasCriacaoDraft.length > 0
   const areasPainelPendentes =
     taxasPrazosAreaPendentes || geometriasAreaPendentes || criacaoAreasPendentes
 
-  const salvandoAreas =
-    criarAreaMutation.isPending ||
-    atualizarAreaMutation.isPending ||
-    atualizarAreasLoteMutation.isPending ||
-    excluirAreaMutation.isPending
+  const salvandoAreas = salvarAreasMutation.isPending || excluirAreaMutation.isPending
 
   const sincronizarDraftsTaxaPrazoAtivo = useCallback(() => {
     setTaxasAreaDraft(
@@ -302,6 +296,7 @@ export function useCoberturaAreasPainel({
       Object.fromEntries(areas.map(area => [area.id, String(area.tempoEntregaInMinutes)]))
     )
     setAtivosAreaDraft(Object.fromEntries(areas.map(area => [area.id, area.ativo])))
+    setNomesAreaDraft(Object.fromEntries(areas.map(area => [area.id, area.nome ?? ''])))
   }, [areas])
 
   const descartarAlteracoesAreas = useCallback(() => {
@@ -321,12 +316,18 @@ export function useCoberturaAreasPainel({
     sincronizarDraftsTaxaPrazoAtivo,
   ])
 
+  const aplicarCriacoesPersistidas = useCallback((ids: string[]) => {
+    if (ids.length === 0) return
+    setAreasCriacaoDraft(prev => ids.reduce((acc, id) => removerDraftCriacaoPorId(acc, id), prev))
+  }, [])
+
   const handleSalvarTaxasAreasLote = useCallback(async (): Promise<boolean> => {
     const montagem = montarSalvarAreasCobertura({
       areas,
       taxasAreaDraft,
       prazosAreaDraft,
       ativosAreaDraft,
+      nomesAreaDraft,
       geometriasAreaDraft,
       areasCriacaoDraft,
     })
@@ -341,52 +342,50 @@ export function useCoberturaAreasPainel({
     }
 
     try {
-      let criadas = 0
-      for (let index = 0; index < criacoes.length; index++) {
-        const criacao = criacoes[index]
-        await criarAreaMutation.mutateAsync({
-          nome: criacao.nome,
-          area: criacao.area,
-          valorTaxa: criacao.valorTaxa,
-          tempoEntregaInMinutes: criacao.tempoEntregaInMinutes,
-          ativo: criacao.ativo,
-        })
-        criadas += 1
-        // Remove já persistido — retry não duplica se o lote falhar depois.
-        setAreasCriacaoDraft(prev => removerDraftCriacaoPorId(prev, criacao.id))
-      }
+      const resultado = await salvarAreasMutation.mutateAsync({ patches, criacoes })
+      aplicarCriacoesPersistidas(resultado.criadasIds)
 
-      if (patches.length > 0) {
-        const resultado = await atualizarAreasLoteMutation.mutateAsync(patches)
-        if (resultado.ok < resultado.total) {
-          showToast.error(mensagemFalhaLoteCobertura(resultado))
-          if (criadas > 0) setAreasPoligonosEpoch(n => n + 1)
-          return false
-        }
+      if (resultado.patchesTotal > 0 && resultado.patchesOk < resultado.patchesTotal) {
+        showToast.error(
+          mensagemFalhaLoteCobertura({
+            ok: resultado.patchesOk,
+            total: resultado.patchesTotal,
+          })
+        )
+        if (resultado.criadasIds.length > 0) setAreasPoligonosEpoch(n => n + 1)
+        return false
       }
 
       const mudouGeometria = patches.some(p => p.input.area !== undefined)
       setGeometriasAreaDraft({})
       setAreasCriacaoDraft([])
       limparEdicaoForma()
-      if (mudouGeometria || criadas > 0) setAreasPoligonosEpoch(n => n + 1)
-      showToast.success(mensagemSucessoSalvarAreasCobertura({ criadas, patches }))
+      if (mudouGeometria || resultado.criadasIds.length > 0) setAreasPoligonosEpoch(n => n + 1)
+      showToast.success(
+        mensagemSucessoSalvarAreasCobertura({
+          criadas: resultado.criadasIds.length,
+          patches,
+        })
+      )
       return true
     } catch (error) {
-      showToast.error(
-        error instanceof Error ? error.message : 'Não foi possível salvar as áreas.'
-      )
+      if (isSalvarAreasCoberturaParcial(error)) {
+        aplicarCriacoesPersistidas(error.criadasIds)
+        if (error.criadasIds.length > 0) setAreasPoligonosEpoch(n => n + 1)
+      }
+      showToast.error(mensagemErroArea(error))
       return false
     }
   }, [
+    aplicarCriacoesPersistidas,
     areas,
     areasCriacaoDraft,
     ativosAreaDraft,
-    atualizarAreasLoteMutation,
-    criarAreaMutation,
     geometriasAreaDraft,
     limparEdicaoForma,
+    nomesAreaDraft,
     prazosAreaDraft,
+    salvarAreasMutation,
     taxasAreaDraft,
   ])
 
@@ -394,10 +393,12 @@ export function useCoberturaAreasPainel({
     if (!areaExcluindo) return
     try {
       await excluirAreaMutation.mutateAsync(areaExcluindo.id)
-      showToast.success('Área excluída.')
+      showToast.success('Área desativada.')
       setAreaExcluindo(null)
     } catch (error) {
-      showToast.error(error instanceof Error ? error.message : 'Não foi possível excluir a área.')
+      showToast.error(
+        error instanceof Error ? error.message : 'Não foi possível desativar a área.'
+      )
     }
   }, [areaExcluindo, excluirAreaMutation])
 
@@ -421,6 +422,7 @@ export function useCoberturaAreasPainel({
     prazosAreaDraft,
     setPrazosAreaDraft,
     ativosAreaDraft,
+    nomesAreaDraft,
     areasPoligonosEpoch,
     acoesDesenhoRef,
     areasPainelPendentes,
@@ -428,8 +430,7 @@ export function useCoberturaAreasPainel({
     taxasPrazosAreaPendentes,
     geometriasAreaPendentes,
     salvandoAreas,
-    salvandoLoteAreas:
-      atualizarAreasLoteMutation.isPending || criarAreaMutation.isPending,
+    salvandoLoteAreas: salvarAreasMutation.isPending,
     excluindoArea: excluirAreaMutation.isPending,
     limparDesenhoEmAndamento,
     cancelarDesenhoPoligono,
@@ -438,7 +439,7 @@ export function useCoberturaAreasPainel({
     handleAcoesDesenhoProntas,
     handleSelecionarAreaParaEditar,
     handleFormaAreaAlterada,
-    handleSalvarNomeArea,
+    handleNomeAreaChange,
     handlePoligonoDesenhado,
     handleCirculoDesenhado,
     handleAreaArrastada,

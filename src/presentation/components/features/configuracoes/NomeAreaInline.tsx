@@ -10,7 +10,7 @@ export function NomeAreaInline({
 }: {
   area: AreaEntregaDTO
   salvando: boolean
-  onSalvar: (nome: string) => Promise<void>
+  onSalvar: (nome: string) => void
 }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(area.nome ?? '')
@@ -19,14 +19,14 @@ export function NomeAreaInline({
     if (!editando) setTexto(area.nome ?? '')
   }, [area.nome, editando])
 
-  const confirmar = async () => {
+  const confirmar = () => {
     const nome = texto.trim()
     if (!nome || nome === (area.nome ?? '').trim()) {
       setEditando(false)
       setTexto(area.nome ?? '')
       return
     }
-    await onSalvar(nome)
+    onSalvar(nome)
     setEditando(false)
   }
 
@@ -51,7 +51,7 @@ export function NomeAreaInline({
       value={texto}
       disabled={salvando}
       onChange={event => setTexto(event.target.value)}
-      onBlur={() => void confirmar()}
+      onBlur={confirmar}
       onKeyDown={event => {
         if (event.key === 'Enter') {
           event.preventDefault()

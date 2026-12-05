@@ -1267,6 +1267,7 @@ export function CoberturaDeliveryTab() {
                 taxasDraft={areasPainel.taxasAreaDraft}
                 prazosDraft={areasPainel.prazosAreaDraft}
                 ativosDraft={areasPainel.ativosAreaDraft}
+                nomesDraft={areasPainel.nomesAreaDraft}
                 areaDestacadaId={destaqueMapa.areaDestacadaId}
                 destacarTodasAreas={destaqueMapa.destacarTodasAreas}
                 onTaxaChange={(areaId, value) =>
@@ -1276,7 +1277,7 @@ export function CoberturaDeliveryTab() {
                   areasPainel.setPrazosAreaDraft(prev => ({ ...prev, [areaId]: value }))
                 }
                 onToggleAtivo={areasPainel.handleToggleAreaAtivo}
-                onSalvarNome={areasPainel.handleSalvarNomeArea}
+                onNomeChange={areasPainel.handleNomeAreaChange}
                 onNomeRascunhoChange={areasPainel.handleNomeRascunhoChange}
                 onTaxaRascunhoChange={areasPainel.handleTaxaRascunhoChange}
                 onPrazoRascunhoChange={areasPainel.handlePrazoRascunhoChange}

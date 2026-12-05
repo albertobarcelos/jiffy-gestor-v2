@@ -2,7 +2,7 @@
 
 import { MdDeleteOutline } from 'react-icons/md'
 import type { AreaEntregaDTO } from '@/src/application/dto/delivery/CoberturaEntregaDTO'
-import type { AreaRascunhoCriacaoCobertura } from '@/src/presentation/components/features/configuracoes/coberturaAreasDraft'
+import type { AreaRascunhoCriacaoCobertura } from '@/src/application/cobertura/montarSalvarAreasCobertura'
 import { CampoPrazoInline } from '@/src/presentation/components/features/configuracoes/CampoPrazoInline'
 import { CampoTaxaInline } from '@/src/presentation/components/features/configuracoes/CampoTaxaInline'
 import { CoberturaBotaoSalvarTaxasLote } from '@/src/presentation/components/features/configuracoes/CoberturaBotaoSalvarTaxasLote'
@@ -22,12 +22,13 @@ export type CoberturaAreasListaPainelProps = {
   taxasDraft: Record<string, string>
   prazosDraft: Record<string, string>
   ativosDraft: Record<string, boolean>
+  nomesDraft: Record<string, string>
   areaDestacadaId: string | null
   destacarTodasAreas: boolean
   onTaxaChange: (areaId: string, value: string) => void
   onPrazoChange: (areaId: string, value: string) => void
   onToggleAtivo: (areaId: string, ativo: boolean) => void
-  onSalvarNome: (area: AreaEntregaDTO, nome: string) => Promise<void>
+  onNomeChange: (areaId: string, nome: string) => void
   onNomeRascunhoChange: (id: string, nome: string) => void
   onTaxaRascunhoChange: (id: string, valorTaxa: string) => void
   onPrazoRascunhoChange: (id: string, tempoEntrega: string) => void
@@ -49,12 +50,13 @@ export function CoberturaAreasListaPainel({
   taxasDraft,
   prazosDraft,
   ativosDraft,
+  nomesDraft,
   areaDestacadaId,
   destacarTodasAreas,
   onTaxaChange,
   onPrazoChange,
   onToggleAtivo,
-  onSalvarNome,
+  onNomeChange,
   onNomeRascunhoChange,
   onTaxaRascunhoChange,
   onPrazoRascunhoChange,
@@ -67,8 +69,8 @@ export function CoberturaAreasListaPainel({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="px-4 pt-2 text-[11px] leading-snug text-secondary-text">
-        Cada área tem nome, taxa e prazo próprios. Clique no nome para editar. Desenhe ou mova no
-        mapa com os atalhos à direita.
+        Cada área tem nome, taxa e prazo próprios. Clique no nome para editar. Tudo entra no Salvar.
+        Desenhe ou mova no mapa com os atalhos à direita.
       </p>
       <div className="grid grid-cols-[minmax(3.2rem,0.9fr)_minmax(3.1rem,1fr)_minmax(2.6rem,0.8fr)_1.4rem_auto] items-center gap-1 px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-secondary-text">
         <span>Nome</span>
@@ -151,9 +153,9 @@ export function CoberturaAreasListaPainel({
                     onMouseLeave={() => onDestacar(null)}
                   >
                     <NomeAreaInline
-                      area={area}
+                      area={{ ...area, nome: nomesDraft[area.id] ?? area.nome }}
                       salvando={salvando}
-                      onSalvar={nome => onSalvarNome(area, nome)}
+                      onSalvar={nome => onNomeChange(area.id, nome)}
                     />
                     <CampoTaxaInline
                       label={`Taxa ${area.nome?.trim() || area.id}`}
@@ -182,8 +184,8 @@ export function CoberturaAreasListaPainel({
                         onClick={() => onExcluir(area)}
                         disabled={salvando}
                         className="rounded-lg p-1.5 text-secondary-text hover:bg-red-50 hover:text-red-600"
-                        aria-label="Excluir área"
-                        title="Excluir área"
+                        aria-label="Desativar área"
+                        title="Desativar área"
                       >
                         <MdDeleteOutline className="h-5 w-5" />
                       </button>
