@@ -68,3 +68,22 @@ export function disconnectDeliverySocket(socket: Socket | null | undefined): voi
   socket.removeAllListeners()
   socket.disconnect()
 }
+
+/**
+ * O Android pausa o JS ao esconder o app; o Socket.IO deixa de reconectar sozinho.
+ * Recoloca o transporte no foco e na troca de visibilidade, se a sessão caiu.
+ */
+export function observarReconexaoSocketDelivery(socket: Socket): () => void {
+  if (typeof window === 'undefined') return () => undefined
+
+  const reconectarSeCaiu = () => {
+    if (socket.connected) return
+    socket.connect()
+  }
+  window.addEventListener('focus', reconectarSeCaiu)
+  document.addEventListener('visibilitychange', reconectarSeCaiu)
+  return () => {
+    window.removeEventListener('focus', reconectarSeCaiu)
+    document.removeEventListener('visibilitychange', reconectarSeCaiu)
+  }
+}

@@ -34,7 +34,9 @@ export type TipoVendaIconeRelatorio =
   | 'delivery'
 
 export function tipoVendaIconeRelatorio(
-  venda: Pick<VendaListItem, 'tipoVenda' | 'tipoEntrega' | 'tabelaOrigem' | 'numeroMesa'>
+  venda: Pick<VendaListItem, 'tipoVenda' | 'tipoEntrega' | 'tabelaOrigem'> & {
+    numeroMesa?: string | number | null
+  }
 ): TipoVendaIconeRelatorio {
   if (venda.tipoEntrega === 'retirada' || venda.tipoEntrega === 'entrega') {
     return venda.tipoEntrega

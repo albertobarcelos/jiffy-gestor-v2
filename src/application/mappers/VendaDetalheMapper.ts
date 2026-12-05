@@ -191,30 +191,7 @@ export async function resolverEnderecoEntregaDetalhePedido(args: {
   const embeddedRaw = vendaData.clienteDelivery ?? vendaData.cliente_delivery
   const embeddedCliente = normalizarClienteDeliveryApi(embeddedRaw)
   const documentoEmbedded = pickDocumentoTrim(embeddedCliente?.cpf)
-
-  const telefone = extrairTelefoneClienteDeliveryDeFontes(vendaData, clienteApi)
-  let clienteDeliveryFetch: ReturnType<typeof normalizarClienteDeliveryApi> = null
-  let enderecoDeliveryApi: EnderecoEntregaDetalhe | null = null
-
-  if (fetchClienteDelivery && telefone) {
-    const rawClienteDelivery = await fetchClienteDelivery(telefone)
-    clienteDeliveryFetch = normalizarClienteDeliveryApi(rawClienteDelivery)
-    enderecoDeliveryApi = extrairEnderecoEntregaDeClienteDeliveryApi(clienteDeliveryFetch)
-  }
-
-  const documentoClienteDelivery =
-    pickDocumentoTrim(clienteDeliveryFetch?.cpf) || documentoEmbedded || null
-
-  const tipo = String(vendaData.tipoEntrega ?? '')
-    .trim()
-    .toLowerCase()
-  if (tipo === 'retirada') {
-    return {
-      enderecoEntrega: detalhesEntrega.enderecoEntrega ?? null,
-      documentoClienteDelivery,
-    }
-  }
-
+  const enderecoEmbedded = extrairEnderecoEntregaDeClienteDeliveryApi(embeddedCliente)
   const snapshotPedido =
     extrairEnderecoEntregaSnapshotDeVendaData(vendaData) ??
     mapEnderecoEntrega(vendaData.enderecoEntrega) ??
@@ -222,7 +199,40 @@ export async function resolverEnderecoEntregaDetalhePedido(args: {
       ? detalhesEntrega.enderecoEntrega
       : null)
 
-  const enderecoEmbedded = extrairEnderecoEntregaDeClienteDeliveryApi(embeddedCliente)
+  const tipo = String(vendaData.tipoEntrega ?? '')
+    .trim()
+    .toLowerCase()
+  const precisaEndereco =
+    tipo !== 'retirada' &&
+    !enderecoEntregaDetalheTemConteudo(snapshotPedido) &&
+    !enderecoEntregaDetalheTemConteudo(enderecoEmbedded)
+  const documentoSnapshot =
+    pickDocumentoTrim(detalhesEntrega.clienteCpfCnpj) ||
+    extrairDocumentoClienteEntregaDeVendaData(vendaData)
+  const precisaDocumento = !documentoEmbedded && !documentoSnapshot
+
+  const telefone = extrairTelefoneClienteDeliveryDeFontes(vendaData, clienteApi)
+  let clienteDeliveryFetch: ReturnType<typeof normalizarClienteDeliveryApi> = null
+  let enderecoDeliveryApi: EnderecoEntregaDetalhe | null = null
+
+  if (fetchClienteDelivery && telefone && (precisaEndereco || precisaDocumento)) {
+    const rawClienteDelivery = await fetchClienteDelivery(telefone)
+    clienteDeliveryFetch = normalizarClienteDeliveryApi(rawClienteDelivery)
+    enderecoDeliveryApi = extrairEnderecoEntregaDeClienteDeliveryApi(clienteDeliveryFetch)
+  }
+
+  const documentoClienteDelivery =
+    pickDocumentoTrim(clienteDeliveryFetch?.cpf) ||
+    documentoEmbedded ||
+    documentoSnapshot ||
+    null
+
+  if (tipo === 'retirada') {
+    return {
+      enderecoEntrega: detalhesEntrega.enderecoEntrega ?? null,
+      documentoClienteDelivery,
+    }
+  }
 
   const enderecoGestorCliente =
     clienteApi?.endereco != null ? mapEnderecoEntrega(clienteApi.endereco) : null
@@ -368,10 +378,10 @@ export async function enrichTaxaEntregaDetalhe(
   const valorPersistido =
     snapshot?.valor ?? parseNumeroTaxa(vendaData.taxaEntregaValor)
 
-  if (snapshot?.nome && valorPersistido != null && valorPersistido > 0) {
+  if (valorPersistido != null && valorPersistido > 0) {
     return {
-      taxaId: taxaId ?? snapshot.taxaId ?? null,
-      nome: snapshot.nome,
+      taxaId: taxaId ?? snapshot?.taxaId ?? null,
+      nome: snapshot?.nome || 'Taxa de entrega',
       valor: valorPersistido,
     }
   }

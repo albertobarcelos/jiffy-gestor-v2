@@ -15,9 +15,17 @@ export function PedidoCatalogoGrupoSkeleton() {
 
 const GRUPOS_SKELETON_ITENS = 5
 
-export function PedidoCatalogoGruposSkeleton() {
+export function PedidoCatalogoGruposSkeleton({
+  variante = 'coluna',
+}: {
+  variante?: 'coluna' | 'faixa'
+}) {
   return (
-    <div className="flex flex-col gap-1" aria-busy="true" aria-label="Carregando grupos">
+    <div
+      className={variante === 'faixa' ? 'flex w-max flex-nowrap gap-1.5' : 'flex flex-col gap-1'}
+      aria-busy="true"
+      aria-label="Carregando grupos"
+    >
       <ShimmerRepeat count={GRUPOS_SKELETON_ITENS}>
         {index => <PedidoCatalogoGrupoSkeleton key={index} />}
       </ShimmerRepeat>

@@ -1,4 +1,9 @@
 import { lerSomPedidosSilenciado, tocarSomPedidoNovo } from '@/src/presentation/gestor-pedidos/som/somPedidoNovo'
+import {
+  iniciarAlarmePedidoNovoFredyAndroid,
+  pararAlarmePedidoNovoFredyAndroid,
+  ponteAlarmePedidoFredyAndroidDisponivel,
+} from '@/src/presentation/gestor-pedidos/som/alertaPedidoNovoFredyAndroid'
 
 export const INTERVALO_SOM_NOVOS_MS = 1000
 export const INTERVALO_SOM_PRODUCAO_MS = 2000
@@ -39,13 +44,32 @@ export type AlarmeSomPedidoNovoDeps = {
   podeTocar: () => boolean
   agendar: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>
   cancelar: (id: ReturnType<typeof setTimeout>) => void
+  /** APK: MediaPlayer em loop no FGS. Sem isso o setTimeout morre em segundo plano. */
+  iniciarLoopNativo?: () => void
+  pararLoopNativo?: () => void
 }
 
-const depsBrowser: AlarmeSomPedidoNovoDeps = {
-  tocar: tocarSomPedidoNovo,
-  podeTocar: () => !lerSomPedidosSilenciado(),
-  agendar: (fn, ms) => setTimeout(fn, ms),
-  cancelar: id => clearTimeout(id),
+function criarDepsBrowser(): AlarmeSomPedidoNovoDeps {
+  const nativo = ponteAlarmePedidoFredyAndroidDisponivel()
+  return {
+    tocar: tocarSomPedidoNovo,
+    podeTocar: () => !lerSomPedidosSilenciado(),
+    agendar: (fn, ms) => setTimeout(fn, ms),
+    cancelar: id => clearTimeout(id),
+    ...(nativo
+      ? {
+          iniciarLoopNativo: () => {
+            iniciarAlarmePedidoNovoFredyAndroid({
+              titulo: 'Pedidos novos',
+              texto: 'Há pedidos aguardando no Fredy',
+            })
+          },
+          pararLoopNativo: () => {
+            pararAlarmePedidoNovoFredyAndroid()
+          },
+        }
+      : {}),
+  }
 }
 
 /**
@@ -102,7 +126,11 @@ export class AlarmeSomPedidoNovo {
   }
 
   private iniciarLoopNovos(): void {
-    this.pararLoopNovos()
+    this.pararAgendamentoLoop()
+    if (this.deps.iniciarLoopNativo) {
+      this.deps.iniciarLoopNativo()
+      return
+    }
     this.deps.tocar()
     this.agendarProximoLoop()
   }
@@ -116,11 +144,16 @@ export class AlarmeSomPedidoNovo {
     }, INTERVALO_SOM_NOVOS_MS)
   }
 
-  private pararLoopNovos(): void {
+  private pararAgendamentoLoop(): void {
     if (this.loopId != null) {
       this.deps.cancelar(this.loopId)
       this.loopId = null
     }
+  }
+
+  private pararLoopNovos(): void {
+    this.pararAgendamentoLoop()
+    this.deps.pararLoopNativo?.()
   }
 
   private tocarProducao(): void {
@@ -148,7 +181,7 @@ let alarmeGlobal: AlarmeSomPedidoNovo | null = null
 
 export function obterAlarmeSomPedidoNovo(): AlarmeSomPedidoNovo {
   if (!alarmeGlobal) {
-    alarmeGlobal = new AlarmeSomPedidoNovo(depsBrowser)
+    alarmeGlobal = new AlarmeSomPedidoNovo(criarDepsBrowser())
   }
   return alarmeGlobal
 }

@@ -198,7 +198,10 @@ export function useVendaDetalheCarregadaQuery({
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
     refetchOnWindowFocus: false,
-    /** Garante GET fresco ao reabrir o modal após invalidate (global refetchOnMount é false). */
+    /**
+     * Global é `refetchOnMount: false`. Aqui refetch só se o cache passou de 5 min
+     * ou foi invalidado (transição/edição). Reabrir o mesmo pedido usa memória.
+     */
     refetchOnMount: true,
     retry: 1,
   })
