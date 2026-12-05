@@ -69,7 +69,7 @@ function recortarItemLista(raw: unknown): VendaListaPeriodoItem | null {
 
 async function carregarListaVendasPdvPeriodo(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   status: StatusListaVendasPdv
   inicioIso: string
   fimIso: string
@@ -136,7 +136,7 @@ async function carregarListaVendasPdvPeriodo(args: {
  */
 export async function obterListaVendasPdvPeriodo(args: {
   apiClient: ApiClient
-  headers: Record<string, string>
+  headers: HeadersInit
   empresaId: string
   status: StatusListaVendasPdv
   inicioIso: string
