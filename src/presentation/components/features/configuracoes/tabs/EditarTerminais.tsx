@@ -3,13 +3,27 @@
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import {
+  DEFAULT_PREFERENCIAS_FINALIZACAO,
+  MODO_IMPRESSAO_STONE_TEXTO,
+  MODOS_IMPRESSAO_FINALIZACAO_OPCOES,
+  type CamposUpsertPreferenciasTerminal,
+  type ModoImpressaoFinalizacao,
+} from '@/src/application/dto/terminais/PreferenciasFinalizacaoTerminalDTO'
+import {
+  isModoImpressaoFinalizacao,
+  parsePreferenciasFinalizacaoDeApi,
+  valorModoStoneAoAlternar,
+} from '@/src/application/mappers/PreferenciasFinalizacaoTerminalNormalizer'
+import {
   criarTerminal,
-  getPreferenciaTerminal,
   getTerminalDetalhes,
   listarImpressorasPagina,
   patchTerminal,
-  salvarPreferenciasTerminal,
 } from '@/src/infrastructure/api/terminaisConfigApi'
+import {
+  obterPreferenciasTerminalUseCase,
+  salvarPreferenciasTerminalUseCase,
+} from '@/src/infrastructure/composition/preferenciasTerminalUseCases'
 import { Input } from '@/src/presentation/components/ui/input'
 import { UppercaseLocaleInput } from '@/src/presentation/components/ui/UppercaseLocaleInput'
 import { Button } from '@/src/presentation/components/ui/button'
@@ -82,48 +96,17 @@ interface EditarTerminaisProps {
   onCloseAfterSave?: () => void
 }
 
-/** Valor que o PDV trata como impressão Stone em texto na finalização. */
-const MODO_IMPRESSAO_STONE_TEXTO = 'texto'
-
-type ModoImpressaoFinalizacao = 'perguntar' | 'imprimir' | 'naoImprimir'
-
-const MODOS_IMPRESSAO_FINALIZACAO: { value: ModoImpressaoFinalizacao; label: string }[] = [
-  { value: 'perguntar', label: 'Perguntar' },
-  { value: 'imprimir', label: 'Imprimir' },
-  { value: 'naoImprimir', label: 'Não imprimir' },
-]
-
-function isModoImpressaoFinalizacao(valor: unknown): valor is ModoImpressaoFinalizacao {
-  return valor === 'perguntar' || valor === 'imprimir' || valor === 'naoImprimir'
-}
-
-function modoFromLegacy(
-  finalizaDireto: boolean,
-  imprimeFinalizacao: boolean
-): ModoImpressaoFinalizacao {
-  if (!finalizaDireto) return 'perguntar'
-  return imprimeFinalizacao ? 'imprimir' : 'naoImprimir'
-}
-
 /** Preferências padrão alinhadas ao CreateTerminalUseCase do backend. */
 const CREATE_DEFAULT_PREFS = {
   compartilharMesas: true,
   fiscalAtivo: true,
   leitorHabilitado: false,
-  modoImpressaoFinalizacao: 'perguntar' as ModoImpressaoFinalizacao,
-  finalizaUltimoTef: false,
+  ...DEFAULT_PREFERENCIAS_FINALIZACAO,
   remoteLoggingEnabled: false,
-  modoImpressaoFechamentoStone: null as string | null,
   senhaNumeroMin: '1',
   senhaNumeroMax: '1000',
   senhaProximoNumero: '1',
 } as const
-
-function modoStoneFromApi(valor: unknown): string | null {
-  if (typeof valor !== 'string') return null
-  const trimmed = valor.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
 
 /** Limite do validator do backend (`nome` max 20). */
 const NOME_TERMINAL_MAX = 20
@@ -158,13 +141,13 @@ interface TerminalPreferences {
   compartilharMesas: boolean
   fiscalAtivo?: boolean
   leitorHabilitado?: boolean
-  finalizaDireto?: boolean
-  finalizaAutomatico?: boolean
-  imprimeFinalizacao?: boolean
   modoImpressaoFinalizacao?: ModoImpressaoFinalizacao
   finalizaUltimoTef?: boolean
   remoteLoggingEnabled?: boolean
   modoImpressaoFechamentoStone?: string | null
+  finalizaDireto?: boolean
+  finalizaAutomatico?: boolean
+  imprimeFinalizacao?: boolean
   senhaNumeroMin?: number
   senhaNumeroMax?: number
   senhaProximoNumero?: number
@@ -398,29 +381,20 @@ export const EditarTerminais = forwardRef<EditarTerminaisHandle, EditarTerminais
     }
 
     try {
-      const response = await getPreferenciaTerminal(token, terminalId)
-
-      if (!response.ok) {
-        throw new Error(response.error)
-      }
-
-      const data = response.data as unknown as TerminalPreferences
+      const data = (await obterPreferenciasTerminalUseCase.execute(
+        token,
+        terminalId
+      )) as TerminalPreferences
 
       // Preenche preferências
       setCompartilhaValue(data.compartilharMesas || false)
       setFiscalAtivoValue(!!data.fiscalAtivo)
       setLeitorCodigoBarrasValue(!!data.leitorHabilitado)
-      const modo = isModoImpressaoFinalizacao(data.modoImpressaoFinalizacao)
-        ? data.modoImpressaoFinalizacao
-        : modoFromLegacy(!!data.finalizaDireto, !!data.imprimeFinalizacao)
-      const ultimoTef =
-        typeof data.finalizaUltimoTef === 'boolean'
-          ? data.finalizaUltimoTef
-          : !!data.finalizaAutomatico
-      setModoImpressaoFinalizacao(modo)
-      setFinalizaUltimoTef(ultimoTef)
+      const finalizacao = parsePreferenciasFinalizacaoDeApi(data)
+      setModoImpressaoFinalizacao(finalizacao.modoImpressaoFinalizacao)
+      setFinalizaUltimoTef(finalizacao.finalizaUltimoTef)
       setRemoteLoggingEnabled(!!data.remoteLoggingEnabled)
-      setModoImpressaoFechamentoStone(modoStoneFromApi(data.modoImpressaoFechamentoStone))
+      setModoImpressaoFechamentoStone(finalizacao.modoImpressaoFechamentoStone)
       setSenhaNumeroMin(formatSenhaNumeroFromApi(data.senhaNumeroMin))
       setSenhaNumeroMax(formatSenhaNumeroFromApi(data.senhaNumeroMax))
       setSenhaProximoNumero(formatSenhaNumeroFromApi(data.senhaProximoNumero))
@@ -479,8 +453,8 @@ export const EditarTerminais = forwardRef<EditarTerminaisHandle, EditarTerminais
     return true
   }
 
-  const buildPreferenciasFields = (): Record<string, unknown> => {
-    const fields: Record<string, unknown> = {
+  const buildPreferenciasFields = (): CamposUpsertPreferenciasTerminal => {
+    const fields: CamposUpsertPreferenciasTerminal = {
       compartilharMesas: compartilhaValue,
       fiscalAtivo: fiscalAtivoValue,
       leitorHabilitado: leitorCodigoBarrasValue,
@@ -554,15 +528,16 @@ export const EditarTerminais = forwardRef<EditarTerminaisHandle, EditarTerminais
           Boolean(impressoraSelecionadaId)
 
         if (prefsChangedFromCreateDefaults) {
-          const preferencesResponse = await salvarPreferenciasTerminal(token, {
-              terminaisId: newId,
+          try {
+            await salvarPreferenciasTerminalUseCase.execute(token, {
+              terminalId: newId,
               fields: buildPreferenciasFields(),
-          })
-
-          if (!preferencesResponse.ok) {
+            })
+          } catch (prefsError) {
             showToast.error(
-              preferencesResponse.error ||
-                'Terminal criado, mas falhou ao salvar preferências. Ajuste na edição.'
+              prefsError instanceof Error
+                ? prefsError.message
+                : 'Terminal criado, mas falhou ao salvar preferências. Ajuste na edição.'
             )
             window.setTimeout(() => {
               commitBaselineLatestRef.current()
@@ -593,14 +568,10 @@ export const EditarTerminais = forwardRef<EditarTerminaisHandle, EditarTerminais
           throw new Error(terminalResponse.error)
         }
 
-        const preferencesResponse = await salvarPreferenciasTerminal(token, {
-            terminaisId: terminalId,
-            fields: buildPreferenciasFields(),
+        await salvarPreferenciasTerminalUseCase.execute(token, {
+          terminalId,
+          fields: buildPreferenciasFields(),
         })
-
-        if (!preferencesResponse.ok) {
-          throw new Error(preferencesResponse.error)
-        }
 
         showToast.success('Terminal atualizado com sucesso!')
       }
@@ -850,7 +821,7 @@ export const EditarTerminais = forwardRef<EditarTerminaisHandle, EditarTerminais
                     sx={sxEntradaTerminal}
                     InputLabelProps={{ shrink: true }}
                   >
-                    {MODOS_IMPRESSAO_FINALIZACAO.map(opcao => (
+                    {MODOS_IMPRESSAO_FINALIZACAO_OPCOES.map(opcao => (
                       <MenuItem key={opcao.value} value={opcao.value}>
                         {opcao.label}
                       </MenuItem>
@@ -901,9 +872,7 @@ export const EditarTerminais = forwardRef<EditarTerminaisHandle, EditarTerminais
                       checked={Boolean(modoImpressaoFechamentoStone)}
                       onChange={e =>
                         setModoImpressaoFechamentoStone(
-                          e.target.checked
-                            ? modoImpressaoFechamentoStone?.trim() || MODO_IMPRESSAO_STONE_TEXTO
-                            : null
+                          valorModoStoneAoAlternar(e.target.checked, modoImpressaoFechamentoStone)
                         )
                       }
                       label={

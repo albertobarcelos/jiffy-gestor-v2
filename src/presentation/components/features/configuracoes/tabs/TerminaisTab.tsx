@@ -3,6 +3,18 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import {
+  DEFAULT_PREFERENCIAS_FINALIZACAO,
+  MODOS_IMPRESSAO_FINALIZACAO_OPCOES,
+  type CamposUpsertPreferenciasTerminal,
+  type PreferenciasFinalizacaoTerminal,
+} from '@/src/application/dto/terminais/PreferenciasFinalizacaoTerminalDTO'
+import {
+  isModoImpressaoFinalizacao,
+  parsePreferenciasFinalizacaoDeApi,
+  terminalIdDePreferencia,
+  valorModoStoneAoAlternar,
+} from '@/src/application/mappers/PreferenciasFinalizacaoTerminalNormalizer'
+import {
   getPreferenciaTerminal,
   listarImpressorasPagina,
   listarPreferenciasPagina,
@@ -10,6 +22,10 @@ import {
   patchTerminal,
   salvarPreferenciasTerminal,
 } from '@/src/infrastructure/api/terminaisConfigApi'
+import {
+  obterPreferenciasTerminalUseCase,
+  salvarPreferenciasTerminalUseCase,
+} from '@/src/infrastructure/composition/preferenciasTerminalUseCases'
 import { Terminal } from '@/src/domain/entities/Terminal'
 import { MdDelete, MdPhone, MdSearch } from 'react-icons/md'
 import { showToast } from '@/src/shared/utils/toast'
@@ -162,80 +178,60 @@ interface TerminalData {
   rawData: any // Dados brutos da API para campos extras
 }
 
-/** Valor que o PDV trata como impressão Stone em texto na finalização. */
-const MODO_STONE_TEXTO = 'texto'
-
-type ModoImpressaoFinalizacao = 'perguntar' | 'imprimir' | 'naoImprimir'
-
-const MODOS_IMPRESSAO_FINALIZACAO: { value: ModoImpressaoFinalizacao; label: string }[] = [
-  { value: 'perguntar', label: 'Perguntar' },
-  { value: 'imprimir', label: 'Imprimir' },
-  { value: 'naoImprimir', label: 'Não imprimir' },
-]
-
-function modoFromLegacy(
-  finalizaDireto: boolean,
-  imprimeFinalizacao: boolean
-): ModoImpressaoFinalizacao {
-  if (!finalizaDireto) return 'perguntar'
-  return imprimeFinalizacao ? 'imprimir' : 'naoImprimir'
-}
-
-function modoImpressaoFromApi(data: {
-  modoImpressaoFinalizacao?: unknown
-  finalizaDireto?: unknown
-  imprimeFinalizacao?: unknown
-}): ModoImpressaoFinalizacao {
-  const modo = data.modoImpressaoFinalizacao
-  if (modo === 'perguntar' || modo === 'imprimir' || modo === 'naoImprimir') return modo
-  return modoFromLegacy(!!data.finalizaDireto, !!data.imprimeFinalizacao)
-}
-
-interface TerminalPreferenceData {
+interface TerminalPreferenceData extends PreferenciasFinalizacaoTerminal {
   compartilharMesas: boolean
   impressoraFinalizacaoNome: string
   impressoraFinalizacaoId?: string
   fiscalAtivo: boolean
   leitorHabilitado: boolean
-  finalizaUltimoTef: boolean
   remoteLoggingEnabled: boolean
-  modoImpressaoFinalizacao: ModoImpressaoFinalizacao
-  modoImpressaoFechamentoStone: string | null
 }
 
-function modoStoneFromApi(valor: unknown): string | null {
-  if (typeof valor !== 'string') return null
+function textoCampo(valor: unknown): string | undefined {
+  if (typeof valor !== 'string') return undefined
   const trimmed = valor.trim()
-  return trimmed.length > 0 ? trimmed : null
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+function impressoraDePreferencia(raw: Record<string, unknown>): {
+  id?: string
+  nome: string
+} {
+  const nested =
+    raw.impressoraFinalizacao && typeof raw.impressoraFinalizacao === 'object'
+      ? (raw.impressoraFinalizacao as Record<string, unknown>)
+      : null
+  const inner =
+    nested?.impressora && typeof nested.impressora === 'object'
+      ? (nested.impressora as Record<string, unknown>)
+      : null
+  const id =
+    textoCampo(raw.impressoraFinalizacaoId) ||
+    textoCampo(nested?.id) ||
+    textoCampo(nested?.impressoraId) ||
+    textoCampo(inner?.id)
+  const nome =
+    textoCampo(nested?.name) ||
+    textoCampo(nested?.nome) ||
+    textoCampo(raw.impressoraFinalizacaoNome) ||
+    textoCampo(inner?.nome) ||
+    textoCampo(inner?.name) ||
+    'Nenhuma'
+  return { id, nome }
 }
 
 /** Normaliza resposta de GET único ou item da lista de preferências */
-function rawToPreferenceData(data: any): TerminalPreferenceData {
-  const impressoraId =
-    data.impressoraFinalizacaoId ||
-    data.impressoraFinalizacao?.id ||
-    data.impressoraFinalizacao?.impressoraId ||
-    data.impressoraFinalizacao?.impressora?.id
-  const impressoraNome =
-    data.impressoraFinalizacao?.name ||
-    data.impressoraFinalizacao?.nome ||
-    data.impressoraFinalizacaoNome ||
-    data.impressoraFinalizacao?.impressora?.nome ||
-    data.impressoraFinalizacao?.impressora?.name ||
-    'Nenhuma'
+function rawToPreferenceData(data: unknown): TerminalPreferenceData {
+  const row = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  const impressora = impressoraDePreferencia(row)
   return {
-    compartilharMesas: !!data.compartilharMesas,
-    impressoraFinalizacaoNome: impressoraNome,
-    impressoraFinalizacaoId: impressoraId,
-    fiscalAtivo: !!data.fiscalAtivo,
-    leitorHabilitado: !!data.leitorHabilitado,
-    finalizaUltimoTef:
-      typeof data.finalizaUltimoTef === 'boolean'
-        ? data.finalizaUltimoTef
-        : !!data.finalizaAutomatico,
-    remoteLoggingEnabled: !!data.remoteLoggingEnabled,
-    modoImpressaoFinalizacao: modoImpressaoFromApi(data),
-    modoImpressaoFechamentoStone: modoStoneFromApi(data.modoImpressaoFechamentoStone),
+    compartilharMesas: !!row.compartilharMesas,
+    impressoraFinalizacaoNome: impressora.nome,
+    impressoraFinalizacaoId: impressora.id,
+    fiscalAtivo: !!row.fiscalAtivo,
+    leitorHabilitado: !!row.leitorHabilitado,
+    remoteLoggingEnabled: !!row.remoteLoggingEnabled,
+    ...parsePreferenciasFinalizacaoDeApi(row),
   }
 }
 
@@ -246,10 +242,8 @@ const DEFAULT_TERMINAL_PREFERENCES: TerminalPreferenceData = {
   impressoraFinalizacaoId: undefined,
   fiscalAtivo: false,
   leitorHabilitado: false,
-  finalizaUltimoTef: false,
   remoteLoggingEnabled: false,
-  modoImpressaoFinalizacao: 'perguntar',
-  modoImpressaoFechamentoStone: null,
+  ...DEFAULT_PREFERENCIAS_FINALIZACAO,
 }
 
 function patchPreference(
@@ -410,10 +404,10 @@ export function TerminaisTab() {
 
             listOk = true
             const listData = listResp.data
-            const items: any[] = listData.items || []
+            const items = Array.isArray(listData.items) ? listData.items : []
 
             for (const row of items) {
-              const tid = row.terminalId ?? row.terminal?.id
+              const tid = terminalIdDePreferencia(row)
               if (!tid) {
                 continue
               }
@@ -831,7 +825,7 @@ export function TerminaisTab() {
       terminalId: string,
       campo: string,
       patch: Partial<TerminalPreferenceData>,
-      fields: Record<string, unknown>,
+      fields: CamposUpsertPreferenciasTerminal,
       mensagemOk: string
     ) => {
       const token = useAuthStore.getState().tenantAuth?.getAccessToken()
@@ -852,32 +846,27 @@ export function TerminaisTab() {
       })
 
       try {
-        const response = await salvarPreferenciasTerminal(token, {
-            terminaisId: terminalId,
-            fields,
-          })
-
-        if (!response.ok) {
-          throw new Error(response.error)
-        }
+        await salvarPreferenciasTerminalUseCase.execute(token, {
+          terminalId,
+          fields,
+        })
 
         try {
-          const prefsResponse = await getPreferenciaTerminal(token, terminalId)
-          if (prefsResponse.ok) {
-            const prefsData = prefsResponse.data
-            setPreferencesMap(prev => ({
-              ...prev,
-              [terminalId]: rawToPreferenceData(prefsData),
-            }))
-          }
+          const prefsData = await obterPreferenciasTerminalUseCase.execute(token, terminalId)
+          setPreferencesMap(prev => ({
+            ...prev,
+            [terminalId]: rawToPreferenceData(prefsData),
+          }))
         } catch (prefsError) {
           console.warn('Erro ao buscar preferências atualizadas:', prefsError)
         }
 
         showToast.success(mensagemOk)
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Erro ao atualizar finalização do terminal:', error)
-        showToast.error(error.message || 'Erro ao atualizar finalização do terminal')
+        showToast.error(
+          error instanceof Error ? error.message : 'Erro ao atualizar finalização do terminal'
+        )
         if (anterior) {
           const restaurar = anterior
           setPreferencesMap(prev => ({ ...prev, [terminalId]: restaurar }))
@@ -1293,7 +1282,7 @@ export function TerminaisTab() {
                 onChange={event => {
                   event.stopPropagation()
                   const modo = event.target.value
-                  if (modo !== 'perguntar' && modo !== 'imprimir' && modo !== 'naoImprimir') return
+                  if (!isModoImpressaoFinalizacao(modo)) return
                   void salvarCampoFinalizacao(
                     terminal.getId(),
                     'modoImpressaoFinalizacao',
@@ -1307,7 +1296,7 @@ export function TerminaisTab() {
                 aria-label={`Modo de impressão — ${nome}`}
                 className="w-full max-w-[220px] h-8 rounded-lg border border-gray-200 bg-white md:text-sm text-xs text-primary-text px-2 focus:outline-none focus:border-primary"
               >
-                {MODOS_IMPRESSAO_FINALIZACAO.map(opcao => (
+                {MODOS_IMPRESSAO_FINALIZACAO_OPCOES.map(opcao => (
                   <option key={opcao.value} value={opcao.value}>
                     {opcao.label}
                   </option>
@@ -1362,9 +1351,10 @@ export function TerminaisTab() {
                 checked={stoneLigado}
                 disabled={finalizacaoOcupada('modoImpressaoFechamentoStone')}
                 onChange={ligado => {
-                  const proximo = ligado
-                    ? prefs.modoImpressaoFechamentoStone?.trim() || MODO_STONE_TEXTO
-                    : null
+                  const proximo = valorModoStoneAoAlternar(
+                    ligado,
+                    prefs.modoImpressaoFechamentoStone
+                  )
                   void salvarCampoFinalizacao(
                     terminal.getId(),
                     'modoImpressaoFechamentoStone',
