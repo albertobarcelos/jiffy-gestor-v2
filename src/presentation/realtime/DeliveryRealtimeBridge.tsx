@@ -11,6 +11,7 @@ import {
 import {
   connectDeliverySocket,
   disconnectDeliverySocket,
+  observarReconexaoSocketDelivery,
 } from '@/src/infrastructure/realtime/deliverySocketClient'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { listarEstacoesImpressao } from '@/src/infrastructure/api/estacoesImpressaoApi'
@@ -251,18 +252,10 @@ export function DeliveryRealtimeBridge() {
       })
     })
 
-    const reconectarSeCaiu = () => {
-      if (document.visibilityState !== 'visible') return
-      if (socket.connected) return
-      console.info('[delivery-realtime] reconectando apos foco')
-      socket.connect()
-    }
-    window.addEventListener('focus', reconectarSeCaiu)
-    document.addEventListener('visibilitychange', reconectarSeCaiu)
+    const pararReconexao = observarReconexaoSocketDelivery(socket)
 
     return () => {
-      window.removeEventListener('focus', reconectarSeCaiu)
-      document.removeEventListener('visibilitychange', reconectarSeCaiu)
+      pararReconexao()
       disconnectDeliverySocket(socket)
       if (socketRef.current === socket) socketRef.current = null
     }

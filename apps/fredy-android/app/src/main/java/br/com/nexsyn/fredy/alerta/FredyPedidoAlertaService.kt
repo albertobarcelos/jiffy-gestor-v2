@@ -8,17 +8,20 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import br.com.nexsyn.fredy.MainActivity
 import br.com.nexsyn.fredy.R
 
 class FredyPedidoAlertaService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val renovacoesPopup = HashMap<Int, Runnable>()
     private lateinit var audio: PedidoNovoAudio
     private var alarmeAtivo = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -77,6 +80,8 @@ class FredyPedidoAlertaService : Service() {
         alarmeAtivo = false
         pararPlayer()
         soltarWakeLock()
+        renovacoesPopup.values.forEach { handler.removeCallbacks(it) }
+        renovacoesPopup.clear()
         super.onDestroy()
     }
 
@@ -113,7 +118,26 @@ class FredyPedidoAlertaService : Service() {
 
     private fun mostrarHeadsUp(titulo: String, texto: String) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
-        nm.notify(idDoPedido(titulo, texto), notificacaoPedidoNovo(titulo, texto))
+        val id = idDoPedido(titulo, texto)
+        renovacoesPopup.remove(id)?.let { handler.removeCallbacks(it) }
+        val inicio = SystemClock.elapsedRealtime()
+        nm.notify(id, notificacaoPedidoNovo(titulo, texto))
+        val renovar = object : Runnable {
+            override fun run() {
+                if (SystemClock.elapsedRealtime() - inicio >= POPUP_VISIVEL_MS) {
+                    renovacoesPopup.remove(id)
+                    return
+                }
+                if (nm.activeNotifications.none { it.id == id }) {
+                    renovacoesPopup.remove(id)
+                    return
+                }
+                nm.notify(id, notificacaoPedidoNovo(titulo, texto))
+                handler.postDelayed(this, POPUP_RENOVA_MS)
+            }
+        }
+        renovacoesPopup[id] = renovar
+        handler.postDelayed(renovar, POPUP_RENOVA_MS)
     }
 
     private fun idDoPedido(titulo: String, texto: String): Int {
@@ -145,11 +169,7 @@ class FredyPedidoAlertaService : Service() {
                 description = "Fica na barra enquanto há pedidos aguardando"
             },
         )
-        val som = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val somAttrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
+        nm.deleteNotificationChannel("fredy_pedidos_popup")
         nm.createNotificationChannel(
             NotificationChannel(
                 CANAL_POPUP,
@@ -157,11 +177,9 @@ class FredyPedidoAlertaService : Service() {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = "Desce um aviso na tela a cada pedido novo"
-                setSound(som, somAttrs)
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 180, 120, 180)
+                setSound(null, null)
+                enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setBypassDnd(false)
             },
         )
     }
@@ -209,11 +227,11 @@ class FredyPedidoAlertaService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto).setBigContentTitle(titulo))
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
+            .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(abrirApp())
-            .setVibrate(longArrayOf(0, 180, 120, 180))
             .build()
     }
 
@@ -229,9 +247,11 @@ class FredyPedidoAlertaService : Service() {
 
         private const val CANAL_PRESENCA = "fredy_presenca"
         private const val CANAL_PEDIDOS = "fredy_pedidos"
-        private const val CANAL_POPUP = "fredy_pedidos_popup"
+        private const val CANAL_POPUP = "fredy_pedidos_popup_sem_som"
         private const val NOTIF_PRESENCA_ID = 7101
         private const val NOTIF_PEDIDO_BASE = 8_000
+        private const val POPUP_VISIVEL_MS = 6_000L
+        private const val POPUP_RENOVA_MS = 3_000L
 
         fun manterVivo(context: Context) {
             disparar(context, ACTION_MANTER_VIVO)
