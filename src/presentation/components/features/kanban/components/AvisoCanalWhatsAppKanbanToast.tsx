@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { MdClose } from 'react-icons/md'
 import {
@@ -17,9 +17,7 @@ type AvisoCanalWhatsAppKanbanToastProps = {
 }
 
 /**
- * Conteúdo do toast de aviso WhatsApp no Kanban (com snooze de 5 dias).
- * Marcar o checkbox já grava/limpa o snooze no localStorage.
- * Clique fora do toast fecha imediatamente.
+ * Aviso fixo: só some no X, no snooze de 5 dias ou em Configurar.
  */
 export function AvisoCanalWhatsAppKanbanToast({
   toastId,
@@ -27,34 +25,9 @@ export function AvisoCanalWhatsAppKanbanToast({
   onConfigurar,
 }: AvisoCanalWhatsAppKanbanToastProps) {
   const [avisarEm5Dias, setAvisarEm5Dias] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const fecharSeCliqueFora = (event: PointerEvent) => {
-      const root = rootRef.current
-      if (!root) return
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (root.contains(target)) return
-      toast.dismiss(toastId)
-    }
-
-    // Próximo tick: evita fechar no mesmo gesto que abriu o toast.
-    const timer = window.setTimeout(() => {
-      document.addEventListener('pointerdown', fecharSeCliqueFora, true)
-    }, 0)
-
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('pointerdown', fecharSeCliqueFora, true)
-    }
-  }, [toastId])
 
   return (
-    <div
-      ref={rootRef}
-      className="pointer-events-auto relative flex rounded-lg border border-amber-300 bg-white px-3 py-2 shadow-lg"
-    >
+    <div className="pointer-events-auto relative flex rounded-lg border border-amber-300 bg-white px-3 py-2 shadow-lg">
       <span className="mr-2 shrink-0 self-start pt-0.5" aria-hidden>
         ⚠️
       </span>
@@ -78,8 +51,12 @@ export function AvisoCanalWhatsAppKanbanToast({
             onChange={e => {
               const checked = e.target.checked
               setAvisarEm5Dias(checked)
-              if (checked) gravarSnooze5Dias(empresaId)
-              else limparSnooze(empresaId)
+              if (checked) {
+                gravarSnooze5Dias(empresaId)
+                toast.dismiss(toastId)
+              } else {
+                limparSnooze(empresaId)
+              }
             }}
             className="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary"
           />
@@ -103,7 +80,6 @@ export function AvisoCanalWhatsAppKanbanToast({
 export function exibirToastAvisoCanalWhatsAppKanban(params: {
   empresaId: string
   onConfigurar: () => void
-  durationMs?: number
 }): string {
   return toast.custom(
     t => (
@@ -115,7 +91,7 @@ export function exibirToastAvisoCanalWhatsAppKanban(params: {
     ),
     {
       id: TOAST_AVISO_WHATSAPP_KANBAN_ID,
-      duration: params.durationMs ?? 12_000,
+      duration: Infinity,
     }
   )
 }
