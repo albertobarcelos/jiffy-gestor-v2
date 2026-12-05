@@ -1,8 +1,6 @@
-import type { PaginaUsuariosPdvResumo } from '@/src/application/dto/MesasAbertasDTO'
 import {
   mapMesaAbertaSummary,
   mapMesasAbertasMetricas,
-  mapUsuarioPdvResumo,
   resolveHasNextFromMesasResponse,
 } from '@/src/application/mappers/MesasAbertasMapper'
 import type { IUsuariosPdvResumoGateway } from '@/src/application/ports/IUsuariosPdvResumoGateway'
@@ -11,7 +9,6 @@ import type { IMesasAbertasReadRepository } from '@/src/domain/repositories/IMes
 import type {
   ListarMesasAbertasApiParams,
   MesasAbertasApiPage,
-  UsuarioPdvResumo,
 } from '@/src/domain/types/mesasAbertas'
 
 type UnknownRecord = Record<string, unknown>
@@ -61,36 +58,15 @@ export class MesasAbertasHttpRepository
     }
   }
 
-  async listarPagina(
-    token: string,
-    params: { limit: number; offset: number }
-  ): Promise<PaginaUsuariosPdvResumo> {
-    const query = new URLSearchParams({
-      limit: String(params.limit),
-      offset: String(params.offset),
-    })
-
-    const response = await fetchGestorApi(`/api/usuarios?${query.toString()}`, {
+  async obter(token: string, usuarioId: string): Promise<unknown> {
+    const response = await fetchGestorApi(`/api/usuarios/${encodeURIComponent(usuarioId)}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
     })
-
-    if (!response.ok) {
-      return { items: [], hasNext: false }
-    }
-
-    const data = (await response.json()) as UnknownRecord
-    const rawItems = Array.isArray(data.items) ? data.items : []
-    const items = rawItems
-      .map(mapUsuarioPdvResumo)
-      .filter((item): item is UsuarioPdvResumo => item !== null)
-
-    const hasNext =
-      typeof data.hasNext === 'boolean' ? data.hasNext : items.length === params.limit
-
-    return { items, hasNext }
+    if (!response.ok) return null
+    return response.json()
   }
 }
 

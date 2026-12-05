@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   MesaAbertaSummaryDTO,
   MesasAbertasMetricasDTO,
-  UsuarioPdvResumoDTO,
 } from '@/src/application/dto/MesasAbertasDTO'
-import { METRICAS_MESAS_VAZIAS } from '@/src/application/mappers/MesasAbertasMapper'
 import { MESAS_ABERTAS_LIMITE_PAGINA } from '@/src/application/dto/MesasAbertasDTO'
 import {
+  abertoPorIdsPendentes,
+  METRICAS_MESAS_VAZIAS,
+} from '@/src/application/mappers/MesasAbertasMapper'
+import {
   listarMesasAbertasUseCase,
-  listarUsuariosPdvResumoUseCase,
+  resolverNomesUsuariosPdvUseCase,
 } from '@/src/infrastructure/composition/mesasAbertasUseCases'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { showToast } from '@/src/shared/utils/toast'
@@ -24,7 +26,7 @@ function dedupeMesas(items: MesaAbertaSummaryDTO[]): MesaAbertaSummaryDTO[] {
 export function useMesasAbertas() {
   const [vendas, setVendas] = useState<MesaAbertaSummaryDTO[]>([])
   const [metricas, setMetricas] = useState<MesasAbertasMetricasDTO | null>(null)
-  const [usuariosPDV, setUsuariosPDV] = useState<UsuarioPdvResumoDTO[]>([])
+  const [nomesUsuariosPdv, setNomesUsuariosPdv] = useState<Record<string, string>>({})
   const [apenasSemMovimentacao, setApenasSemMovimentacao] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
@@ -32,6 +34,7 @@ export function useMesasAbertas() {
   const [canLoadMore, setCanLoadMore] = useState(true)
 
   const currentPageRef = useRef(0)
+  const nomesUsuariosPdvRef = useRef<Record<string, string>>({})
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const apenasSemMovimentacaoRef = useRef(apenasSemMovimentacao)
   apenasSemMovimentacaoRef.current = apenasSemMovimentacao
@@ -40,16 +43,20 @@ export function useMesasAbertas() {
     return useAuthStore.getState().tenantAuth?.getAccessToken() ?? null
   }, [])
 
-  const loadUsuariosPdv = useCallback(async () => {
-    const token = requireToken()
-    if (!token) return
-    try {
-      const usuarios = await listarUsuariosPdvResumoUseCase.execute(token)
-      setUsuariosPDV(usuarios)
-    } catch (error) {
-      console.error('Erro ao carregar usuários PDV:', error)
-    }
-  }, [requireToken])
+  const resolverNomesDaPagina = useCallback(
+    async (token: string, items: MesaAbertaSummaryDTO[]) => {
+      const pendentes = abertoPorIdsPendentes(items, nomesUsuariosPdvRef.current)
+      if (pendentes.length === 0) return
+      try {
+        const novos = await resolverNomesUsuariosPdvUseCase.execute(token, pendentes)
+        nomesUsuariosPdvRef.current = { ...nomesUsuariosPdvRef.current, ...novos }
+        setNomesUsuariosPdv(nomesUsuariosPdvRef.current)
+      } catch (error) {
+        console.error('Erro ao resolver nomes de quem abriu a mesa:', error)
+      }
+    },
+    []
+  )
 
   const fetchVendas = useCallback(
     async (resetPage = false, filterWithoutMovement?: boolean) => {
@@ -73,6 +80,8 @@ export function useMesasAbertas() {
           pageSize: PAGE_SIZE,
           apenasSemMovimentacao: apenasSemMov,
         })
+
+        await resolverNomesDaPagina(token, result.items)
 
         if (resetPage) {
           setVendas(dedupeMesas(result.items))
@@ -104,7 +113,7 @@ export function useMesasAbertas() {
         setHasLoadedOnce(true)
       }
     },
-    [requireToken]
+    [requireToken, resolverNomesDaPagina]
   )
 
   const setFiltroSemMovimentacao = useCallback(
@@ -133,7 +142,6 @@ export function useMesasAbertas() {
 
   useEffect(() => {
     if (!useAuthStore.getState().tenantAuth) return
-    void loadUsuariosPdv()
     void fetchVendas(true)
     // Carga inicial; filtro e refresh usam setFiltroSemMovimentacao / refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,7 +169,7 @@ export function useMesasAbertas() {
   return {
     vendas,
     metricas,
-    usuariosPDV,
+    nomesUsuariosPdv,
     apenasSemMovimentacao,
     setFiltroSemMovimentacao,
     isLoading,

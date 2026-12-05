@@ -14,7 +14,7 @@ export function MesasAbertas() {
   const {
     vendas,
     metricas,
-    usuariosPDV,
+    nomesUsuariosPdv,
     apenasSemMovimentacao,
     setFiltroSemMovimentacao,
     isLoading,
@@ -127,8 +127,7 @@ export function MesasAbertas() {
 
             {vendas.map(venda => {
               void elapsedTimeUpdateTrigger
-              const usuarioNome =
-                usuariosPDV.find(u => u.id === venda.abertoPorId)?.nome || venda.abertoPorId
+              const usuarioNome = nomesUsuariosPdv[venda.abertoPorId] || venda.abertoPorId
 
               return (
                 <MesaAbertaCard

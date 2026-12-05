@@ -134,6 +134,21 @@ export function mapUsuarioPdvResumo(raw: unknown): UsuarioPdvResumo | null {
   }
 }
 
+export function abertoPorIdsPendentes(
+  items: { abertoPorId: string }[],
+  jaResolvidos: Record<string, string>
+): string[] {
+  const vistos = new Set<string>()
+  const pendentes: string[] = []
+  for (const item of items) {
+    const id = item.abertoPorId.trim()
+    if (!id || jaResolvidos[id] || vistos.has(id)) continue
+    vistos.add(id)
+    pendentes.push(id)
+  }
+  return pendentes
+}
+
 export const METRICAS_MESAS_VAZIAS: MesasAbertasMetricas = {
   totalFaturado: 0,
   countVendasEfetivadas: 0,
