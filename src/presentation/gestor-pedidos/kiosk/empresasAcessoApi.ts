@@ -2,6 +2,26 @@ import type { LoginEmpresaSnapshot } from '@/src/domain/types/LoginEmpresaSnapsh
 import { isLikelyHubSessionTokenError } from '@/src/presentation/components/features/minhas-empresas/utils/hubSessionTokenFeedback'
 import { PAGE_SIZE_EMPRESAS_FLOW } from './filtrarEmpresasFlow'
 
+const FETCH_EMPRESAS_MS = 10_000
+
+async function fetchEmpresasComTempo(input: RequestInfo, init: RequestInit): Promise<Response> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), FETCH_EMPRESAS_MS)
+  try {
+    return await fetch(input, { ...init, signal: ctrl.signal })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('A lista de empresas demorou demais. Verifique a internet e tente de novo.')
+    }
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error('A lista de empresas demorou demais. Verifique a internet e tente de novo.')
+    }
+    throw e
+  } finally {
+    clearTimeout(t)
+  }
+}
+
 export type PaginaEmpresasAcesso = {
   items: LoginEmpresaSnapshot[]
   hasNext: boolean
@@ -71,7 +91,7 @@ export async function fetchEmpresasAcessoPagina(input: {
   const q = input.q.trim()
   if (q) params.set('q', q)
 
-  const res = await fetch(`/api/auth/empresas-acesso?${params}`, {
+  const res = await fetchEmpresasComTempo(`/api/auth/empresas-acesso?${params}`, {
     method: 'GET',
     credentials: 'include',
     headers: { Authorization: `Bearer ${input.bearer}` },
@@ -109,7 +129,7 @@ export async function fetchIdsEmpresasComDelivery(input: {
   if (emCurso) return emCurso
 
   const pedido = (async () => {
-    const res = await fetch('/api/auth/empresas-acesso/com-delivery', {
+    const res = await fetchEmpresasComTempo('/api/auth/empresas-acesso/com-delivery', {
       method: 'POST',
       credentials: 'include',
       headers: {

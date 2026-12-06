@@ -89,14 +89,13 @@ export function EscolherEmpresaFlowPage() {
 
   useEffect(() => {
     if (!isRehydrated || listaPronta) return
-    if (locais.length > 0 && !flagsProntas) return
     const t = window.setTimeout(() => {
       if (listaPronta) return
       setErro('Não foi possível carregar as empresas. Entre novamente.')
       setListaPronta(true)
-    }, 4000)
+    }, 8_000)
     return () => window.clearTimeout(t)
-  }, [flagsProntas, isRehydrated, listaPronta, locais.length])
+  }, [isRehydrated, listaPronta])
 
   const aplicarListaLocal = useCallback(
     (termo: string, limite: number) => {
