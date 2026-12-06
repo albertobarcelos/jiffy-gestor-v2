@@ -1,3 +1,4 @@
+import { cupomTemplateParaImpressoraDestino } from '@/src/application/delivery/cupomTemplateParaImpressoraDestino'
 import { mapTicketToPrintDocument } from '@/src/application/delivery/mapTicketToPrintDocument'
 import type { MapTicketToGraphicPrintDocument } from '@/src/application/delivery/mapTicketToGraphicPrintDocument'
 import { mapTicketToProducaoHibridoDocument } from '@/src/application/delivery/mapTicketToProducaoHibridoDocument'
@@ -184,6 +185,8 @@ export function criarImprimirTicketsApiGestor(
         return
       }
 
+      const templateDestino = cupomTemplateParaImpressoraDestino(cupomTemplate, printerName)
+
       let document
       try {
         if (ticket.tipoCupom === 'producao') {
@@ -191,24 +194,25 @@ export function criarImprimirTicketsApiGestor(
             reimpressao,
             versao: versaoJiffyPrint,
             nomeEmpresa,
-            mostrarLogoTexto: cupomTemplate?.mostrarLogoTexto,
-            simboloPedido: cupomTemplate?.simboloPedido,
+            mostrarLogoTexto: templateDestino.mostrarLogoTexto,
+            simboloPedido: templateDestino.simboloPedido,
+            papelMm: templateDestino.larguraMm,
             desenharPilula: deps.desenharPilula,
             desenharMolduraIdentidade: deps.desenharMolduraIdentidade,
             desenharSeparador: deps.desenharSeparador,
             desenharCodigoBarras: deps.desenharCodigoBarras,
             desenharSimboloPedidoLinha: deps.desenharSimboloPedidoLinha,
           })
-        } else if (cupomTemplate?.modoPapel === 'grafico') {
+        } else if (templateDestino.modoPapel === 'grafico') {
           document = await deps.mapTicketToGraphicPrintDocument(response, ticket, {
             nomeEmpresa,
-            template: cupomTemplate,
+            template: templateDestino,
             desenharMolduraIdentidade: deps.desenharMolduraIdentidade,
           })
         } else {
           document = mapTicketToPrintDocument(response, ticket, {
             nomeEmpresa,
-            template: cupomTemplate,
+            template: templateDestino,
             desenharPilula: deps.desenharPilula,
             desenharMolduraIdentidade: deps.desenharMolduraIdentidade,
           })

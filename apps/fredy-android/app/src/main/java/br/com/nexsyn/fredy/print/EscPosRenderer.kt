@@ -11,6 +11,11 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 
 object EscPosRenderer {
+    data class Opcoes(
+        val maxRasterPx: Int = 576,
+        val cortarPapel: Boolean = true,
+    )
+
     private val INIT = byteArrayOf(0x1B, 0x40)
     /** ESC t 2 = CP850 nas térmicas ESC/POS comuns (Bematech etc.). */
     private val SEL_CP850 = byteArrayOf(0x1B, 0x74, 0x02)
@@ -20,19 +25,19 @@ object EscPosRenderer {
     private const val MAX_IMAGEM_BYTES = 256 * 1024
     private const val MAX_IMAGEM_ALTURA = 800
 
-    fun render(document: PrintDocument): ByteArray {
+    fun render(document: PrintDocument, opcoes: Opcoes = Opcoes()): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(INIT)
         out.write(SEL_CP850)
         document.content.forEach { bloco ->
-            out.write(renderBlock(bloco, document.columns))
+            out.write(renderBlock(bloco, document.columns, opcoes))
         }
         return out.toByteArray()
     }
 
     private fun String.escPos(): ByteArray = toByteArray(CP850)
 
-    private fun renderBlock(bloco: PrintContentBlock, columns: Int): ByteArray {
+    private fun renderBlock(bloco: PrintContentBlock, columns: Int, opcoes: Opcoes): ByteArray {
         val out = ByteArrayOutputStream()
         when (bloco) {
             is PrintContentBlock.Text -> {
@@ -67,17 +72,20 @@ object EscPosRenderer {
                 val linhas = if (bloco.lines > 0) bloco.lines else 1
                 repeat(linhas) { out.write(LF) }
             }
-            PrintContentBlock.Cut -> out.write(CUT)
+            PrintContentBlock.Cut -> {
+                if (opcoes.cortarPapel) out.write(CUT)
+                else repeat(4) { out.write(LF) }
+            }
             is PrintContentBlock.QrCode -> {
                 out.write(byteArrayOf(0x1B, 0x61, 0x01))
-                out.write(qrRaster(bloco.data, bloco.moduleSize))
+                out.write(qrRaster(bloco.data, bloco.moduleSize, opcoes.maxRasterPx))
                 out.write(LF)
                 out.write(byteArrayOf(0x1B, 0x61, 0x00))
             }
             is PrintContentBlock.Image -> {
                 val bmp = decodificarImagem(bloco.data) ?: return ByteArray(0)
                 if (bloco.align == "center") out.write(byteArrayOf(0x1B, 0x61, 0x01))
-                out.write(bitmapRaster(bmp))
+                out.write(bitmapRaster(bmp, opcoes.maxRasterPx))
                 out.write(LF)
                 out.write(byteArrayOf(0x1B, 0x61, 0x00))
                 if (!bmp.isRecycled) bmp.recycle()
@@ -131,7 +139,7 @@ object EscPosRenderer {
         return scaled
     }
 
-    private fun qrRaster(data: String, moduleSize: Int): ByteArray {
+    private fun qrRaster(data: String, moduleSize: Int, maxRasterPx: Int): ByteArray {
         if (data.isBlank()) return ByteArray(0)
         val hints = mapOf(
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
@@ -145,15 +153,24 @@ object EscPosRenderer {
                 bmp.setPixel(x, y, if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
             }
         }
-        val bytes = bitmapRaster(bmp)
+        val bytes = bitmapRaster(bmp, maxRasterPx)
         bmp.recycle()
         return bytes
     }
 
-    private fun bitmapRaster(src: Bitmap): ByteArray {
-        val width = src.width.coerceAtMost(576)
-        val height = src.height.coerceAtMost(MAX_IMAGEM_ALTURA)
-        val bmp = if (src.width == width) src else Bitmap.createScaledBitmap(src, width, height, true)
+    private fun bitmapRaster(src: Bitmap, maxRasterPx: Int): ByteArray {
+        val teto = maxRasterPx.coerceIn(384, 576)
+        val width = src.width.coerceAtMost(teto)
+        val height = if (src.width <= teto) {
+            src.height.coerceAtMost(MAX_IMAGEM_ALTURA)
+        } else {
+            (src.height * width / src.width).coerceAtLeast(1).coerceAtMost(MAX_IMAGEM_ALTURA)
+        }
+        val bmp = if (src.width == width && src.height == height) {
+            src
+        } else {
+            Bitmap.createScaledBitmap(src, width, height, true)
+        }
         val bytesPerRow = (width + 7) / 8
         val raster = ByteArray(bytesPerRow * height)
         for (y in 0 until height) {

@@ -28,8 +28,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import br.com.nexsyn.fredy.alerta.FredyPedidoAlertaService
+import br.com.nexsyn.fredy.print.PrintDispatcher
 import br.com.nexsyn.fredy.print.PrintJobParser
+import br.com.nexsyn.fredy.print.PrintResultado
 import br.com.nexsyn.fredy.print.RedeLan
+import br.com.nexsyn.fredy.print.SunmiInnerPrintService
 import br.com.nexsyn.fredy.print.TcpPrintService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,8 +44,12 @@ import java.net.URI
 
 class MainActivity : ComponentActivity() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sunmiPrintService by lazy { SunmiInnerPrintService(applicationContext) }
     private val printService by lazy {
-        TcpPrintService(redesLan = { RedeLan.listar(applicationContext) })
+        PrintDispatcher(
+            tcp = TcpPrintService(redesLan = { RedeLan.listar(applicationContext) })::imprimir,
+            sunmi = sunmiPrintService::imprimir,
+        )
     }
     private lateinit var webView: WebView
     private var ultimoTickHapticoMs = 0L
@@ -130,6 +137,7 @@ class MainActivity : ComponentActivity() {
             "FredyAndroid",
         )
 
+        sunmiPrintService.preparar()
         pedirDispositivosPorPertoSePrecisar()
         webView.loadUrl(urlQuadro())
     }
@@ -288,7 +296,7 @@ class MainActivity : ComponentActivity() {
                 val job = PrintJobParser.parse(json)
                 printService.imprimir(job)
             }.getOrElse { erro ->
-                TcpPrintService.Resultado.erro(erro.message ?: "Não foi possível imprimir.")
+                PrintResultado.erro(erro.message ?: "Não foi possível imprimir.")
             }
             entregarResultado(callbackId, resultado.toJson())
         }
