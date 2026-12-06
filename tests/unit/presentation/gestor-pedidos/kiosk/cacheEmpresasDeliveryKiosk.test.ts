@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LoginEmpresaSnapshot } from '@/src/domain/types/LoginEmpresaSnapshot'
 import {
+  empresasVisiveisKiosk,
   filtrarEmpresasComDeliveryConfirmado,
   idsDeliveryPendentes,
   mesclarFlagsDelivery,
@@ -31,6 +32,13 @@ describe('cacheEmpresasDeliveryKiosk', () => {
     expect(
       mesclarFlagsDelivery({ a: true }, ['b', 'c'], new Set(['c']))
     ).toEqual({ a: true, b: false, c: true })
+  })
+
+  it('se a sonda falhar, mostra as lojas do hub em vez de lista vazia', () => {
+    const lista = [emp('a'), emp('bloq', true)]
+    expect(empresasVisiveisKiosk(lista, {}, false, false)).toEqual([])
+    expect(empresasVisiveisKiosk(lista, { a: true }, true, false).map(e => e.id)).toEqual(['a'])
+    expect(empresasVisiveisKiosk(lista, {}, true, true).map(e => e.id)).toEqual(['a'])
   })
 
   it('no drop usa o cache e mantém a loja atual mesmo sem flag', () => {
