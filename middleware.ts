@@ -38,6 +38,7 @@ import {
   isRotaPermitidaNoJiffyFlow,
   isRotaWhatsAppFlow,
 } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
+import { listaEmpresasKioskSemSessaoDeveIrAoLogin } from '@/src/presentation/gestor-pedidos/sessao/listaEmpresasKioskSemSessao'
 import {
   isCardapioPublicRedirectEnabled,
   mapGestorPublicPathToCardapioUrl,
@@ -54,6 +55,15 @@ function pedidoVeioDoFredyAndroid(request: NextRequest): boolean {
 
 function urlListaEmpresasFlow(request: NextRequest): URL {
   return new URL(`${PEDIDOS_PATH}/empresas?${QUERY_GESTOR}`, request.url)
+}
+
+function temCookieSessao(request: NextRequest): boolean {
+  return Boolean(
+    request.cookies.get(AUTH_COOKIE_IDENTITY)?.value ||
+      request.cookies.get(AUTH_COOKIE_TENANT)?.value ||
+      request.cookies.get(AUTH_COOKIE_REFRESH)?.value ||
+      request.cookies.get(AUTH_COOKIE_LEGACY)?.value
+  )
 }
 
 function veioDoAppEntregador(request: NextRequest): boolean {
@@ -131,6 +141,9 @@ export function middleware(request: NextRequest) {
 
   /** Quadro sem empresa no .exe: lista, nunca o kanban a girar. */
   if (noAppFlow && pathname === PEDIDOS_PATH) {
+    if (!temCookieSessao(request)) {
+      return NextResponse.redirect(urlLoginPreservandoGestor(request))
+    }
     return NextResponse.redirect(urlListaEmpresasFlow(request))
   }
 
@@ -272,8 +285,15 @@ export function middleware(request: NextRequest) {
   }
 
   /**
-   * Flow (`?gestor`): a página decide login vs lista. Não bloquear no Edge
-   * com token velho — isso deixava o WebView no robot até o compile acabar.
+   * Lista do Flow sem cookie: login, não o GIF de «Suas empresas».
+   * Token velho (cookie presente) continua na página — o cliente reidrata.
+   */
+  if (listaEmpresasKioskSemSessaoDeveIrAoLogin(pathname, temCookieSessao(request))) {
+    return NextResponse.redirect(urlLoginPreservandoGestor(request))
+  }
+
+  /**
+   * Flow (`?gestor`): quadro com cookie. Não bloquear no Edge com token velho.
    */
   if (
     pathname === PEDIDOS_PATH ||
