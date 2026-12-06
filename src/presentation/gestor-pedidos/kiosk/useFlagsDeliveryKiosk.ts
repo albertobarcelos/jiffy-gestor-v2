@@ -5,13 +5,16 @@ import type { LoginEmpresaSnapshot } from '@/src/domain/types/LoginEmpresaSnapsh
 import { ensureHubBearerToken } from '@/src/presentation/utils/ensureHubBearerToken'
 import { fetchIdsEmpresasComDelivery } from './empresasAcessoApi'
 import {
-  filtrarEmpresasComDeliveryConfirmado,
+  empresasVisiveisKiosk,
   gravarFlagsDeliveryKiosk,
   idsDeliveryPendentes,
   lerFlagsDeliveryKiosk,
   mesclarFlagsDelivery,
   type FlagsDeliveryKiosk,
 } from './cacheEmpresasDeliveryKiosk'
+
+/** A sonda no BFF pode passar de 3 min; no D2 o GIF não pode esperar isso. */
+const TIMEOUT_SONDA_DELIVERY_MS = 6_000
 
 /**
  * Lista do kiosk: cache na hora; se faltar flag, loading + uma sonda
@@ -40,8 +43,8 @@ export function useFlagsDeliveryKiosk(
   )
   const pronto = empresas.length === 0 || pendentes.length === 0 || falhou
   const visiveis = useMemo(
-    () => (pronto ? filtrarEmpresasComDeliveryConfirmado(empresas, flags) : []),
-    [empresas, flags, pronto]
+    () => empresasVisiveisKiosk(empresas, flags, pronto, falhou),
+    [empresas, flags, pronto, falhou]
   )
 
   const confirmarPendentes = useCallback(async () => {
@@ -72,6 +75,12 @@ export function useFlagsDeliveryKiosk(
     if (idsDeliveryPendentes(empresas, flags).length === 0) return
     void confirmarPendentes()
   }, [confirmarPendentes, empresas, flags])
+
+  useEffect(() => {
+    if (pronto) return
+    const t = window.setTimeout(() => setFalhou(true), TIMEOUT_SONDA_DELIVERY_MS)
+    return () => window.clearTimeout(t)
+  }, [pronto])
 
   return { visiveis, pronto, confirmarPendentes }
 }

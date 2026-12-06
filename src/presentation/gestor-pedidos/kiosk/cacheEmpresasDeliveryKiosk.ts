@@ -54,6 +54,21 @@ export function filtrarEmpresasComDeliveryConfirmado(
 }
 
 /**
+ * Sonda de delivery pode levar minutos (várias lojas × 30s).
+ * Se falhar ou estourar o tempo, mostra a lista do hub em vez de travar no GIF.
+ */
+export function empresasVisiveisKiosk(
+  empresas: readonly LoginEmpresaSnapshot[],
+  flags: FlagsDeliveryKiosk,
+  pronto: boolean,
+  falhou: boolean
+): LoginEmpresaSnapshot[] {
+  if (!pronto) return []
+  if (falhou) return empresas.filter(empresa => Boolean(empresa.id) && !empresa.bloqueado)
+  return filtrarEmpresasComDeliveryConfirmado(empresas, flags)
+}
+
+/**
  * Drop da toolbar: cache local, sem sonda. A loja atual continua visível
  * mesmo se a flag ainda não estiver gravada.
  */
