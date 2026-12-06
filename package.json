@@ -10,7 +10,7 @@
     "start": "node scripts/start-server.js",
     "start:port": "next start -p",
     "lint": "next lint",
-    "type-check": "tsc --noEmit",
+    "type-check": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "check:tenant-auth": "node scripts/check-tenant-auth.mjs",
