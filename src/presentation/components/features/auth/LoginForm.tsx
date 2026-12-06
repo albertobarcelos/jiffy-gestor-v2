@@ -37,7 +37,7 @@ import { estaNoAppJiffyFlow } from '@/src/presentation/gestor-pedidos/kiosk/isKi
 import { gravarEmpresasLoginFlow } from '@/src/presentation/gestor-pedidos/kiosk/empresasLoginFlow'
 import { clearTabSession } from '@/src/shared/utils/tabSession'
 
-type VarianteLogin = 'gestor' | 'app'
+type VarianteLogin = 'gestor' | 'app' | 'kiosk'
 
 /**
  * Componente de formulário de login
@@ -46,6 +46,7 @@ export function LoginForm({ variante = 'gestor' }: { variante?: VarianteLogin })
   const router = useRouter()
   const searchParams = useSearchParams()
   const app = variante === 'app'
+  const camposSolidos = app || variante === 'kiosk'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -242,7 +243,7 @@ export function LoginForm({ variante = 'gestor' }: { variante?: VarianteLogin })
     }
   }
 
-  if (app) {
+  if (camposSolidos) {
     return (
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -333,7 +334,7 @@ export function LoginForm({ variante = 'gestor' }: { variante?: VarianteLogin })
 
         <p className="pt-2 text-center">
           <Link
-            href="/esqueci-senha?expedicao&app"
+            href={app ? '/esqueci-senha?expedicao&app' : '/esqueci-senha?gestor'}
             className="text-sm font-semibold text-secondary"
           >
             Esqueceu a senha?

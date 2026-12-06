@@ -7,10 +7,15 @@ import { LoginHeading } from '@/src/presentation/components/features/auth/LoginH
 import { LoginInviteRedirect } from '@/src/presentation/components/features/auth/LoginInviteRedirect'
 import { ExpedicaoAppLoginScreen } from '@/src/presentation/expedicao/app/login/ExpedicaoAppLoginScreen'
 import { isSuperficieExpedicaoApp } from '@/src/presentation/expedicao/sessao/sinalExpedicao'
+import { estaNoAppJiffyFlow, isSinalKioskGestorPedidos } from '@/src/presentation/gestor-pedidos/kiosk/isKioskGestorPedidos'
 
 export function LoginPageGate() {
   const search = useSearchParams()
   const host = typeof window !== 'undefined' ? window.location.host : ''
+  const kiosk = isSinalKioskGestorPedidos({
+    hasTauri: typeof window !== 'undefined' && estaNoAppJiffyFlow(),
+    search: search.toString(),
+  })
   if (
     isSuperficieExpedicaoApp({
       pathname: '/login',
@@ -22,9 +27,14 @@ export function LoginPageGate() {
   }
 
   return (
-    <AuthPublicShell title="Login" panelDismissible={false} headingSlot={<LoginHeading />}>
+    <AuthPublicShell
+      title="Login"
+      panelDismissible={false}
+      headingSlot={<LoginHeading />}
+      kiosk={kiosk}
+    >
       <LoginInviteRedirect />
-      <LoginForm />
+      <LoginForm variante={kiosk ? 'kiosk' : 'gestor'} />
     </AuthPublicShell>
   )
 }
