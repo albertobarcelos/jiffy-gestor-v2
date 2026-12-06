@@ -7,6 +7,7 @@ import { usePreferenciasImpressaoDelivery } from '@/src/presentation/hooks/usePr
 import {
   aplicarPedidoDeliveryCriadoNoKanbanCache,
   aplicarPedidoDeliveryStatusAlteradoNoKanbanCache,
+  encontrarVendaNasColunasDeliveryKanban,
 } from '@/features/kanban/utils/kanbanDeliveryColumnCache'
 import {
   connectDeliverySocket,
@@ -38,6 +39,9 @@ import {
   lerResumoStatusDelivery,
 } from '@/src/application/delivery/decidirImpressaoExpedicaoPorStatusPronto'
 import { isSuperficieExpedicaoApp } from '@/src/application/expedicao/app/detectarSuperficieExpedicao'
+import { resolverStatusParaEmissaoAutomatica } from '@/src/application/delivery/decidirEmissaoAutomaticaAoFinalizar'
+import { tentarEmissaoAutomaticaAoFinalizar } from '@/src/presentation/realtime/tentarEmissaoAutomaticaAoFinalizar'
+import { useObservarEntreguesEmissaoAutomatica } from '@/src/presentation/hooks/useEmissaoAutomaticaAoFinalizarKanban'
 import { showToast } from '@/src/shared/utils/toast'
 import {
   DELIVERY_REALTIME_EVENTS,
@@ -50,8 +54,10 @@ import type { Socket } from 'socket.io-client'
  * Mantem Socket.IO delivery enquanto a sessao da loja estiver ativa.
  * So escuta. Cupom de preparo: PEDIDO_DELIVERY_IMPRESSAO_SOLICITADA.
  * Cupom de expedicao: STATUS_ALTERADO → PRONTO no PC com gestorDelivery.
+ * NF auto: a Principal observa Entregues (quem moveu o card nao importa).
  */
 export function DeliveryRealtimeBridge() {
+  useObservarEntreguesEmissaoAutomatica()
   const queryClient = useQueryClient()
   const empresaId = useTenantEmpresaId()
   const tenantAuth = useAuthStore(s => s.tenantAuth)
@@ -188,7 +194,15 @@ export function DeliveryRealtimeBridge() {
       }
       const resumo = lerResumoStatusDelivery(payload)
       const vendaId = resumo.vendaId ?? card?.id ?? null
-      const statusDelivery = resumo.statusDelivery ?? card?.statusEtapaOperacional
+      const vendaEmCache = vendaId
+        ? encontrarVendaNasColunasDeliveryKanban(queryClient, vendaId)
+        : null
+      const venda = vendaEmCache ?? card
+      const statusDeliveryBruto = resumo.statusDelivery ?? venda?.statusEtapaOperacional
+      const statusParaEmissao = resolverStatusParaEmissaoAutomatica({
+        statusDelivery: statusDeliveryBruto,
+        etapaKanban: venda?.getEtapaKanban() ?? null,
+      })
       if (!vendaId) return
       void (async () => {
         const noAppEntregador = isSuperficieExpedicaoApp({
@@ -208,13 +222,13 @@ export function DeliveryRealtimeBridge() {
         const decisao = decidirImpressaoExpedicaoNoPronto({
           estacaoDestePcId: estacaoDestePcLocalStore.obterId(),
           estacoes,
-          statusDelivery,
+          statusDelivery: statusDeliveryBruto,
           prefs: prefsRef.current,
         })
         if (!decisao.imprimir) {
           console.info('[delivery-realtime] sem cupom de expedicao', {
             vendaId,
-            statusDelivery,
+            statusDelivery: statusDeliveryBruto,
             estacaoDestePc: estacaoDestePcLocalStore.obterId(),
             receptoraId: decisao.receptoraId,
             modo: prefsRef.current.modo,
@@ -234,6 +248,31 @@ export function DeliveryRealtimeBridge() {
               ? 'Pedido pronto, mas não havia cupom de expedição para imprimir.'
               : 'Pedido pronto, mas o cupom de expedição não imprimiu.'
           )
+        }
+      })()
+      void (async () => {
+        const noAppEntregador = isSuperficieExpedicaoApp({
+          pathname: window.location.pathname,
+          search: window.location.search,
+          host: window.location.host,
+        })
+        const token = useAuthStore.getState().tenantAuth?.getAccessToken() ?? null
+        const estacoesFrescas = token
+          ? await listarEstacoesImpressao(token).catch(() => [])
+          : []
+        const estacoes = estacoesFrescas.length > 0 ? estacoesFrescas : estacoesRef.current
+        const resultado = await tentarEmissaoAutomaticaAoFinalizar({
+          estacaoVinculadaId: estacaoDestePcLocalStore.obterId(),
+          estacoes,
+          statusDelivery: statusParaEmissao,
+          superficieApp: noAppEntregador,
+          vendaId,
+          venda,
+          token,
+          queryClient,
+        })
+        if (resultado === 'ok') {
+          console.info('[delivery-realtime] nf automatica ao finalizar', { vendaId })
         }
       })()
     })
