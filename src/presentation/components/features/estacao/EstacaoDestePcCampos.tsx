@@ -6,10 +6,8 @@ import {
   MdAdd,
   MdCheck,
   MdComputer,
-  MdDeliveryDining,
   MdEdit,
   MdInfo,
-  MdReceiptLong,
 } from 'react-icons/md'
 import { EmissaoAutomaticaEstacaoPolicy } from '@/src/domain/policies/estacao/EmissaoAutomaticaEstacaoPolicy'
 import type { EstacaoImpressaoResumo } from '@/src/domain/estacao-impressao/EstacaoImpressao'
@@ -25,7 +23,7 @@ function CampoInfo({ texto, ariaLabel }: { texto: string; ariaLabel: string }) {
         className="inline-flex cursor-help text-secondary-text transition-colors hover:text-primary-text"
         aria-label={ariaLabel}
       >
-        <MdInfo className="h-4 w-4" aria-hidden />
+        <MdInfo className="h-3.5 w-3.5" aria-hidden />
       </span>
     </Tooltip>
   )
@@ -110,17 +108,18 @@ export function EstacaoDestePcCampos({
     onEmissaoAutomaticaChange(EmissaoAutomaticaEstacaoPolicy.valorEfetivo(ehReceptora, next))
   }
 
-  const gradeEstacao = mostrarReceptora
-    ? 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_3.75rem_5.5rem_5.5rem]'
-    : 'grid-cols-1 md:grid-cols-[minmax(0,1fr)_3.75rem]'
+  const colunasMd = mostrarReceptora
+    ? 'md:grid-cols-[minmax(0,1fr)_3.75rem_4.75rem_4.5rem]'
+    : 'md:grid-cols-[minmax(0,1fr)_3.75rem]'
+  const spanLinha = mostrarReceptora ? 'md:col-span-4' : 'md:col-span-2'
   const textoAjuda = mostrarReceptora
     ? compacto
-      ? 'Em Deste aparelho, marque a estação deste celular. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
-      : 'Em Deste PC, marque qual estação este computador configura. Em Principal, a estação do delivery (só uma por loja). NF auto só na Principal — emite nota ao finalizar o pedido. Salve para aplicar.'
+      ? 'Em Deste aparelho, marque a estação deste celular. Em Principal, a estação do delivery (só uma por loja). NF auto: a Principal decide; o aparelho vinculado a ela emite a nota ao finalizar. Salve para aplicar.'
+      : 'Em Deste PC, marque qual estação este computador configura. Em Principal, a estação do delivery (só uma por loja). NF auto: a Principal decide; o PC vinculado a ela emite a nota ao finalizar. Salve para aplicar.'
     : 'Delivery e balcão usam esta estação para registrar os lançamentos do caixa.'
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <div className="flex items-center gap-1.5">
         <p className="text-sm font-semibold text-primary-text">Estações de impressão</p>
         <CampoInfo texto={textoAjuda} ariaLabel="Estações de impressão" />
@@ -162,15 +161,16 @@ export function EstacaoDestePcCampos({
       ) : (
         <>
           {estacoes.length > 0 ? (
-            <div className="overflow-hidden rounded-lg border border-gray-200 bg-gray-100 p-0.5">
+            <div className="min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 p-0.5">
+              <div className={cn('max-md:space-y-1 md:grid md:gap-x-2 md:px-2', colunasMd)}>
               <div
                 className={cn(
-                  'hidden items-center gap-x-1 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text md:grid',
-                  gradeEstacao
+                  'hidden items-center py-1.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text md:grid md:grid-cols-subgrid',
+                  spanLinha
                 )}
               >
-                <span>Estação</span>
-                <span className="whitespace-nowrap text-center">Deste PC</span>
+                <span className="min-w-0">Estação</span>
+                <span className="text-center leading-tight">Deste PC</span>
                 {mostrarReceptora ? (
                   <>
                     <span className="flex items-center justify-center gap-0.5">
@@ -183,7 +183,7 @@ export function EstacaoDestePcCampos({
                     <span className="flex items-center justify-center gap-0.5">
                       NF auto
                       <CampoInfo
-                        texto="Emite a nota fiscal automaticamente ao finalizar o pedido de delivery. Só funciona na estação Principal. Sem Principal ligada, o interruptor fica bloqueado."
+                        texto="A estação Principal decide se a nota sai sozinha ao finalizar o delivery. Quem dispara é o PC vinculado a essa Principal, em segundo plano. Sem Principal, o interruptor fica bloqueado."
                         ariaLabel="Emissão automática de nota fiscal"
                       />
                     </span>
@@ -193,7 +193,7 @@ export function EstacaoDestePcCampos({
               <div
                 role="radiogroup"
                 aria-label={compacto ? 'Estação de impressão deste aparelho' : 'Estação de impressão deste PC'}
-                className="space-y-1 md:space-y-0.5"
+                className="max-md:space-y-1 md:contents"
               >
                 {estacoes.map(estacao => {
                   const ativa = estacaoId === estacao.id
@@ -205,8 +205,8 @@ export function EstacaoDestePcCampos({
                     <div
                       key={estacao.id}
                       className={cn(
-                        'grid items-center gap-x-1 rounded-md border px-3 transition-all max-md:gap-y-1 max-md:py-2',
-                        gradeEstacao,
+                        'grid min-w-0 items-center gap-x-2 rounded-md border px-2 transition-all max-md:grid-cols-1 max-md:gap-y-1 max-md:py-2 md:grid-cols-subgrid md:px-0',
+                        spanLinha,
                         ativa
                           ? 'border-secondary/30 bg-white shadow-sm ring-1 ring-secondary/20'
                           : 'border-transparent bg-transparent opacity-80'
@@ -260,7 +260,7 @@ export function EstacaoDestePcCampos({
                       {mostrarReceptora ? (
                         <>
                           <div
-                            className="flex items-center justify-between gap-2 py-1 md:justify-end md:pr-1"
+                            className="flex items-center justify-between gap-2 py-1 md:justify-center"
                             onClick={e => e.stopPropagation()}
                           >
                             <span className="text-xs font-medium text-secondary-text md:hidden">
@@ -275,17 +275,9 @@ export function EstacaoDestePcCampos({
                                 'aria-label': `${estacao.nome || 'Estação'} como principal do delivery`,
                               }}
                             />
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                              {ehReceptora ? (
-                                <MdDeliveryDining
-                                  className="h-5 w-5 text-secondary"
-                                  aria-hidden
-                                />
-                              ) : null}
-                            </span>
                           </div>
                           <div
-                            className="flex items-center justify-between gap-2 py-1 md:justify-end md:pr-1"
+                            className="flex items-center justify-between gap-2 py-1 md:justify-center"
                             onClick={e => e.stopPropagation()}
                           >
                             <span className="text-xs font-medium text-secondary-text md:hidden">
@@ -302,17 +294,13 @@ export function EstacaoDestePcCampos({
                                 'aria-label': `${estacao.nome || 'Estação'} com emissão automática ao finalizar`,
                               }}
                             />
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                              {emissaoAutoLigada ? (
-                                <MdReceiptLong className="h-5 w-5 text-secondary" aria-hidden />
-                              ) : null}
-                            </span>
                           </div>
                         </>
                       ) : null}
                     </div>
                   )
                 })}
+              </div>
               </div>
             </div>
           ) : (
