@@ -23,7 +23,8 @@ function pushRow(content: PrintContentBlock[], left: string, right: string, bold
 
 /** Layout térmico de fechamento — espelha a tela de detalhes. */
 export function mapOperacaoCaixaEstacaoToPrintDocument(
-  operacao: OperacaoCaixaEstacaoDTO
+  operacao: OperacaoCaixaEstacaoDTO,
+  columns: number = COLS
 ): PrintDocument {
   const relatorio = montarFechamentoCaixaEstacaoRelatorio(operacao)
   const content: PrintContentBlock[] = []
@@ -124,7 +125,7 @@ export function mapOperacaoCaixaEstacaoToPrintDocument(
 
   return {
     type: 'CAIXA_FECHAMENTO',
-    columns: COLS,
+    columns,
     content,
   }
 }

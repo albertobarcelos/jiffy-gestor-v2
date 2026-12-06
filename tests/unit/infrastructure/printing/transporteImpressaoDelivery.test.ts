@@ -26,10 +26,11 @@ describe('transporteImpressaoDelivery', () => {
 })
 
 describe('fredyAndroidPrintBridge', () => {
-  it('recusa impressora que não é TCP', () => {
-    expect(mensagemImpressaoFredyAndroid('EPSON TM-T20')).toMatch(/rede/i)
+  it('recusa impressora que não é TCP nem InnerPrinter', () => {
+    expect(mensagemImpressaoFredyAndroid('EPSON TM-T20')).toMatch(/rede|aparelho/i)
     expect(mensagemImpressaoFredyAndroid('tcp://10.0.0.8:9100')).toBeNull()
     expect(mensagemImpressaoFredyAndroid('tcp://10.0.0.8:9101')).toBeNull()
+    expect(mensagemImpressaoFredyAndroid('sunmi://inner')).toBeNull()
   })
 
   it('entrega o PrintJob à ponte nativa e devolve o resultado', async () => {
@@ -44,6 +45,22 @@ describe('fredyAndroidPrintBridge', () => {
 
     const resultado = await enviarPrintJobAoFredyAndroid(jobTcp, ponte, () => 1)
     expect(resultado).toEqual({ ok: true, duplicate: false, mensagem: undefined })
+  })
+
+  it('entrega job da InnerPrinter Sunmi à ponte nativa', async () => {
+    const ponte = {
+      imprimirJob: (json: string, callbackId: string) => {
+        const body = JSON.parse(json) as AgentPrintJobBody
+        expect(body.printerName).toBe('sunmi://inner')
+        receberResultadoFredyAndroid(callbackId, JSON.stringify({ ok: true, duplicate: false }))
+      },
+    }
+    const resultado = await enviarPrintJobAoFredyAndroid(
+      { ...jobTcp, printerName: 'sunmi://inner' },
+      ponte,
+      () => 1
+    )
+    expect(resultado.ok).toBe(true)
   })
 
   it('falha se a ponte não existir', async () => {

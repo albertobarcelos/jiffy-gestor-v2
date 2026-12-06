@@ -14,6 +14,10 @@ import {
 } from '@/src/shared/constants/jiffyPrintSetup'
 import { fetchAgentSystemPrinters } from '@/src/infrastructure/printing/agent/systemPrintersClient'
 import {
+  SUNMI_INNER_PRINTER_REF,
+  isSunmiInnerPrinterRef,
+} from '@/src/domain/estacao-impressao/sunmiInnerPrinterRef'
+import {
   formatTcpPrinterRef,
   isTcpPrinterRef,
   parseTcpPrinterRef,
@@ -63,7 +67,7 @@ type DeliveryVinculoImpressorasFisicasProps = {
   onChangeModos: (modos: Record<string, ModoImpressaoImpressora>) => void
   disabled?: boolean
   enabled: boolean
-  /** APK: só `tcp://IP:porta`. Windows continua com spooler + rede. */
+  /** APK: `tcp://IP:porta` ou impressora do aparelho. Windows continua com spooler + rede. */
   somenteTcp?: boolean
 }
 
@@ -129,7 +133,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
     const out: string[] = []
     for (const raw of [...fisicas, ...Object.values(vinculos)]) {
       const nome = raw.trim()
-      if (!nome || isTcpPrinterRef(nome)) continue
+      if (!nome || isTcpPrinterRef(nome) || isSunmiInnerPrinterRef(nome)) continue
       const key = nome.toLowerCase()
       if (seen.has(key)) continue
       seen.add(key)
@@ -201,7 +205,7 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
       <div className="overflow-hidden rounded-lg border border-gray-100 bg-white ring-1 ring-gray-100">
         <div className="hidden grid-cols-[9rem_minmax(0,1fr)_11rem] items-center gap-3 border-b border-gray-100 px-3 py-2 text-xs font-semibold text-secondary-text sm:grid">
           <span>Impressora</span>
-          <span>{somenteTcp ? 'Rede (IP)' : 'Deste PC'}</span>
+          <span>{somenteTcp ? 'Deste aparelho' : 'Deste PC'}</span>
           <span className="flex items-center gap-1">
             Via de produção
             <CupomCampoInfo texto={HINT_MODO_VIA_ESTACAO} ariaLabel="Via de produção" />
@@ -210,9 +214,18 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
         <ul className="divide-y divide-gray-100">
           {impressorasLogicas.map(logica => {
             const atual = vinculos[logica.id]?.trim() ?? ''
-            const usandoTcp = isTcpPrinterRef(atual) || refTcpEmEdicao(atual)
+            const usandoSunmi = isSunmiInnerPrinterRef(atual)
+            const usandoTcp = !usandoSunmi && (isTcpPrinterRef(atual) || refTcpEmEdicao(atual))
             const tcp = parseTcpPrinterRef(atual)
-            const selectValue = usandoTcp ? OPCAO_TCP : somenteTcp ? (atual ? OPCAO_TCP : '') : atual
+            const selectValue = usandoSunmi
+              ? SUNMI_INNER_PRINTER_REF
+              : usandoTcp
+                ? OPCAO_TCP
+                : somenteTcp
+                  ? atual
+                    ? OPCAO_TCP
+                    : ''
+                  : atual
             const bloquearPorAgente = !somenteTcp && (carregandoFisicas || Boolean(erroFisicas))
             const modoAtual = parseModoImpressaoImpressora(modos[logica.id])
             const hintModo = MODO_IMPRESSAO_IMPRESSORA_OPCOES.find(o => o.valor === modoAtual)?.hint
@@ -244,13 +257,15 @@ export function DeliveryVinculoImpressorasFisicas(props: DeliveryVinculoImpresso
                     }}
                   >
                     <option value="">Não vinculada</option>
-                    {somenteTcp
-                      ? null
-                      : opcoesFisicas.map(nome => (
-                          <option key={nome} value={nome}>
-                            {nome}
-                          </option>
-                        ))}
+                    {somenteTcp ? (
+                      <option value={SUNMI_INNER_PRINTER_REF}>Impressora do aparelho</option>
+                    ) : (
+                      opcoesFisicas.map(nome => (
+                        <option key={nome} value={nome}>
+                          {nome}
+                        </option>
+                      ))
+                    )}
                     <option value={OPCAO_TCP}>Rede (IP e porta)</option>
                   </VinculoSelect>
                   <div className="flex min-w-0 items-center gap-2 sm:block">

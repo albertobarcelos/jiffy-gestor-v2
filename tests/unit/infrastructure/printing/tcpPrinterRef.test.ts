@@ -52,6 +52,7 @@ describe('tcpPrinterRef', () => {
     expect(vinculoFisicoIncompativelComApk('tcp://192.168.0.:9100')).toBe(false)
     expect(vinculoFisicoIncompativelComApk('EPSON TM-T20')).toBe(true)
     expect(vinculoFisicoIncompativelComApk('tcp://192.168.0.10:9100')).toBe(false)
+    expect(vinculoFisicoIncompativelComApk('sunmi://inner')).toBe(false)
   })
 
   it('não trata prefixo tcp:// vazio ou IP inválido como impressora de rede', () => {

@@ -729,7 +729,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
             icon={<MdPrint className="h-5 w-5" aria-hidden />}
             title={
               cascoAndroid
-                ? 'Vínculo com impressoras de rede'
+                ? 'Vínculo com impressoras deste aparelho'
                 : 'Vínculo com impressoras deste PC'
             }
             description={
@@ -741,7 +741,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
             }
             info={
               cascoAndroid
-                ? 'Para cada nome do Gestor, informe o IP e a porta da térmica. A via de produção vale no cupom separado, na reimpressão da cozinha e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
+                ? 'Para cada nome do Gestor, escolha a impressora do aparelho (Sunmi) ou informe IP e porta de uma térmica na rede. A via de produção vale no cupom separado, na reimpressão da cozinha e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
                 : 'Para cada nome do Gestor, escolha a impressora deste PC. A via de produção vale no cupom separado, na reimpressão da cozinha (ícone da impressora) e ao iniciar o preparo — não ao marcar pronto (aí sai a expedição).'
             }
             resetExpandedWhen={open}
@@ -760,7 +760,7 @@ export function DeliveryConfiguracoesModal({ open, onClose }: DeliveryConfigurac
             ) : (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 Selecione ou crie uma estação em Cardápio do delivery para vincular as impressoras
-                {cascoAndroid ? ' de rede.' : ' deste computador.'}
+                {cascoAndroid ? ' deste aparelho.' : ' deste computador.'}
               </p>
             )}
 
