@@ -17,6 +17,11 @@ export type AuthPublicShellProps = {
   headingSlot?: ReactNode
   children: ReactNode
   /**
+   * Fredy / `?gestor`: cartão branco opaco, sem vidro nem vídeo.
+   * O WebView do D2 não pinta `backdrop-blur` — só os inputs nativos apareciam.
+   */
+  kiosk?: boolean
+  /**
    * Permite fechar o painel (clique fora ou ESC). Ao terminar a animação, navega para `/login`.
    * Sem botão X no canto — fluxos dispensáveis usam só overlay/teclado.
    * Na página de login deve ser `false` (não fecha ao clicar fora).
@@ -35,6 +40,7 @@ export function AuthPublicShell({
   headingSlot,
   children,
   panelDismissible = true,
+  kiosk = false,
 }: AuthPublicShellProps) {
   const router = useRouter()
   const [panelOpen, setPanelOpen] = useState(true)
@@ -48,6 +54,31 @@ export function AuthPublicShell({
       router.push('/login')
     }
   }, [panelDismissible, router])
+
+  if (kiosk) {
+    return (
+      <div
+        className="flex min-h-screen items-center justify-center p-4"
+        style={{ backgroundColor: '#530CA3' }}
+      >
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
+          <div className="mb-4 flex justify-center">
+            <img
+              src="/images/jiffy-login.png"
+              alt="Jiffy Gestor"
+              width={220}
+              height={72}
+              className="h-16 w-auto"
+            />
+          </div>
+          {headingSlot ?? (
+            <h1 className="mb-4 text-center text-xl font-semibold text-zinc-900">{title}</h1>
+          )}
+          {children}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex">
