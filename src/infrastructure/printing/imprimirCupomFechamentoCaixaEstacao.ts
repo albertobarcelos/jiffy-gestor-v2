@@ -1,4 +1,5 @@
 import { mapOperacaoCaixaEstacaoToPrintDocument } from '@/src/application/caixa-estacao/mapOperacaoCaixaEstacaoToPrintDocument'
+import { papelMmImpressoraDestino } from '@/src/application/delivery/cupomTemplateParaImpressoraDestino'
 import type { OperacaoCaixaEstacaoDTO } from '@/src/application/dto/caixa-estacao/OperacaoCaixaEstacaoDTO'
 import { mapOperacaoCaixaEstacao } from '@/src/application/mappers/caixa-estacao/OperacaoCaixaEstacaoMapper'
 import type { EstacaoImpressaoMapeamento } from '@/src/domain/estacao-impressao/EstacaoImpressao'
@@ -37,7 +38,10 @@ export async function imprimirCupomFechamentoCaixaEstacao(params: {
     return { ok: false, mensagem: TOAST_CAIXA_FECHAMENTO_SEM_VINCULO_PC }
   }
 
-  const document = mapOperacaoCaixaEstacaoToPrintDocument(params.operacao)
+  const document = mapOperacaoCaixaEstacaoToPrintDocument(
+    params.operacao,
+    papelMmImpressoraDestino(printerName) === 58 ? 32 : 48
+  )
   const sufixoJob = params.reprintKey?.trim() || String(Date.now())
 
   return printDeliveryCupom({

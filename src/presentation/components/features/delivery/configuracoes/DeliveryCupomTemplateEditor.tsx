@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MdPrint, MdReceiptLong, MdRestartAlt } from 'react-icons/md'
 import { mapTicketToGraphicPrintDocument } from '@/src/infrastructure/printing/mapTicketToGraphicPrintDocument'
 import { mapTicketToPrintDocument } from '@/src/application/delivery/mapTicketToPrintDocument'
+import { cupomTemplateParaImpressoraDestino } from '@/src/application/delivery/cupomTemplateParaImpressoraDestino'
 import { mapTicketToProducaoHibridoDocument } from '@/src/application/delivery/mapTicketToProducaoHibridoDocument'
+import { isSunmiInnerPrinterRef } from '@/src/domain/estacao-impressao/sunmiInnerPrinterRef'
 import { printDeliveryCupom } from '@/src/infrastructure/printing/printDeliveryCupom'
 import {
   desenharMolduraIdentidadePng,
@@ -465,25 +467,27 @@ export function DeliveryCupomTemplateEditor({
     setImprimindoTeste(true)
     try {
       const sample = sampleCupom(modeloSelecionado === 'producao' ? 'producao' : 'expedicao')
+      const templateDestino = cupomTemplateParaImpressoraDestino(value, printerName)
       const document =
         modeloSelecionado === 'producao'
           ? mapTicketToProducaoHibridoDocument(sample.root, sample.ticket, {
-              simboloPedido: value.simboloPedido,
+              simboloPedido: templateDestino.simboloPedido,
+              papelMm: templateDestino.larguraMm,
               desenharPilula: desenharPilulaProducaoPng,
               desenharMolduraIdentidade: desenharMolduraIdentidadePng,
               desenharSeparador: desenharSeparadorTracejadoPng,
               desenharCodigoBarras: desenharCodigoBarras128Png,
               desenharSimboloPedidoLinha: desenharSimboloPedidoLinhaPng,
             })
-          : value.modoPapel === 'grafico'
+          : templateDestino.modoPapel === 'grafico'
             ? await mapTicketToGraphicPrintDocument(sample.root, sample.ticket, {
                 nomeEmpresa: 'Espeto do Joaquim',
-                template: value,
+                template: templateDestino,
                 desenharMolduraIdentidade: desenharMolduraIdentidadePng,
               })
             : mapTicketToPrintDocument(sample.root, sample.ticket, {
                 nomeEmpresa: 'Espeto do Joaquim',
-                template: value,
+                template: templateDestino,
                 desenharPilula: desenharPilulaProducaoPng,
                 desenharMolduraIdentidade: desenharMolduraIdentidadePng,
               })
@@ -494,7 +498,10 @@ export function DeliveryCupomTemplateEditor({
         document,
       })
       if (result.ok) {
-        showToast.success(`Teste de ${modeloPreview?.label ?? 'cupom'} enviado para ${printerName}.`)
+        const destino = isSunmiInnerPrinterRef(printerName)
+          ? 'a impressora do aparelho'
+          : printerName
+        showToast.success(`Teste de ${modeloPreview?.label ?? 'cupom'} enviado para ${destino}.`)
         return
       }
       showToast.error(result.mensagem ?? 'Não foi possível imprimir o teste.')

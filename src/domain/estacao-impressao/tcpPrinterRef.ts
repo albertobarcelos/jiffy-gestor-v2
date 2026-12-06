@@ -1,3 +1,5 @@
+import { isSunmiInnerPrinterRef } from '@/src/domain/estacao-impressao/sunmiInnerPrinterRef'
+
 export type TcpPrinterRef = {
   host: string
   port: number
@@ -25,10 +27,10 @@ export function refTcpEmEdicao(ref: string): boolean {
   return ref.trim().toLowerCase().startsWith('tcp://')
 }
 
-/** No APK, apaga nome de impressora local. Mantém rascunho `tcp://`. */
+/** No APK, apaga nome de impressora local. Mantém rascunho `tcp://` e InnerPrinter Sunmi. */
 export function vinculoFisicoIncompativelComApk(nome: string): boolean {
   const t = nome.trim()
-  if (!t || refTcpEmEdicao(t) || isTcpPrinterRef(t)) return false
+  if (!t || refTcpEmEdicao(t) || isTcpPrinterRef(t) || isSunmiInnerPrinterRef(t)) return false
   return true
 }
 

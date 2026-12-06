@@ -34,6 +34,7 @@ class TcpPrinterRefParserTest {
         assertNull(TcpPrinterRefParser.parse("999.1.1.1"))
         assertNull(TcpPrinterRefParser.parse("tcp://192.168.1.300:9100"))
         assertNull(TcpPrinterRefParser.parse("EPSON TM-T20"))
+        assertNull(TcpPrinterRefParser.parse("sunmi://inner"))
         assertNull(TcpPrinterRefParser.parse("192.168.1.0001"))
     }
 

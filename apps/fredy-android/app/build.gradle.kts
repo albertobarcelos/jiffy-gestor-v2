@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.nexsyn.fredy"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildFeatures {
@@ -44,6 +44,19 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    applicationVariants.configureEach {
+        val nomeVersao = versionName
+        val ehRelease = name.contains("release", ignoreCase = true)
+        outputs.configureEach {
+            val saida = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            saida.outputFileName = if (ehRelease) {
+                "fredy-$nomeVersao.apk"
+            } else {
+                "fredy-$nomeVersao-debug.apk"
+            }
+        }
+    }
 }
 
 fun urlGestorOu(padrao: String): String {
@@ -62,5 +75,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.sunmi:printerx:1.0.20")
     testImplementation("junit:junit:4.13.2")
 }

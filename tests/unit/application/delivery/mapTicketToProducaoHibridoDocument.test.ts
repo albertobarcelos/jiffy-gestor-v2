@@ -237,4 +237,9 @@ describe('mapTicketToProducaoHibridoDocument', () => {
     expect(resumo).toMatch(/15:41/)
     expect(resumo).not.toMatch(/15:00/)
   })
+
+  it('usa 32 colunas no papel 58 mm da InnerPrinter', () => {
+    const doc = mapTicketToProducaoHibridoDocument(root, ticket, { papelMm: 58 })
+    expect(doc.columns).toBe(32)
+  })
 })

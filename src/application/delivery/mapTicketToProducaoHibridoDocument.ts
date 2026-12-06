@@ -35,6 +35,8 @@ export type MapTicketToProducaoHibridoOptions = OrigemModeloProducaoDeTicketOpti
   desenharCodigoBarras?: DesenharCodigoBarrasPedido
   desenharSimboloPedidoLinha?: DesenharSimboloPedidoLinha
   simboloPedido?: DeliveryCupomSimboloPedido
+  /** InnerPrinter Sunmi: 58 mm / 32 colunas. Default 80 mm. */
+  papelMm?: 58 | 80
 }
 
 const SIZE_COMPLEMENTO: PrintSize = 'double-b'
@@ -84,7 +86,8 @@ function pushSimboloPedido(
   content: PrintContentBlock[],
   payload: string,
   simboloPedido: DeliveryCupomSimboloPedido,
-  desenharCodigoBarras?: DesenharCodigoBarrasPedido
+  desenharCodigoBarras?: DesenharCodigoBarrasPedido,
+  papelMm: 58 | 80 = 80
 ): void {
   if (simboloPedido === 'nenhum') return
   if (simboloPedido === 'codigo_barras') {
@@ -99,7 +102,7 @@ function pushSimboloPedido(
   content.push({
     type: 'qrcode',
     data: payload,
-    moduleSize: qrPedidoModuleSizeForWidth(PRODUCAO_80MM.papelMm),
+    moduleSize: qrPedidoModuleSizeForWidth(papelMm),
   })
 }
 
@@ -108,7 +111,8 @@ function pushRodapeESimbolo(
   modelo: ModeloProducao80mm,
   simboloPedido: DeliveryCupomSimboloPedido,
   desenharCodigoBarras?: DesenharCodigoBarrasPedido,
-  desenharSimboloPedidoLinha?: DesenharSimboloPedidoLinha
+  desenharSimboloPedidoLinha?: DesenharSimboloPedidoLinha,
+  papelMm: 58 | 80 = 80
 ): void {
   const payload = modelo.codigoBarras
   const linhasTexto = [modelo.resumo, ...modelo.rodape].filter(Boolean)
@@ -132,7 +136,7 @@ function pushRodapeESimbolo(
     pushTexto(content, linha, { align: 'center', bold: true, size: 'small' })
   }
   if (payload) {
-    pushSimboloPedido(content, payload, simboloPedido, desenharCodigoBarras)
+    pushSimboloPedido(content, payload, simboloPedido, desenharCodigoBarras, papelMm)
   }
 }
 
@@ -143,7 +147,8 @@ export function modeloToProducaoHibridoContent(
   desenharMolduraIdentidade?: DesenharMolduraIdentidade,
   simboloPedido: DeliveryCupomSimboloPedido = 'nenhum',
   desenharCodigoBarras?: DesenharCodigoBarrasPedido,
-  desenharSimboloPedidoLinha?: DesenharSimboloPedidoLinha
+  desenharSimboloPedidoLinha?: DesenharSimboloPedidoLinha,
+  papelMm: 58 | 80 = 80
 ): PrintContentBlock[] {
   const content: PrintContentBlock[] = []
   if (modelo.reimpressao) {
@@ -204,7 +209,14 @@ export function modeloToProducaoHibridoContent(
     pushSeparador(content, desenharSeparador)
   }
   content.push({ type: 'feed', lines: PRODUCAO_80MM.linhasAposPontilhadoRodape })
-  pushRodapeESimbolo(content, modelo, simboloPedido, desenharCodigoBarras, desenharSimboloPedidoLinha)
+  pushRodapeESimbolo(
+    content,
+    modelo,
+    simboloPedido,
+    desenharCodigoBarras,
+    desenharSimboloPedidoLinha,
+    papelMm
+  )
   content.push({ type: 'feed', lines: PRODUCAO_80MM.linhasAntesDoCorte })
   content.push({ type: 'cut' })
   return content
@@ -216,9 +228,10 @@ export function mapTicketToProducaoHibridoDocument(
   options?: MapTicketToProducaoHibridoOptions
 ): PrintDocument {
   const modelo = montarModeloProducao80mm(origemModeloProducaoDeTicket(root, ticket, options))
+  const papelMm = options?.papelMm === 58 ? 58 : 80
   return {
     type: 'ORDER',
-    columns: PRODUCAO_80MM.colunasFonteA,
+    columns: papelMm === 58 ? 32 : PRODUCAO_80MM.colunasFonteA,
     content: modeloToProducaoHibridoContent(
       modelo,
       options?.desenharPilula,
@@ -228,7 +241,8 @@ export function mapTicketToProducaoHibridoDocument(
         ? options.simboloPedido
         : 'nenhum',
       options?.desenharCodigoBarras,
-      options?.desenharSimboloPedidoLinha
+      options?.desenharSimboloPedidoLinha,
+      papelMm
     ),
   }
 }
