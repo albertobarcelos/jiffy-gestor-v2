@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { listaEmpresasKioskSemSessaoDeveIrAoLogin } from '@/src/presentation/gestor-pedidos/sessao/listaEmpresasKioskSemSessao'
 import {
   mesmaRotaLocal,
   pathHubComSinalGestor,
@@ -59,6 +60,21 @@ describe('pathLoginComSinalGestor', () => {
         pathname: '/pedidos/empresas',
       })
     ).toBe('/login?gestor')
+  })
+})
+
+describe('listaEmpresasKioskSemSessaoDeveIrAoLogin', () => {
+  it('manda /pedidos/empresas ao login quando não há cookie', () => {
+    expect(listaEmpresasKioskSemSessaoDeveIrAoLogin('/pedidos/empresas', false)).toBe(true)
+    expect(listaEmpresasKioskSemSessaoDeveIrAoLogin('/pedidos/empresas?gestor', false)).toBe(
+      true
+    )
+  })
+
+  it('não manda se já há sessão ou se não é a lista', () => {
+    expect(listaEmpresasKioskSemSessaoDeveIrAoLogin('/pedidos/empresas', true)).toBe(false)
+    expect(listaEmpresasKioskSemSessaoDeveIrAoLogin('/pedidos', false)).toBe(false)
+    expect(listaEmpresasKioskSemSessaoDeveIrAoLogin('/login', false)).toBe(false)
   })
 })
 

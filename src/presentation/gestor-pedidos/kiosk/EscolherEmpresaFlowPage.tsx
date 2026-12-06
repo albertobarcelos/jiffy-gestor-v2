@@ -10,6 +10,7 @@ import { formatarCnpjExibicao } from '@/src/presentation/components/features/min
 import { fetchAccessTokenEscolherEmpresa } from '@/src/presentation/utils/escolherEmpresaApi'
 import { ensureHubBearerToken } from '@/src/presentation/utils/ensureHubBearerToken'
 import { disconnectHubTab } from '@/src/presentation/utils/disconnectHubTab'
+import { irParaLoginDaSessaoAtual } from '../sessao/pathsGestorSessao'
 import { entrarEmpresaGestorNaAba } from '../sessao/entrarEmpresaGestorNaAba'
 import {
   deveCarregarMaisEmpresasFlow,
@@ -38,6 +39,7 @@ function siglaEmpresa(nome: string): string {
 export function EscolherEmpresaFlowPage() {
   const router = useRouter()
   const hubEmpresas = useAuthStore(s => s.hubEmpresas)
+  const identityAuth = useAuthStore(s => s.identityAuth)
   const userId = useAuthStore(s => s.identityAuth?.getUser().getId() ?? s.hubEmpresasUserId)
   const logoutHub = useAuthStore(s => s.logoutHub)
   const isRehydrated = useAuthStore(s => s.isRehydrated)
@@ -57,6 +59,11 @@ export function EscolherEmpresaFlowPage() {
   const fonteRef = useRef<'local' | 'api'>('local')
 
   const irAoLogin = useCallback(() => {
+    const identity = useAuthStore.getState().identityAuth
+    if (!identity || identity.isExpired()) {
+      irParaLoginDaSessaoAtual('replace')
+      return
+    }
     void disconnectHubTab({ logoutHub })
   }, [logoutHub])
 
@@ -86,6 +93,12 @@ export function EscolherEmpresaFlowPage() {
     userId
   )
   const lastId = lerUltimaEmpresaKiosk()?.empresaId ?? null
+
+  useEffect(() => {
+    if (!isRehydrated) return
+    if (identityAuth && !identityAuth.isExpired()) return
+    irParaLoginDaSessaoAtual('replace')
+  }, [identityAuth, isRehydrated])
 
   useEffect(() => {
     if (!isRehydrated || listaPronta) return
@@ -144,6 +157,7 @@ export function EscolherEmpresaFlowPage() {
 
   useEffect(() => {
     if (!isRehydrated) return
+    if (!identityAuth || identityAuth.isExpired()) return
     setErro(null)
     setVisiveis(PAGE_SIZE_EMPRESAS_FLOW)
     setNextOffset(0)
@@ -161,7 +175,15 @@ export function EscolherEmpresaFlowPage() {
     setItems([])
     setListaPronta(false)
     void carregarDaApi(0, busca, false)
-  }, [aplicarListaLocal, busca, carregarDaApi, flagsProntas, isRehydrated, locais.length])
+  }, [
+    aplicarListaLocal,
+    busca,
+    carregarDaApi,
+    flagsProntas,
+    identityAuth,
+    isRehydrated,
+    locais.length,
+  ])
 
   useEffect(() => {
     if (fonteRef.current !== 'local') return
