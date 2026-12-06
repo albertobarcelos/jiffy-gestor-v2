@@ -127,7 +127,7 @@ export function MenuParametroEmpresaSelect({
         </p>
       ) : null}
 
-      {!menusQuery.isPending && menusDisponiveis.length === 0 ? (
+      {!menusQuery.isPending && !menusQuery.isError && menusDisponiveis.length === 0 ? (
         <p className="mt-1 text-xs text-secondary-text">
           Nenhum menu ativo.{' '}
           <Link href={toGestao('/menus')} className="font-semibold text-secondary underline">
