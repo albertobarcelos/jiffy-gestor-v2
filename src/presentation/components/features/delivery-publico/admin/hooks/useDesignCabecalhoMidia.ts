@@ -11,6 +11,7 @@ import { removerImagemUseCase } from '@/src/presentation/hooks/media/criarImagem
 import { fetchEmpresaPublicaMidia } from '@/src/infrastructure/api/empresaDeliveryMidiaApi'
 import { validateDeliveryImageFile } from '@/src/shared/constants/deliveryImageUpload'
 import { showToast } from '@/src/shared/utils/toast'
+import { midiaCabecalhoComCatalogo } from '../../shared/utils/midiaCabecalhoComCatalogo'
 import type { DeliveryPublicoDesignConfig } from '../../shared/types/deliveryPublicoDesignConfig'
 
 type CabecalhoMidiaField = 'logoUrl' | 'capaUrl'
@@ -25,15 +26,6 @@ type UseDesignCabecalhoMidiaOptions = {
 
 function isPersistedImageUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && url.trim().length > 0 && !url.startsWith('blob:')
-}
-
-/** Catálogo manda no endereço salvo. Blob local (upload em andamento) permanece. */
-function midiaCabecalhoComCatalogo(
-  atual: string | null,
-  daApi: string | null
-): string | null {
-  if (atual?.startsWith('blob:')) return atual
-  return daApi
 }
 
 function revokeBlobUrl(url: string | null | undefined) {
