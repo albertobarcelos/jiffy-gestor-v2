@@ -27,6 +27,15 @@ function isPersistedImageUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && url.trim().length > 0 && !url.startsWith('blob:')
 }
 
+/** Catálogo manda no endereço salvo. Blob local (upload em andamento) permanece. */
+function midiaCabecalhoComCatalogo(
+  atual: string | null,
+  daApi: string | null
+): string | null {
+  if (atual?.startsWith('blob:')) return atual
+  return daApi
+}
+
 function revokeBlobUrl(url: string | null | undefined) {
   if (url?.startsWith('blob:')) {
     URL.revokeObjectURL(url)
@@ -44,6 +53,7 @@ export function useDesignCabecalhoMidia({
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [isUploadingBanner, setIsUploadingBanner] = useState(false)
   const hydratedSlugRef = useRef<string | null>(null)
+  const geracaoMidiaRef = useRef(0)
   const logoImageIdRef = useRef<string | null>(null)
   const bannerImageIdRef = useRef<string | null>(null)
 
@@ -63,18 +73,15 @@ export function useDesignCabecalhoMidia({
     if (hydratedSlugRef.current === trimmedSlug) return
 
     let cancelled = false
+    const geracaoNoInicio = geracaoMidiaRef.current
 
     void fetchEmpresaPublicaMidia(trimmedSlug)
       .then(({ logoUrl: apiLogo, bannerUrl: apiBanner }) => {
-        if (cancelled) return
+        if (cancelled || geracaoMidiaRef.current !== geracaoNoInicio) return
 
         onChange(current => {
-          const nextLogo = isPersistedImageUrl(current.cabecalho.logoUrl)
-            ? current.cabecalho.logoUrl
-            : apiLogo
-          const nextCapa = isPersistedImageUrl(current.cabecalho.capaUrl)
-            ? current.cabecalho.capaUrl
-            : apiBanner
+          const nextLogo = midiaCabecalhoComCatalogo(current.cabecalho.logoUrl, apiLogo)
+          const nextCapa = midiaCabecalhoComCatalogo(current.cabecalho.capaUrl, apiBanner)
 
           if (
             nextLogo === current.cabecalho.logoUrl &&
@@ -83,8 +90,8 @@ export function useDesignCabecalhoMidia({
             return current
           }
 
-          revokeBlobUrl(current.cabecalho.logoUrl)
-          revokeBlobUrl(current.cabecalho.capaUrl)
+          if (nextLogo !== current.cabecalho.logoUrl) revokeBlobUrl(current.cabecalho.logoUrl)
+          if (nextCapa !== current.cabecalho.capaUrl) revokeBlobUrl(current.cabecalho.capaUrl)
 
           return {
             ...current,
@@ -134,6 +141,7 @@ export function useDesignCabecalhoMidia({
 
       const setUploading = field === 'logoUrl' ? setIsUploadingLogo : setIsUploadingBanner
       const previousUrl = field === 'logoUrl' ? logoUrl : capaUrl
+      geracaoMidiaRef.current += 1
       const preview = URL.createObjectURL(file)
 
       updateCabecalhoField(field, preview)
@@ -205,6 +213,7 @@ export function useDesignCabecalhoMidia({
 
   const removerMidia = useCallback(
     async (field: CabecalhoMidiaField, url: string | null) => {
+      geracaoMidiaRef.current += 1
       if (url?.startsWith('blob:') || !isPersistedImageUrl(url)) {
         revokeBlobUrl(url)
         updateCabecalhoField(field, null)

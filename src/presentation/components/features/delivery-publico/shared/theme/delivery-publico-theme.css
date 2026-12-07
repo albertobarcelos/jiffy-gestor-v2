@@ -274,12 +274,17 @@ html.delivery-publico-ios-lock select {
   }
 }
 
-/** Preview — mesma proporção 4:1 + 28px (largura do frame). Sem radius: preview simula mobile. */
+/** Preview — mesma proporção do recorte (1200×300 · 4:1), sem altura extra que corte as laterais. */
 .delivery-preview-shell .delivery-loja-capa {
-  aspect-ratio: auto !important;
-  height: calc(25cqw + 28px) !important;
+  aspect-ratio: 4 / 1 !important;
+  height: auto !important;
   margin-top: 0.75rem !important;
   border-radius: 0 !important;
+}
+
+.delivery-preview-shell .delivery-loja-capa img {
+  object-fit: contain !important;
+  object-position: center !important;
 }
 
 /**
