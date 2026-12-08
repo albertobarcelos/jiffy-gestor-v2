@@ -2,6 +2,13 @@ import { fetchTenantRefreshAccessToken } from '@/src/shared/utils/fetchTenantRef
 import { JIFFY_SESSION_EXPIRED_EVENT } from '@/src/shared/constants/sessionCoordinator'
 import { getTabTenantToken, setTabTenantToken } from '@/src/shared/utils/tabSession'
 import { getGestorApiSession } from '@/src/infrastructure/api/gestorApiSession'
+import {
+  criarErroAbort,
+  ehAbortError,
+  executarHttpControlado,
+  metodoDaRequisicao,
+  type PrioridadeHttp,
+} from '@/src/infrastructure/api/httpRateLimiter'
 
 const PUBLIC_AUTH_PATHS = [
   '/login',
@@ -79,6 +86,123 @@ function shouldRetryGestorSessionAfter401(pathname: string): boolean {
 export type FetchGestorApiOptions = RequestInit & {
   /** Se `false`, não tenta refresh + retry em 401. Default: `true`. */
   autoRefresh?: boolean
+  /**
+   * Retry em HTTP 429.
+   * Omitido: só GET e HEAD. `true` força. `false` nunca (mutações continuam sem retry).
+   */
+  retry429?: boolean
+  /**
+   * Fila do limiter. `low` espera atrás de `high` (padrão).
+   * `auto` é o hint nativo do fetch e entra na fila como `high`.
+   */
+  priority?: 'high' | 'low' | 'auto'
+}
+
+function prioridadeDaFila(priority: RequestInit['priority']): PrioridadeHttp {
+  return priority === 'low' ? 'low' : 'high'
+}
+
+/** GETs idênticos em voo compartilham uma única ida à rede. */
+const getsEmVoo = new Map<string, Promise<Response>>()
+
+function urlDaRequisicao(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input
+  if (input instanceof URL) return input.toString()
+  return input.url
+}
+
+function requisicaoTemCorpo(input: RequestInfo | URL, init: RequestInit): boolean {
+  if (init.body != null) return true
+  if (typeof Request !== 'undefined' && input instanceof Request) return input.body != null
+  return false
+}
+
+function chaveGetCoalescido(url: string, authorization: string | null): string {
+  return `${url}\u0000${authorization ?? ''}`
+}
+
+function aguardarOuAbortar(
+  signal: AbortSignal | null | undefined,
+  promessa: Promise<Response>
+): Promise<Response> {
+  if (!signal) return promessa
+  if (signal.aborted) return Promise.reject(criarErroAbort())
+
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(criarErroAbort())
+    signal.addEventListener('abort', onAbort, { once: true })
+    promessa.then(
+      valor => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(valor)
+      },
+      erro => {
+        signal.removeEventListener('abort', onAbort)
+        reject(erro)
+      }
+    )
+  })
+}
+
+async function dispararFetchControlado(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  pathname: string,
+  retry429: boolean | undefined,
+  priority: PrioridadeHttp | undefined
+): Promise<Response> {
+  try {
+    return await executarHttpControlado(
+      async () => {
+        try {
+          return await fetch(input, init)
+        } catch (error) {
+          return respostaFalhaDeRede(pathname, error)
+        }
+      },
+      {
+        method: metodoDaRequisicao(input, init),
+        retry429,
+        priority,
+        signal: init.signal ?? null,
+      }
+    )
+  } catch (error) {
+    if (ehAbortError(error)) throw error
+    return respostaFalhaDeRede(pathname, error)
+  }
+}
+
+/**
+ * GETs iguais (URL + Authorization, sem body) em voo gastam 1 vaga do limiter.
+ * Cada chamador recebe `response.clone()`. Signal já abortado não entra no grupo.
+ */
+function buscarComCoalescencia(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  pathname: string,
+  retry429: boolean | undefined,
+  priority: PrioridadeHttp | undefined
+): Promise<Response> {
+  const method = metodoDaRequisicao(input, init)
+  const signal = init.signal ?? null
+  const podeCoalescer = method === 'GET' && !requisicaoTemCorpo(input, init) && !signal?.aborted
+
+  const disparar = () => dispararFetchControlado(input, init, pathname, retry429, priority)
+  if (!podeCoalescer) return disparar()
+
+  const chave = chaveGetCoalescido(
+    urlDaRequisicao(input),
+    new Headers(init.headers ?? {}).get('authorization')
+  )
+  const emVoo = getsEmVoo.get(chave)
+  if (emVoo) return aguardarOuAbortar(signal, emVoo.then(response => response.clone()))
+
+  const promessa = disparar().finally(() => {
+    if (getsEmVoo.get(chave) === promessa) getsEmVoo.delete(chave)
+  })
+  getsEmVoo.set(chave, promessa)
+  return promessa.then(response => response.clone())
 }
 
 /**
@@ -89,7 +213,8 @@ export async function fetchGestorApi(
   input: RequestInfo | URL,
   init?: FetchGestorApiOptions
 ): Promise<Response> {
-  const { autoRefresh = true, ...fetchInit } = init ?? {}
+  const { autoRefresh = true, retry429, ...fetchInit } = init ?? {}
+  const priority = prioridadeDaFila(init?.priority)
   const session = getGestorApiSession()
 
   const existingAuth = new Headers(fetchInit.headers ?? {}).get('authorization')
@@ -110,12 +235,7 @@ export async function fetchGestorApi(
   }
 
   const pathname = requestPathname(input)
-  let response: Response
-  try {
-    response = await fetch(input, nextInit)
-  } catch (error) {
-    return respostaFalhaDeRede(pathname, error)
-  }
+  const response = await buscarComCoalescencia(input, nextInit, pathname, retry429, priority)
 
   if (response.status !== 401 || !autoRefresh || typeof window === 'undefined') {
     return response
@@ -147,9 +267,11 @@ export async function fetchGestorApi(
   const retryHeaders = new Headers(fetchInit.headers)
   retryHeaders.set('Authorization', `Bearer ${newToken}`)
 
-  try {
-    return await fetch(input, { ...nextInit, headers: retryHeaders })
-  } catch (error) {
-    return respostaFalhaDeRede(pathname, error)
-  }
+  return buscarComCoalescencia(
+    input,
+    { ...nextInit, headers: retryHeaders },
+    pathname,
+    retry429,
+    priority
+  )
 }

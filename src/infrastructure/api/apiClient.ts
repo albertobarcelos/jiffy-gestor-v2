@@ -1,3 +1,12 @@
+import {
+  HTTP_RETRY_429_MAX,
+  calcularAtrasoRetry429,
+  criarErroAbort,
+  ehAbortError,
+  esperarComSinal,
+  permiteRetry429,
+} from '@/src/infrastructure/api/httpRateLimiter'
+
 /**
  * Tipo para resposta de erro da API
  */
@@ -133,31 +142,27 @@ export class ApiClient {
       })
     }
 
-    // Timeout de 30 segundos para evitar espera indefinida se backend externo estiver lento
-    // (ex: quando microserviço fiscal está off e backend está tentando chamá-lo)
-    // Aumentado de 10s para 30s para dar mais tempo para serviços externos lentos responderem
-    // Se já houver um signal nas options, não criar um novo (permite cancelamento externo)
-    const hasExistingSignal = options.signal !== undefined
-    let controller: AbortController | undefined
-    let timeoutId: NodeJS.Timeout | null = null
-    
-    if (!hasExistingSignal) {
-      controller = new AbortController()
-      timeoutId = setTimeout(() => controller!.abort(), 30000) // 30 segundos
-    }
+    // GET/HEAD (método omitido conta como GET) repetem 429. Mutações não repetem.
+    const method = (options.method ?? 'GET').toUpperCase()
+    const retentar429 = permiteRetry429(method)
+    let tentativaExtra = 0
 
-    try {
-      const response = await fetch(url, {
-        ...options,
-        // Multi-tenant BFF: nunca cachear por URL — o Authorization muda por empresa/aba.
-        cache: 'no-store',
-        headers: requestHeaders,
-        // Só adicionar signal se não houver um já definido
-        ...(controller ? { signal: controller.signal } : {}),
-      })
+    while (true) {
+      const response = await this.executarFetch(url, options, requestHeaders)
 
-      if (timeoutId) {
-        clearTimeout(timeoutId)
+      if (response.status === 429 && retentar429 && tentativaExtra < HTTP_RETRY_429_MAX) {
+        const atraso = calcularAtrasoRetry429({
+          tentativa: tentativaExtra,
+          retryAfter: response.headers.get('Retry-After'),
+        })
+        tentativaExtra += 1
+        try {
+          await response.body?.cancel()
+        } catch {
+          // O corpo do 429 só precisa ser descartado antes da próxima tentativa.
+        }
+        await esperarComSinal(atraso, options.signal ?? null)
+        continue
       }
 
       if (!response.ok) {
@@ -197,32 +202,57 @@ export class ApiClient {
         // Se não conseguir fazer parse, retorna objeto vazio
         data = {} as T
       }
-      
+
       return { data, status: response.status }
-    } catch (error: any) {
-      if (timeoutId) {
-        clearTimeout(timeoutId)
-      }
-      // Se foi timeout, lançar erro específico
-      // No Node.js, o erro de abort pode ser DOMException ou Error com name 'AbortError'
-      if (
-        (error instanceof DOMException || error instanceof Error) &&
-        error.name === 'AbortError'
-      ) {
-        // Se foi abortado por timeout nosso (não por signal externo), lançar erro de timeout
-        if (controller) {
-          throw new ApiError(
-            'Timeout: O servidor demorou muito para responder. O serviço pode estar indisponível.',
-            504,
-            { timeout: true }
-          )
-        }
-        // Se foi abortado por signal externo, re-lançar o erro original
+    }
+  }
+
+  /**
+   * Um fetch com timeout de 30s. O AbortSignal externo cancela a tentativa e o retry.
+   */
+  private async executarFetch(
+    url: string,
+    options: RequestInit,
+    requestHeaders: Headers
+  ): Promise<Response> {
+    if (options.signal?.aborted) {
+      throw criarErroAbort()
+    }
+
+    // Timeout de 30 segundos para evitar espera indefinida se backend externo estiver lento
+    // (ex: quando microserviço fiscal está off e backend está tentando chamá-lo).
+    // Se já houver um signal nas options, não criar um novo (permite cancelamento externo).
+    let abortadoPorTimeout = false
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
+    const controller = options.signal ? undefined : new AbortController()
+    if (controller) {
+      timeoutId = setTimeout(() => {
+        abortadoPorTimeout = true
+        controller.abort()
+      }, 30_000)
+    }
+
+    try {
+      return await fetch(url, {
+        ...options,
+        // Multi-tenant BFF: nunca cachear por URL — o Authorization muda por empresa/aba.
+        cache: 'no-store',
+        headers: requestHeaders,
+        signal: options.signal ?? controller?.signal,
+      })
+    } catch (error: unknown) {
+      if (ehAbortError(error) && abortadoPorTimeout) {
+        throw new ApiError(
+          'Timeout: O servidor demorou muito para responder. O serviço pode estar indisponível.',
+          504,
+          { timeout: true }
+        )
       }
       const networkError = mensagemErroRede(error)
       if (networkError) throw networkError
-
       throw error
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId)
     }
   }
 
