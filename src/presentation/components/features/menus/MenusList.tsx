@@ -9,6 +9,10 @@ import { useMenuMutations } from '@/src/presentation/hooks/menus/useMenuMutation
 import { MenuFormPanel } from './MenuFormPanel'
 import { MenuListItem } from './MenuListItem'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
+import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
 import { showToast } from '@/src/shared/utils/toast'
 import { useGestaoPath } from '@/src/presentation/hooks/useGestaoPath'
 import { useTenantEmpresaId } from '@/src/presentation/hooks/useTenantQueryKey'
@@ -41,7 +45,7 @@ export function MenusList() {
   const ativoFilter =
     filterStatus === 'Ativo' ? true : filterStatus === 'Inativo' ? false : null
 
-  const { data, isLoading, isError, error } = useMenus({
+  const { data, isLoading, isError, error, refetch } = useMenus({
     q: debouncedSearch,
     ativo: ativoFilter,
     limit: 50,
@@ -177,9 +181,18 @@ export function MenusList() {
           </div>
         )}
 
-        {isError && (
+        {isError && !isLoading && items.length === 0 && (
+          <ListErrorState
+            mensagem={mensagemDeErroLista(error, 'Não foi possível carregar os menus.')}
+            onRetry={() => {
+              void refetch()
+            }}
+          />
+        )}
+
+        {isError && items.length > 0 && (
           <p className="px-4 py-6 text-sm text-error">
-            {(error as Error)?.message || 'Não foi possível carregar os menus.'}
+            {mensagemDeErroLista(error, 'Não foi possível carregar os menus.')}
           </p>
         )}
 

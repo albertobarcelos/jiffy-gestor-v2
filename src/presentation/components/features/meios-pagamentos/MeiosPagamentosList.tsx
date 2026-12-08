@@ -8,6 +8,10 @@ import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
 import { MdSearch, MdDelete } from 'react-icons/md'
 import { showToast } from '@/src/shared/utils/toast'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
+import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import {
   MeiosPagamentosTabsModal,
@@ -90,6 +94,7 @@ function clonarMeioPagamento(
 export function MeiosPagamentosList({ onReload, layoutDeliveryHub = false }: MeiosPagamentosListProps) {
   const [meiosPagamento, setMeiosPagamento] = useState<MeioPagamento[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null)
   const [searchText, setSearchText] = useState('')
   const [filterStatus, setFilterStatus] = useState<'Todos' | 'Ativo' | 'Desativado'>('Todos')
   const [totalMeiosPagamento, setTotalMeiosPagamento] = useState(0)
@@ -171,6 +176,7 @@ export function MeiosPagamentosList({ onReload, layoutDeliveryHub = false }: Mei
 
     setIsLoading(true)
     isLoadingRef.current = true
+    setErroCarregamento(null)
 
     // Determina o filtro ativo
     let ativoFilter: boolean | null = null
@@ -248,6 +254,9 @@ export function MeiosPagamentosList({ onReload, layoutDeliveryHub = false }: Mei
       }
     } catch (error) {
       console.error('Erro ao carregar meios de pagamento:', error)
+      setErroCarregamento(
+        mensagemDeErroLista(error, 'Não foi possível carregar os meios de pagamento.')
+      )
     } finally {
       setIsLoading(false)
       isLoadingRef.current = false
@@ -856,7 +865,16 @@ export function MeiosPagamentosList({ onReload, layoutDeliveryHub = false }: Mei
         }
         style={layoutDeliveryHub ? undefined : { maxHeight: 'calc(100vh - 300px)' }}
       >
-        {meiosPagamento.length === 0 && !isLoading && (
+        {meiosPagamento.length === 0 && !isLoading && erroCarregamento && (
+          <ListErrorState
+            mensagem={erroCarregamento}
+            onRetry={() => {
+              void loadMeiosPagamento()
+            }}
+          />
+        )}
+
+        {meiosPagamento.length === 0 && !isLoading && !erroCarregamento && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">Nenhum meio de pagamento encontrado.</p>
           </div>

@@ -13,6 +13,10 @@ import { usePropagarAlteracaoComplemento } from '@/src/presentation/hooks/comple
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
 import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
+import {
   CadastroListHeader,
   CadastroListHeaderLabel,
   CadastroListRow,
@@ -757,7 +761,16 @@ export function ComplementosList({ onReload }: ComplementosListProps) {
           </div>
         )}
 
-        {complementos.length === 0 && !isLoading && !isFetching && hasLoadedOnce && (
+        {complementos.length === 0 && !isLoading && !isFetching && error && (
+          <ListErrorState
+            mensagem={mensagemDeErroLista(error, 'Não foi possível carregar os complementos.')}
+            onRetry={() => {
+              void refetch()
+            }}
+          />
+        )}
+
+        {complementos.length === 0 && !isLoading && !isFetching && hasLoadedOnce && !error && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">Nenhum complemento encontrado.</p>
           </div>

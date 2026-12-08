@@ -12,6 +12,7 @@ import { usePropagarAlteracaoProduto } from '@/src/presentation/hooks/produtos/u
 import { useProdutosFilters } from '@/src/presentation/hooks/useProdutosFilters'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
+import { ehErroOuMensagem429 } from '@/src/infrastructure/api/httpRateLimiter'
 import { showToast } from '@/src/shared/utils/toast'
 import { CATALOGO_PRODUTOS_INDEX_QUERY_KEY } from '@/src/presentation/hooks/produtos/useProdutosCodigoPorId'
 import { invalidarCatalogoVendaQueries } from '@/src/presentation/cache/catalogoVendaQueryCache'
@@ -121,8 +122,16 @@ export function ProdutosList() {
   const { data: gruposProdutos = [], isLoading: isLoadingGruposProdutos } = useGruposProdutos({ limit: 100, ativo: null })
   const { data: gruposComplementos = [], isLoading: isLoadingGruposComplementos } = useGruposComplementos({ limit: 100, ativo: null })
 
-  const { data, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isLoading, error } =
-    useProdutosInfinite(queryParams)
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isLoading,
+    error,
+    refetch,
+  } = useProdutosInfinite(queryParams)
 
   // Produtos achatados + sem duplicatas
   const produtos = useMemo(() => {
@@ -458,7 +467,11 @@ export function ProdutosList() {
 
   const isLoadingAny = isLoading || isFetching || isFetchingNextPage
   const showInitialLoading = isLoadingAny && produtosVisiveis.length === 0
-  const showEmpty = !isLoadingAny && produtosVisiveis.length === 0
+  const showLoadError = Boolean(error) && produtosVisiveis.length === 0 && !isLoadingAny
+  const showEmpty = !isLoadingAny && produtosVisiveis.length === 0 && !error
+  const mensagemErroLista = ehErroOuMensagem429(error)
+    ? 'Muitas requisições no momento. Aguarde um instante e tente novamente.'
+    : 'Não foi possível carregar os produtos.'
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -499,6 +512,17 @@ export function ProdutosList() {
         {showInitialLoading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12">
             <JiffyLoading />
+          </div>
+        ) : showLoadError ? (
+          <div className="flex flex-col items-center justify-center gap-4 py-12 px-4">
+            <p className="text-center text-secondary-text">{mensagemErroLista}</p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+            >
+              Tentar novamente
+            </button>
           </div>
         ) : showEmpty ? (
           <div className="flex items-center justify-center py-12">

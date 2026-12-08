@@ -17,6 +17,10 @@ import {
 } from '@/src/presentation/hooks/useEntregadoresCadastroLista'
 import { showToast } from '@/src/shared/utils/toast'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
+import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import { formatarTelefoneBr } from '@/src/shared/utils/telefoneBr'
 import { EntregadorDeliveryModal } from './EntregadorDeliveryModal'
@@ -277,7 +281,19 @@ export function EntregadoresList() {
           </div>
         )}
 
-        {entregadores.length === 0 && !isLoading && jaCarregou && (
+        {entregadores.length === 0 && !isLoading && jaCarregou && listaQuery.isError && (
+          <ListErrorState
+            mensagem={mensagemDeErroLista(
+              listaQuery.error,
+              'Não foi possível carregar os entregadores.'
+            )}
+            onRetry={() => {
+              void listaQuery.refetch()
+            }}
+          />
+        )}
+
+        {entregadores.length === 0 && !isLoading && jaCarregou && !listaQuery.isError && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">Nenhum entregador encontrado.</p>
           </div>

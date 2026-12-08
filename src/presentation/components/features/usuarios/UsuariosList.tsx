@@ -6,6 +6,10 @@ import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
 import { showToast } from '@/src/shared/utils/toast'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
+import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import { MdSearch, MdDelete } from 'react-icons/md'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
@@ -53,6 +57,7 @@ export function UsuariosList({
 }: UsuariosListProps) {
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null)
   const [searchText, setSearchText] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<'Todos' | 'Ativo' | 'Desativado'>('Ativo')
@@ -167,6 +172,7 @@ export function UsuariosList({
       }
 
       setIsLoading(true)
+      setErroCarregamento(null)
 
       try {
         const allUsuarios: Usuario[] = []
@@ -251,6 +257,9 @@ export function UsuariosList({
         console.error('Erro ao carregar usuários:', error)
         setUsuarios([])
         setTotalUsuarios(0)
+        setErroCarregamento(
+          mensagemDeErroLista(error, 'Não foi possível carregar os usuários.')
+        )
       } finally {
         setIsLoading(false)
       }
@@ -624,8 +633,17 @@ export function UsuariosList({
           </div>
         )}
 
+        {usuarios.length === 0 && !isLoading && hasLoadedInitialRef.current && erroCarregamento && (
+          <ListErrorState
+            mensagem={erroCarregamento}
+            onRetry={() => {
+              void loadAllUsuarios()
+            }}
+          />
+        )}
+
         {/* Só exibir mensagem de "nenhum usuário" quando realmente não há usuários e já houve tentativa de carregamento */}
-        {usuarios.length === 0 && !isLoading && hasLoadedInitialRef.current && (
+        {usuarios.length === 0 && !isLoading && hasLoadedInitialRef.current && !erroCarregamento && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">{emptyMessage}</p>
           </div>

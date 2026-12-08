@@ -5,6 +5,10 @@ import { GrupoComplemento } from '@/src/domain/entities/GrupoComplemento'
 import { useGruposComplementosInfinite } from '@/src/presentation/hooks/useGruposComplementos'
 import { useCadastroListImagens } from '@/src/presentation/hooks/useCadastroListImagens'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
+import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import {
   CadastroListHeader,
@@ -703,7 +707,16 @@ export function GruposComplementosList({ onReload }: GruposComplementosListProps
           </div>
         )}
 
-        {grupos.length === 0 && !isLoading && !isFetching && hasLoadedOnce && (
+        {grupos.length === 0 && !isLoading && !isFetching && error && (
+          <ListErrorState
+            mensagem={mensagemDeErroLista(error, 'Não foi possível carregar os grupos de complementos.')}
+            onRetry={() => {
+              void refetch()
+            }}
+          />
+        )}
+
+        {grupos.length === 0 && !isLoading && !isFetching && hasLoadedOnce && !error && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">Nenhum grupo de complementos encontrado.</p>
           </div>

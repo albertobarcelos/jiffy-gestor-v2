@@ -6,6 +6,7 @@ import { Impressora } from '@/src/domain/entities/Impressora'
 import { transformarParaReal, brToEUA } from '@/src/shared/utils/formatters'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
+import { ehErroOuMensagem429 } from '@/src/infrastructure/api/httpRateLimiter'
 import { showToast } from '@/src/shared/utils/toast'
 import { Skeleton } from '@/src/presentation/components/ui/skeleton'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
@@ -321,6 +322,7 @@ export function AtualizarPrecoLote() {
   const [produtos, setProdutos] = useState<Produto[]>([])
   const [produtosSelecionados, setProdutosSelecionados] = useState<Set<string>>(new Set())
   const [isLoading, setIsLoading] = useState(false)
+  const [erroBusca, setErroBusca] = useState<string | null>(null)
   const [isUpdating, setIsUpdating] = useState(false)
   const [searchText, setSearchText] = useState('')
   const [total, setTotal] = useState(0)
@@ -610,11 +612,9 @@ export function AtualizarPrecoLote() {
 
     loadMoreLockRef.current = false
     setIsLoading(true)
-    setProdutos([])
-    setHasMoreProdutos(false)
+    setErroBusca(null)
     setIsLoadingMore(false)
-    fiscalEnrichAttemptedRef.current = new Set()
-    fiscalEnrichInflightRef.current = new Set()
+    // Mantém a lista atual até o sucesso: um 429 não pode zerar a tela.
     // Mantém produtosSelecionados: a seleção persiste entre buscas até ação manual ou após salvar em lote
 
     try {
@@ -632,6 +632,9 @@ export function AtualizarPrecoLote() {
       const data = await response.json()
       const { list: produtosParsed, count } = parseProdutosLoteApiResponse(data)
 
+      fiscalEnrichAttemptedRef.current = new Set()
+      fiscalEnrichInflightRef.current = new Set()
+      setErroBusca(null)
       setProdutos(produtosParsed)
       setTotal(count ?? produtosParsed.length)
 
@@ -642,6 +645,13 @@ export function AtualizarPrecoLote() {
       return produtosParsed
     } catch (error: unknown) {
       console.error('Erro ao buscar produtos', error)
+      const mensagem = ehErroOuMensagem429(error)
+        ? 'Muitas requisições no momento. Aguarde um instante e tente novamente.'
+        : 'Não foi possível carregar os produtos. Tente novamente.'
+      setErroBusca(mensagem)
+      if (produtosRef.current.length > 0) {
+        showToast.error(mensagem)
+      }
       return []
     } finally {
       setIsLoading(false)
@@ -3417,6 +3427,17 @@ export function AtualizarPrecoLote() {
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-12 gap-2">
             <JiffyLoading />
+          </div>
+        ) : produtos.length === 0 && erroBusca ? (
+          <div className="flex flex-col items-center justify-center gap-4 py-12 px-4">
+            <p className="text-center text-secondary-text">{erroBusca}</p>
+            <button
+              type="button"
+              onClick={() => void buscarProdutos()}
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+            >
+              Tentar novamente
+            </button>
           </div>
         ) : produtos.length === 0 ? (
           <div className="text-center py-12">

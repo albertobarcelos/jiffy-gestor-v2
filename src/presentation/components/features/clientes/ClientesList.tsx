@@ -11,6 +11,10 @@ import { showToast } from '@/src/shared/utils/toast'
 import { formatarTelefoneBr } from '@/src/shared/utils/telefoneBr'
 import { documentoClienteExibicao } from '@/src/shared/utils/cpfCnpj'
 import { JiffyLoading } from '@/src/presentation/components/ui/JiffyLoading'
+import {
+  ListErrorState,
+  mensagemDeErroLista,
+} from '@/src/presentation/components/ui/ListErrorState'
 import { JiffyIconSwitch } from '@/src/presentation/components/ui/JiffyIconSwitch'
 import { Tooltip as MuiTooltip } from '@mui/material'
 
@@ -57,6 +61,7 @@ export function ClientesList({ onReload }: ClientesListProps) {
   const pathname = usePathname()
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null)
   const [searchText, setSearchText] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<'Todos' | 'Ativo' | 'Desativado'>('Ativo')
@@ -133,6 +138,8 @@ export function ClientesList({ onReload }: ClientesListProps) {
       lastLoadKeyRef.current = loadKey
 
       setIsLoading(true)
+      setErroCarregamento(null)
+      hasLoadedInitialRef.current = true
 
       try {
         const allClientes: Cliente[] = []
@@ -194,6 +201,9 @@ export function ClientesList({ onReload }: ClientesListProps) {
         console.error('Erro ao carregar clientes:', error)
         setClientes([])
         setTotalClientes(0)
+        setErroCarregamento(
+          mensagemDeErroLista(error, 'Não foi possível carregar os clientes.')
+        )
       } finally {
         setIsLoading(false)
         isLoadingRef.current = false
@@ -419,7 +429,16 @@ export function ClientesList({ onReload }: ClientesListProps) {
           </div>
         )}
 
-        {clientes.length === 0 && !isLoading && hasLoadedInitialRef.current && (
+        {clientes.length === 0 && !isLoading && hasLoadedInitialRef.current && erroCarregamento && (
+          <ListErrorState
+            mensagem={erroCarregamento}
+            onRetry={() => {
+              void loadAllClientes()
+            }}
+          />
+        )}
+
+        {clientes.length === 0 && !isLoading && hasLoadedInitialRef.current && !erroCarregamento && (
           <div className="flex items-center justify-center py-12">
             <p className="text-secondary-text">Nenhum cliente encontrado.</p>
           </div>
