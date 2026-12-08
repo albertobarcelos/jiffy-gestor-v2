@@ -61,7 +61,8 @@ export function useTrocarEmpresaGestor() {
         setTenantAuth(auth)
         useAuthStore.getState().setTabVerified(true)
 
-        await queryClient.invalidateQueries()
+        await queryClient.cancelQueries()
+        queryClient.removeQueries()
         const modulePath = stripGestaoEmpresaSlugFromPath(pathname) || '/dashboard'
         const authz = autorizarRotaNaSuperficieUseCase.execute({
           pathModulo: modulePath,

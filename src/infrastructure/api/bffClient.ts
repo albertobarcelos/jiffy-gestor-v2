@@ -2,6 +2,7 @@
  * Cliente HTTP para o BFF Next.js (`/api/*`) a partir do browser ou do servidor.
  * Não depende da camada de presentation (diferente de fetchGestorApi).
  */
+import { executarHttpControlado, metodoDaRequisicao } from '@/src/infrastructure/api/httpRateLimiter'
 
 export class BffHttpError extends Error {
   constructor(
@@ -32,15 +33,29 @@ export async function fetchBffJson<T>(
   token: string,
   init?: RequestInit
 ): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    cache: 'no-store',
-  })
+  const requestInit = init ?? {}
+  const priority =
+    requestInit.priority === 'low' || requestInit.priority === 'high'
+      ? requestInit.priority
+      : undefined
+  const executar = () =>
+    fetch(url, {
+      ...requestInit,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(requestInit.headers ?? {}),
+      },
+      cache: 'no-store',
+    })
+
+  const response = priority
+    ? await executarHttpControlado(executar, {
+        method: metodoDaRequisicao(url, requestInit),
+        priority,
+        signal: requestInit.signal ?? null,
+      })
+    : await executar()
 
   await rejeitarSeNaoOk(response)
   return (await response.json()) as T

@@ -11,6 +11,7 @@ import { useTenantQueryKey } from '@/src/presentation/hooks/useTenantQueryKey'
 import {
   usePrefetchRemainingCatalogPages,
   useStableFetchPage,
+  type ContextoFetchCatalogo,
 } from '@/src/presentation/hooks/menus/usePrefetchRemainingCatalogPages'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import type { MenuGrupoProduto, MenuProduto } from '@/src/shared/types/menus'
@@ -107,7 +108,7 @@ export function useMenuProdutos(params: UseMenuProdutosParams) {
 
   const fetchPage = useStableFetchPage(
     useCallback(
-      async (offset: number): Promise<MenuProdutosPage> => {
+      async (offset: number, contexto?: ContextoFetchCatalogo): Promise<MenuProdutosPage> => {
         if (!menuId) throw new Error('Menu não informado')
         const token = tenantAuth?.getAccessToken()
         if (!token) throw new Error('Sessão de empresa não encontrada')
@@ -122,6 +123,7 @@ export function useMenuProdutos(params: UseMenuProdutosParams) {
           tipo,
           limit,
           offset,
+          priority: contexto?.priority,
         })
         const hasMore = data.items.length === limit
         return {
@@ -219,7 +221,7 @@ export function useMenuGruposProdutos(params: UseMenuGruposParams) {
 
   const fetchPage = useStableFetchPage(
     useCallback(
-      async (offset: number): Promise<MenuGruposPage> => {
+      async (offset: number, contexto?: ContextoFetchCatalogo): Promise<MenuGruposPage> => {
         if (!menuId) throw new Error('Menu não informado')
         const token = tenantAuth?.getAccessToken()
         if (!token) throw new Error('Sessão de empresa não encontrada')
@@ -229,6 +231,7 @@ export function useMenuGruposProdutos(params: UseMenuGruposParams) {
           q,
           limit,
           offset,
+          priority: contexto?.priority,
         })
         const hasMore = data.items.length === limit
         return {

@@ -14,6 +14,22 @@ import {
 import { urlImagemHttp } from '@/src/shared/utils/imagemUrl'
 import type { ICadastroImagemMedia } from '@/src/application/ports/ICadastroImagemMedia'
 import type { ResultadoRemocaoImagem } from '@/src/application/ports/IRemocaoImagem'
+import { executarComLimite } from '@/src/application/shared/executarComLimite'
+import { fetchGestorApi } from '@/src/infrastructure/api/fetchGestorApi'
+import {
+  executarHttpControlado,
+  metodoDaRequisicao,
+} from '@/src/infrastructure/api/httpRateLimiter'
+
+const CONCORRENCIA_CADASTRO_IMAGEM = 2
+const TTL_CACHE_NEGATIVO_IMAGEM_MS = 5 * 60 * 1000
+
+type EscopoImagemCadastro = 'complemento' | 'grupo-complemento'
+
+type ResultadoImagemCadastro =
+  | { tipo: 'url'; url: string }
+  | { tipo: 'ausente' }
+  | { tipo: 'falha' }
 
 export class DeliveryMediaApiError extends Error {
   constructor(
@@ -54,6 +70,43 @@ function authHeaders(token: string): Record<string, string> {
 
 const knownImagemUrlsPorComplementoId = new Map<string, string>()
 const knownImagemUrlsPorGrupoComplementoId = new Map<string, string>()
+const cacheNegativoImagem = new Map<string, number>()
+
+function chaveCacheNegativo(escopo: EscopoImagemCadastro, id: string): string {
+  return `${escopo}:${id.trim()}`
+}
+
+function limparCacheNegativoImagem(escopo: EscopoImagemCadastro, id: string): void {
+  const key = id.trim()
+  if (!key) return
+  cacheNegativoImagem.delete(chaveCacheNegativo(escopo, key))
+}
+
+function marcarCacheNegativoImagem(escopo: EscopoImagemCadastro, id: string, agora = Date.now()): void {
+  const key = id.trim()
+  if (!key) return
+  cacheNegativoImagem.set(chaveCacheNegativo(escopo, key), agora + TTL_CACHE_NEGATIVO_IMAGEM_MS)
+}
+
+function temCacheNegativoImagem(escopo: EscopoImagemCadastro, id: string, agora = Date.now()): boolean {
+  const chave = chaveCacheNegativo(escopo, id)
+  const expiraEm = cacheNegativoImagem.get(chave)
+  if (expiraEm == null) return false
+  if (expiraEm <= agora) {
+    cacheNegativoImagem.delete(chave)
+    return false
+  }
+  return true
+}
+
+/** Lote de imagem é background: cede a fila para o que o usuário está fazendo. */
+function fetchImagemBackground(url: string, init: RequestInit): Promise<Response> {
+  return executarHttpControlado(() => fetch(url, init), {
+    method: metodoDaRequisicao(url, init),
+    priority: 'low',
+    signal: init.signal ?? null,
+  })
+}
 
 function rememberImagemUrl(store: Map<string, string>, id: string, url: string | null | undefined): string | null {
   const key = id.trim()
@@ -69,7 +122,9 @@ function rememberImagemUrl(store: Map<string, string>, id: string, url: string |
 }
 
 function rememberComplementoImagemUrl(id: string, url: string | null | undefined): string | null {
-  return rememberImagemUrl(knownImagemUrlsPorComplementoId, id, url)
+  const salva = rememberImagemUrl(knownImagemUrlsPorComplementoId, id, url)
+  if (urlImagemHttp(url)) limparCacheNegativoImagem('complemento', id)
+  return salva
 }
 
 function peekComplementoImagemUrl(id: string): string | null {
@@ -77,7 +132,9 @@ function peekComplementoImagemUrl(id: string): string | null {
 }
 
 function rememberGrupoComplementoImagemUrl(id: string, url: string | null | undefined): string | null {
-  return rememberImagemUrl(knownImagemUrlsPorGrupoComplementoId, id, url)
+  const salva = rememberImagemUrl(knownImagemUrlsPorGrupoComplementoId, id, url)
+  if (urlImagemHttp(url)) limparCacheNegativoImagem('grupo-complemento', id)
+  return salva
 }
 
 function peekGrupoComplementoImagemUrl(id: string): string | null {
@@ -281,6 +338,7 @@ export async function uploadGrupoComplementoImagem(
   file: File,
   token: string
 ): Promise<ConfirmImageUploadIntentResponseDTO> {
+  limparCacheNegativoImagem('grupo-complemento', grupoComplementoId)
   return uploadDeliveryImage(
     `/api/delivery/grupos-complemento/${encodeURIComponent(grupoComplementoId)}/upload-intent`,
     file,
@@ -317,6 +375,7 @@ export async function uploadComplementoImagem(
   file: File,
   token: string
 ): Promise<ConfirmImageUploadIntentResponseDTO> {
+  limparCacheNegativoImagem('complemento', complementoId)
   return uploadDeliveryImage(
     `/api/delivery/complementos/${encodeURIComponent(complementoId)}/upload-intent`,
     file,
@@ -363,7 +422,7 @@ export async function fetchGruposProdutoImagemUrlsBatch(
 
   batchInFlightKey = cacheKey
   batchInFlight = (async () => {
-    const response = await fetch('/api/delivery/grupos-produto/imagem-urls', {
+    const response = await fetchImagemBackground('/api/delivery/grupos-produto/imagem-urls', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -412,7 +471,7 @@ export async function fetchGruposComplementoImagemUrlsBatch(
 
   gruposComplementoBatchInFlightKey = cacheKey
   gruposComplementoBatchInFlight = (async () => {
-    const response = await fetch('/api/delivery/grupos-complemento/imagem-urls', {
+    const response = await fetchImagemBackground('/api/delivery/grupos-complemento/imagem-urls', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -459,7 +518,9 @@ export async function fetchGrupoComplementoImagemUrl(
   if (fromCatalog) return rememberGrupoComplementoImagemUrl(id, fromCatalog)
   const fromCadastro = await fetchImagemUrlCadastro(
     `/api/grupos-complementos/${encodeURIComponent(id)}`,
-    token
+    token,
+    'grupo-complemento',
+    id
   )
   return rememberGrupoComplementoImagemUrl(id, fromCadastro)
 }
@@ -481,7 +542,7 @@ export async function fetchProdutosImagemUrlsBatch(
 
   produtosBatchInFlightKey = cacheKey
   produtosBatchInFlight = (async () => {
-    const response = await fetch('/api/delivery/produtos/imagem-urls', {
+    const response = await fetchImagemBackground('/api/delivery/produtos/imagem-urls', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -537,7 +598,7 @@ export async function fetchComplementosImagemUrlsBatch(
 
   complementosBatchInFlightKey = cacheKey
   complementosBatchInFlight = (async () => {
-    const response = await fetch('/api/delivery/complementos/imagem-urls', {
+    const response = await fetchImagemBackground('/api/delivery/complementos/imagem-urls', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -583,7 +644,9 @@ export async function fetchComplementoImagemUrl(
   if (fromCatalog) return rememberComplementoImagemUrl(id, fromCatalog)
   const fromCadastro = await fetchImagemUrlCadastro(
     `/api/complementos/${encodeURIComponent(id)}`,
-    token
+    token,
+    'complemento',
+    id
   )
   return rememberComplementoImagemUrl(id, fromCadastro)
 }
@@ -598,45 +661,61 @@ function imagemUrlDePayloadCadastro(payload: unknown): string | null {
   return parseImagemUrlProdutoIndex(nested)
 }
 
-async function fetchImagemUrlCadastro(url: string, token: string): Promise<string | null> {
+async function consultarImagemCadastro(url: string, token: string): Promise<ResultadoImagemCadastro> {
   try {
-    const response = await fetch(url, {
+    const response = await fetchGestorApi(url, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
       },
+      priority: 'low',
     })
-    if (!response.ok) return null
+    if (!response.ok) return { tipo: 'falha' }
     const json = await response.json().catch(() => null)
-    return imagemUrlDePayloadCadastro(json)
+    const imagem = imagemUrlDePayloadCadastro(json)
+    if (!imagem) return { tipo: 'ausente' }
+    return { tipo: 'url', url: imagem }
   } catch {
-    return null
+    return { tipo: 'falha' }
   }
+}
+
+async function fetchImagemUrlCadastro(
+  url: string,
+  token: string,
+  escopo?: EscopoImagemCadastro,
+  id?: string
+): Promise<string | null> {
+  if (escopo && id && temCacheNegativoImagem(escopo, id)) return null
+  const resultado = await consultarImagemCadastro(url, token)
+  if (escopo && id && resultado.tipo === 'ausente') marcarCacheNegativoImagem(escopo, id)
+  if (escopo && id && resultado.tipo === 'url') limparCacheNegativoImagem(escopo, id)
+  return resultado.tipo === 'url' ? resultado.url : null
 }
 
 async function resolverDoCadastroLote(
   ids: string[],
   token: string,
   pathDe: (id: string) => string,
-  remember: (id: string, url: string | null | undefined) => string | null
+  remember: (id: string, url: string | null | undefined) => string | null,
+  escopo: EscopoImagemCadastro
 ): Promise<Record<string, string | null>> {
   const unique = [...new Set(ids.map(id => id.trim()).filter(Boolean))]
   const result: Record<string, string | null> = Object.fromEntries(unique.map(id => [id, null]))
-  if (unique.length === 0) return result
+  const pendentes = unique.filter(id => !temCacheNegativoImagem(escopo, id))
+  if (pendentes.length === 0) return result
 
-  let cursor = 0
-  const worker = async () => {
-    while (cursor < unique.length) {
-      const id = unique[cursor]
-      cursor += 1
-      const url = await fetchImagemUrlCadastro(pathDe(id), token)
+  await executarComLimite(
+    pendentes,
+    async id => {
+      const url = await fetchImagemUrlCadastro(pathDe(id), token, escopo, id)
       if (url) {
         remember(id, url)
         result[id] = url
       }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(4, unique.length) }, () => worker()))
+    },
+    CONCORRENCIA_CADASTRO_IMAGEM
+  )
   return result
 }
 
@@ -678,7 +757,8 @@ export const complementoImagemMedia: ICadastroImagemMedia = {
       ids,
       token,
       id => `/api/complementos/${encodeURIComponent(id)}`,
-      rememberComplementoImagemUrl
+      rememberComplementoImagemUrl,
+      'complemento'
     ),
   async enviar(id, file, token) {
     await uploadComplementoImagem(id, file, token)
@@ -696,7 +776,8 @@ export const grupoComplementoImagemMedia: ICadastroImagemMedia = {
       ids,
       token,
       id => `/api/grupos-complementos/${encodeURIComponent(id)}`,
-      rememberGrupoComplementoImagemUrl
+      rememberGrupoComplementoImagemUrl,
+      'grupo-complemento'
     ),
   async enviar(id, file, token) {
     await uploadGrupoComplementoImagem(id, file, token)

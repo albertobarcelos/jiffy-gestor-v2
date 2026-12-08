@@ -7,6 +7,7 @@ import { useSecureTenantMutation } from '@/src/presentation/hooks/useSecureTenan
 import {
   usePrefetchRemainingCatalogPages,
   useStableFetchPage,
+  type ContextoFetchCatalogo,
 } from '@/src/presentation/hooks/menus/usePrefetchRemainingCatalogPages'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { Produto } from '@/src/domain/entities/Produto'
@@ -133,7 +134,7 @@ export function useProdutosInfinite(
   const prefetchRemaining = options?.prefetchRemaining ?? false
 
   const buildPage = useCallback(
-    async (token: string, pageParam: number) => {
+    async (token: string, pageParam: number, priority?: ContextoFetchCatalogo['priority']) => {
       const searchParams = new URLSearchParams()
       if (params.name) searchParams.append('name', params.name)
       if (params.ativo !== undefined && params.ativo !== null) {
@@ -161,6 +162,7 @@ export function useProdutosInfinite(
         },
         cache: 'no-store',
         next: { revalidate: 0 },
+        priority,
       })
 
       if (!response.ok) {
@@ -216,10 +218,10 @@ export function useProdutosInfinite(
 
   const fetchPage = useStableFetchPage(
     useCallback(
-      async (offset: number) => {
+      async (offset: number, contexto?: ContextoFetchCatalogo) => {
         const token = tenantAuth?.getAccessToken()
         if (!token) throw new Error('Sessão de empresa não encontrada')
-        return buildPage(token, offset)
+        return buildPage(token, offset, contexto?.priority)
       },
       [buildPage, tenantAuth]
     )

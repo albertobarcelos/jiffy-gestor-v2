@@ -8,6 +8,7 @@ import { useTenantQueryKey } from '@/src/presentation/hooks/useTenantQueryKey'
 import {
   usePrefetchRemainingCatalogPages,
   useStableFetchPage,
+  type ContextoFetchCatalogo,
 } from '@/src/presentation/hooks/menus/usePrefetchRemainingCatalogPages'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { ApiError } from '@/src/infrastructure/api/apiClient'
@@ -130,7 +131,7 @@ export function useGruposProdutosInfinite(
   const tenantAuth = useAuthStore(s => s.tenantAuth)
 
   const buildPage = useCallback(
-    async (token: string, pageParam: number) => {
+    async (token: string, pageParam: number, priority?: ContextoFetchCatalogo['priority']) => {
       const searchParams = new URLSearchParams()
       if (queryParams.name) searchParams.append('q', queryParams.name)
       if (queryParams.ativo !== undefined && queryParams.ativo !== null) {
@@ -144,6 +145,7 @@ export function useGruposProdutosInfinite(
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        priority,
       })
 
       if (!response.ok) {
@@ -190,10 +192,10 @@ export function useGruposProdutosInfinite(
 
   const fetchPage = useStableFetchPage(
     useCallback(
-      async (offset: number) => {
+      async (offset: number, contexto?: ContextoFetchCatalogo) => {
         const token = tenantAuth?.getAccessToken()
         if (!token) throw new Error('Sessão de empresa não encontrada')
-        return buildPage(token, offset)
+        return buildPage(token, offset, contexto?.priority)
       },
       [buildPage, tenantAuth]
     )

@@ -4,6 +4,7 @@ import {
   fetchBffJson,
   fetchBffVoid,
 } from '@/src/infrastructure/api/bffClient'
+import type { PrioridadeHttp } from '@/src/infrastructure/api/httpRateLimiter'
 import type {
   CreateMenuInput,
   Menu,
@@ -33,6 +34,7 @@ type ListarMenuProdutosParams = {
   grupoProdutoId?: string
   grupoComplementosId?: string
   tipo?: MenuProdutoCatalogTipoFiltro
+  priority?: PrioridadeHttp
 }
 
 type ListarMenuGruposParams = {
@@ -42,6 +44,7 @@ type ListarMenuGruposParams = {
   ativo?: boolean | null
   grupoProdutoId?: string
   tipo?: MenuProdutoCatalogTipoFiltro | string
+  priority?: PrioridadeHttp
 }
 
 function unwrapData<T>(payload: { data: T } | T): T {
@@ -138,7 +141,8 @@ export class MenuBffRepository {
 
     const data = await fetchBffJson<{ items?: MenuProduto[]; count?: number }>(
       `/api/menus/${encodeURIComponent(menuId)}/produtos?${searchParams}`,
-      token
+      token,
+      params.priority ? { priority: params.priority } : undefined
     )
     return {
       items: (data.items ?? []).map(normalizeMenuProduto),
@@ -225,7 +229,8 @@ export class MenuBffRepository {
 
     const data = await fetchBffJson<{ items?: MenuGrupoProduto[]; count?: number }>(
       `/api/menus/${encodeURIComponent(menuId)}/grupos-produtos?${searchParams}`,
-      token
+      token,
+      params.priority ? { priority: params.priority } : undefined
     )
     return {
       items: (data.items ?? []) as MenuGrupoProduto[],

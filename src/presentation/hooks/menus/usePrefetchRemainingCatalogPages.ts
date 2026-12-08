@@ -6,10 +6,20 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query'
+import { executarComLimite } from '@/src/application/shared/executarComLimite'
+import type { PrioridadeHttp } from '@/src/infrastructure/api/httpRateLimiter'
+
+const PREFETCH_CONCORRENCIA = 2
+const PREFETCH_COOLDOWN_ERRO_MS = 10_000
 
 export type CatalogPageLike = {
   count: number
   nextOffset: number | null
+}
+
+/** Contexto opcional. Quem ignora o segundo argumento continua válido. */
+export type ContextoFetchCatalogo = {
+  priority?: PrioridadeHttp
 }
 
 export type PrefetchRemainingCatalogPagesParams<TPage extends CatalogPageLike> = {
@@ -19,12 +29,12 @@ export type PrefetchRemainingCatalogPagesParams<TPage extends CatalogPageLike> =
   isFetching: boolean
   pageSize: number
   enabled?: boolean
-  fetchPage: (offset: number) => Promise<TPage>
+  fetchPage: (offset: number, contexto?: ContextoFetchCatalogo) => Promise<TPage>
 }
 
 /**
- * Após a 1ª página, busca o restante em paralelo e injeta no cache InfiniteQuery.
- * Evita a cadeia sequencial `fetchNextPage` em loop.
+ * Após a 1ª página, busca o restante com concorrência limitada e injeta no cache.
+ * Em erro (ex.: 429), encerra o prefetch daquela chave até ela mudar.
  */
 export function usePrefetchRemainingCatalogPages<TPage extends CatalogPageLike>({
   queryKey,
@@ -36,16 +46,21 @@ export function usePrefetchRemainingCatalogPages<TPage extends CatalogPageLike>(
 }: PrefetchRemainingCatalogPagesParams<TPage>): void {
   const queryClient = useQueryClient()
   const inFlightRef = useRef(false)
+  const encerradoPorErroRef = useRef<string | null>(null)
+  const cooldownAteRef = useRef(0)
   const keySig = JSON.stringify(queryKey)
   const fetchPageRef = useRef(fetchPage)
   fetchPageRef.current = fetchPage
 
   useEffect(() => {
     inFlightRef.current = false
+    encerradoPorErroRef.current = null
+    cooldownAteRef.current = 0
   }, [keySig])
 
   useEffect(() => {
     if (!enabled || isFetching || inFlightRef.current) return
+    if (encerradoPorErroRef.current === keySig && Date.now() < cooldownAteRef.current) return
     if (!data?.pages.length) return
     // Só dispara a partir da 1ª página (evita corrida com merges parciais).
     if (data.pages.length > 1) return
@@ -69,8 +84,13 @@ export function usePrefetchRemainingCatalogPages<TPage extends CatalogPageLike>(
 
     void (async () => {
       try {
-        const rest = await Promise.all(
-          offsets.map(offset => fetchPageRef.current(offset))
+        const rest = new Array<TPage>(offsets.length)
+        await executarComLimite(
+          offsets.map((offset, index) => ({ offset, index })),
+          async item => {
+            rest[item.index] = await fetchPageRef.current(item.offset, { priority: 'low' })
+          },
+          PREFETCH_CONCORRENCIA
         )
         if (cancelled) return
 
@@ -88,21 +108,28 @@ export function usePrefetchRemainingCatalogPages<TPage extends CatalogPageLike>(
           inFlightRef.current = false
         }
       } catch {
-        if (!cancelled) inFlightRef.current = false
+        if (cancelled) return
+        // Não solta o inFlight: o effect reexecuta quando isFetching oscila e
+        // voltaria a martelar a API. A chave fica encerrada até mudar.
+        encerradoPorErroRef.current = keySig
+        cooldownAteRef.current = Date.now() + PREFETCH_COOLDOWN_ERRO_MS
       }
     })()
 
     return () => {
       cancelled = true
     }
-  }, [data, enabled, isFetching, pageSize, queryClient, queryKey])
+  }, [data, enabled, isFetching, keySig, pageSize, queryClient, queryKey])
 }
 
 /** Estabiliza `fetchPage` quando as deps mudam (evita reset do prefetch). */
 export function useStableFetchPage<T>(
-  fetchPage: (offset: number) => Promise<T>
-): (offset: number) => Promise<T> {
+  fetchPage: (offset: number, contexto?: ContextoFetchCatalogo) => Promise<T>
+): (offset: number, contexto?: ContextoFetchCatalogo) => Promise<T> {
   const ref = useRef(fetchPage)
   ref.current = fetchPage
-  return useCallback((offset: number) => ref.current(offset), [])
+  return useCallback(
+    (offset: number, contexto?: ContextoFetchCatalogo) => ref.current(offset, contexto),
+    []
+  )
 }

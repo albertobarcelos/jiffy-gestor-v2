@@ -67,6 +67,7 @@ export class ListarMenuProdutosViaBffUseCase {
       tipo?: MenuProdutoCatalogTipoFiltro
       limit?: number
       offset?: number
+      priority?: 'high' | 'low'
     }
   ) {
     const { token, menuId, ...params } = input
@@ -131,6 +132,7 @@ export class ListarMenuGruposViaBffUseCase {
       ativo?: boolean | null
       grupoProdutoId?: string
       tipo?: MenuProdutoCatalogTipoFiltro
+      priority?: 'high' | 'low'
     }
   ) {
     const { token, menuId, ...params } = input
