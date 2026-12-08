@@ -28,6 +28,7 @@ import {
   MdAnalytics,
   MdMenuBook,
   MdPrint,
+  MdLocalShipping,
 } from 'react-icons/md'
 import type { IconType } from 'react-icons'
 import { useAcessoFiscal } from '@/src/presentation/hooks/useAcessoFiscal'
@@ -226,6 +227,7 @@ export function TopNav() {
           { name: 'Usuários PDV', path: '/usuarios', icon: MdPerson },
           { name: 'Entregadores', path: '/entregadores', icon: MdDeliveryDining },
           { name: 'Clientes', path: '/clientes', icon: MdPeople },
+          { name: 'Fornecedores', path: '/fornecedores', icon: MdLocalShipping },
         ],
       },
       {

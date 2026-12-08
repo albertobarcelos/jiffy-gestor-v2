@@ -18,6 +18,7 @@ export const ERP_ROUTE_PREFIXES = [
   '/usuarios',
   '/entregadores',
   '/clientes',
+  '/fornecedores',
   '/impressoras',
   '/perfis-usuarios-pdv',
   '/meios-pagamentos',

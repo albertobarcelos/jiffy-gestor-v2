@@ -126,6 +126,7 @@ export function Sidebar() {
           { name: 'Usuários PDV', path: '/usuarios', icon: '👤' },
           { name: 'Entregadores', path: '/entregadores', icon: '🛵' },
           { name: 'Clientes', path: '/clientes', icon: '👥' },
+          { name: 'Fornecedores', path: '/fornecedores', icon: '🚚' },
         ],
       },
       { name: 'Estoque', path: '/estoque', icon: '📦' },

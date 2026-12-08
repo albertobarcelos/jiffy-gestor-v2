@@ -70,8 +70,52 @@ export class Fornecedor {
     return this.nome
   }
 
+  getRazaoSocial(): string | undefined {
+    return this.razaoSocial
+  }
+
+  getCpf(): string | undefined {
+    return this.cpf
+  }
+
+  getCnpj(): string | undefined {
+    return this.cnpj
+  }
+
+  getTelefone(): string | undefined {
+    return this.telefone
+  }
+
+  getEmail(): string | undefined {
+    return this.email
+  }
+
+  getNomeFantasia(): string | undefined {
+    return this.nomeFantasia
+  }
+
+  getIndicadorInscricaoEstadual(): string | undefined {
+    return this.indicadorInscricaoEstadual
+  }
+
+  getInscricaoEstadual(): string | undefined {
+    return this.inscricaoEstadual
+  }
+
   isAtivo(): boolean {
     return this.ativo
+  }
+
+  getEmpresaId(): string | undefined {
+    return this.empresaId
+  }
+
+  getEndereco(): Endereco | undefined {
+    return this.endereco
+  }
+
+  getMensagemApi(): string | undefined {
+    return this.mensagemApi
   }
 
   getEtiquetas(): EtiquetaResumo[] {
