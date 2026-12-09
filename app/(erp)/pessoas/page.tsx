@@ -1,13 +1,13 @@
-import { PessoasEtiquetasEntrada } from '@/src/presentation/components/features/pessoas/PessoasEtiquetasEntrada'
+import { Suspense } from 'react'
+import { PessoasList } from '@/src/presentation/components/features/pessoas/PessoasList'
+import { PageLoading } from '@/src/presentation/components/ui/PageLoading'
 
 export default function PessoasPage() {
   return (
     <div className="h-full">
-      <div className="px-1 py-4 md:px-[30px]">
-        <p className="text-sm font-semibold text-primary md:text-lg">Pessoas</p>
-        <p className="mt-1 text-sm text-secondary-text">Catálogo de etiquetas da empresa.</p>
-        <PessoasEtiquetasEntrada />
-      </div>
+      <Suspense fallback={<PageLoading />}>
+        <PessoasList />
+      </Suspense>
     </div>
   )
 }

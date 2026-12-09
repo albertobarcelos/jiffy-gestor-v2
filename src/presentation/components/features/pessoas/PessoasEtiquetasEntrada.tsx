@@ -12,7 +12,7 @@ export function PessoasEtiquetasEntrada() {
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="mt-4 h-8 rounded-lg bg-primary px-[30px] text-sm font-semibold text-info hover:bg-primary/90"
+        className="h-8 rounded-lg border border-primary px-[30px] text-sm font-semibold text-primary hover:bg-primary/10"
       >
         Etiquetas
       </button>
