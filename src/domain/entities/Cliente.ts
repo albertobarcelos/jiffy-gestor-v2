@@ -13,6 +13,11 @@ export interface Endereco {
   codigoEstadoIbge?: string
 }
 
+export type EtiquetaCliente = {
+  id: string
+  nome: string
+}
+
 export class Cliente {
   private constructor(
     private readonly id: string,
@@ -30,7 +35,8 @@ export class Cliente {
     private readonly empresaId?: string,
     private readonly endereco?: Endereco,
     /** Texto informativo retornado pela API (ex.: CPF/CNPJ prioritário) */
-    private readonly mensagemApi?: string
+    private readonly mensagemApi?: string,
+    private readonly etiquetas: EtiquetaCliente[] = []
   ) {}
 
   static create(
@@ -47,7 +53,8 @@ export class Cliente {
     ativo: boolean = true,
     empresaId?: string,
     endereco?: Endereco,
-    mensagemApi?: string
+    mensagemApi?: string,
+    etiquetas: EtiquetaCliente[] = []
   ): Cliente {
     // Validação mais flexível - permite valores padrão
     const validId = id || `temp-${Date.now()}-${Math.random()}`
@@ -67,7 +74,8 @@ export class Cliente {
       ativo,
       empresaId,
       endereco,
-      mensagemApi
+      mensagemApi,
+      etiquetas
     )
   }
 
@@ -127,7 +135,8 @@ export class Cliente {
             codigoEstadoIbge: (data.endereco?.codigoEstadoIbge || data.endereco_data?.codigoEstadoIbge)?.toString(),
           }
         : undefined,
-      mensagemApi
+      mensagemApi,
+      mapearEtiquetasCliente(data.etiquetas)
     )
   }
 
@@ -188,6 +197,10 @@ export class Cliente {
     return this.mensagemApi
   }
 
+  getEtiquetas(): EtiquetaCliente[] {
+    return this.etiquetas
+  }
+
   toJSON() {
     const base = {
       id: this.id,
@@ -203,11 +216,24 @@ export class Cliente {
       ativo: this.ativo,
       empresaId: this.empresaId,
       endereco: this.endereco,
+      etiquetas: this.etiquetas,
     }
     if (this.mensagemApi) {
       return { ...base, message: this.mensagemApi }
     }
     return base
   }
+}
+
+function mapearEtiquetasCliente(valor: unknown): EtiquetaCliente[] {
+  if (!Array.isArray(valor)) return []
+  return valor.flatMap(item => {
+    if (!item || typeof item !== 'object') return []
+    const registro = item as Record<string, unknown>
+    const id = typeof registro.id === 'string' ? registro.id.trim() : ''
+    const nome = typeof registro.nome === 'string' ? registro.nome.trim() : ''
+    if (!id || !nome) return []
+    return [{ id, nome }]
+  })
 }
 

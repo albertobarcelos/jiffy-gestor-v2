@@ -26,6 +26,7 @@ export const AtualizarClienteSchema = z.object({
   indicadorInscricaoEstadual: z.string().optional(),
   inscricaoEstadual: z.string().optional().nullable(),
   ativo: z.boolean().optional(),
+  etiquetaIds: z.array(z.string().min(1)).optional(),
   endereco: z
     .object({
       rua: z.string().nullable().optional(),

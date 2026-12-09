@@ -117,6 +117,7 @@ export class ClienteRepository implements IClienteRepository {
         inscricaoEstadual,
         ativo: data.ativo !== undefined ? data.ativo : true,
       }
+      if (data.etiquetaIds !== undefined) bodyMap.etiquetaIds = data.etiquetaIds
 
       if (data.endereco) {
         bodyMap.endereco = {
@@ -220,6 +221,7 @@ export class ClienteRepository implements IClienteRepository {
           data.inscricaoEstadual === null ? null : data.inscricaoEstadual ?? ''
       }
       if (data.ativo !== undefined) requestBody.ativo = data.ativo
+      if (data.etiquetaIds !== undefined) requestBody.etiquetaIds = data.etiquetaIds
       
       console.log('📤 Repository - Processamento CPF/CNPJ:', {
         id,

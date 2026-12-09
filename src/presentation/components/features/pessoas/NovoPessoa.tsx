@@ -11,6 +11,8 @@ import {
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
+import { idsEtiquetasDaResposta } from '@/src/presentation/components/features/etiquetas-pessoa/SeletorEtiquetasPessoa'
+import { SeletorEtiquetasCliente } from '@/src/presentation/components/features/etiquetas-pessoa/SeletorEtiquetasCliente'
 import { PessoaCadastro } from '@/src/domain/entities/PessoaCadastro'
 import { Input } from '@/src/presentation/components/ui/input'
 import { UppercaseLocaleInput } from '@/src/presentation/components/ui/UppercaseLocaleInput'
@@ -123,6 +125,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
   const [indicadorInscricaoEstadual, setIndicadorInscricaoEstadual] = useState('9')
   const [inscricaoEstadual, setInscricaoEstadual] = useState(() => (isEditing ? '' : 'ISENTO'))
   const [ativo, setAtivo] = useState(true)
+  const [etiquetaIds, setEtiquetaIds] = useState<string[]>([])
   const [papelCliente, setPapelCliente] = useState(false)
   const [papelFornecedor, setPapelFornecedor] = useState(false)
   const [incluirEndereco, setIncluirEndereco] = useState(false)
@@ -177,6 +180,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
       indicadorInscricaoEstadual: (indicadorInscricaoEstadual || '').trim(),
       inscricaoEstadual: (inscricaoEstadual || '').trim(),
       ativo,
+      etiquetaIds: [...etiquetaIds].sort(),
       papelCliente,
       papelFornecedor,
       incluirEndereco,
@@ -201,6 +205,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
     indicadorInscricaoEstadual,
     inscricaoEstadual,
     ativo,
+    etiquetaIds,
     papelCliente,
     papelFornecedor,
     incluirEndereco,
@@ -303,6 +308,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
           const ieApi = cliente.getInscricaoEstadual() ?? ''
           setInscricaoEstadual(indicadorPermiteEditarIe(indStr) ? ieApi : 'ISENTO')
           setAtivo(cliente.isAtivo())
+          setEtiquetaIds(idsEtiquetasDaResposta(data.etiquetas))
           setPapelCliente(cliente.getPapeis().includes('CLIENTE'))
           setPapelFornecedor(cliente.getPapeis().includes('FORNECEDOR'))
           
@@ -657,6 +663,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
         nomeFantasia: isEditing ? toNullableString(nomeFantasia) : nomeFantasia || undefined,
         ativo,
       }
+      body.etiquetaIds = etiquetaIds
 
       if (!isEditing) {
         const papeis = [
@@ -875,9 +882,14 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
         </div>
       ) : null}
 
-      {/* Formulário com scroll */}
-      <div className="flex-1 overflow-y-auto px-1">
-        <form id={formId} onSubmit={handleSubmit} className="">
+      {/* Campos rolam; etiquetas ocupam o restante da altura do modal */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-1">
+        <form
+          id={formId}
+          onSubmit={handleSubmit}
+          className="grid min-h-0 flex-1 grid-rows-[minmax(0,auto)_minmax(8rem,1fr)_auto]"
+        >
+          <div className="min-h-0 overflow-y-auto">
           {/* Toggle Pessoa Física/Jurídica */}
           <div className="md:px-5 px-1 py-3 bg-info">
             <div className="flex items-center gap-3">
@@ -935,7 +947,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:gap-2 gap-1">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <UppercaseLocaleInput
                 label="Nome"
                 value={nome}
@@ -977,9 +989,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   },
                 }}
               />
-            </div>
-
-            <div className="relative">
+              <div className="relative">
               <Input
                 label="CPF/CNPJ"
                 value={documento}
@@ -1034,9 +1044,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   ),
                 }}
               />
-            </div>
-
-            <div className="grid md:grid-cols-2 grid-cols-1 gap-3">
+              </div>
               <Input
                 label="Telefone"
                 value={telefone}
@@ -1077,8 +1085,6 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   },
                 }}
               />
-            </div>
-
             <UppercaseLocaleInput
               label="Nome Fantasia"
               value={nomeFantasia}
@@ -1099,6 +1105,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   },
                 }}
             />
+            </div>
           </div>
 
           {/* Fiscal (antes do endereço — mesmo nível do payload da API) */}
@@ -1112,7 +1119,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
               </h2>
               <div className="flex-1 border-t border-primary/40" aria-hidden />
             </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
               <div className="flex min-h-0 flex-col">
                 <Input
                   select
@@ -1193,7 +1200,7 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                 <div className="flex-1 border-t border-primary/40" aria-hidden />
               </div>
 
-              <div className="grid md:grid-cols-2 grid-cols-1 gap-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="relative">
                   <Input
                     label="CEP"
@@ -1265,9 +1272,6 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   },
                 }}
                 />
-              </div>
-
-              <div className="grid grid-cols-4 gap-4">
                 <Input
                   label="Número"
                   value={numero}
@@ -1293,7 +1297,6 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   onValueChange={setBairro}
                   placeholder="Bairro"
                   size="small"
-                  className="col-span-2"
                   InputLabelProps={INPUT_LABEL_PROPS}
                   inputProps={UPPERCASE_INPUT_PROPS}
                 sx={{
@@ -1308,29 +1311,6 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                   },
                 }}
                 />
-                <UppercaseLocaleInput
-                  label="Complemento"
-                  value={complemento}
-                  onValueChange={setComplemento}
-                  placeholder="Complemento"
-                  size="small"
-                  InputLabelProps={INPUT_LABEL_PROPS}
-                  inputProps={UPPERCASE_INPUT_PROPS}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    height: '38px',
-                    backgroundColor: 'var(--color-primary-bg)',
-                    borderRadius: '8px',
-                  },
-                  '& .MuiInputBase-input': {
-                    padding: '8px 14px',
-                    fontSize: '14px',
-                  },
-                }}
-                />
-              </div>
-
-              <div className="grid md:grid-cols-2 grid-cols-1 gap-3">
                 <div className="flex flex-col">
                   <Input
                     select
@@ -1376,9 +1356,37 @@ export const NovoPessoa = forwardRef<NovoPessoaHandle, NovoPessoaProps>(function
                     }}
                   />
                 </div>
+                <UppercaseLocaleInput
+                  label="Complemento"
+                  value={complemento}
+                  onValueChange={setComplemento}
+                  placeholder="Complemento"
+                  size="small"
+                  InputLabelProps={INPUT_LABEL_PROPS}
+                  inputProps={UPPERCASE_INPUT_PROPS}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      height: '38px',
+                      backgroundColor: 'var(--color-primary-bg)',
+                      borderRadius: '8px',
+                    },
+                    '& .MuiInputBase-input': {
+                      padding: '8px 14px',
+                      fontSize: '14px',
+                    },
+                  }}
+                />
               </div>
             </div>
           )}
+          </div>
+
+          <SeletorEtiquetasCliente
+            selecionadas={etiquetaIds}
+            onChange={setEtiquetaIds}
+            disabled={isLoading}
+            mensagemSemVinculo="Nenhuma etiqueta vinculada a esta pessoa."
+          />
 
           {/* Botões de ação */}
           {!isEmbedded ? (

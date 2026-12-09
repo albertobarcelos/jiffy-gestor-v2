@@ -22,6 +22,7 @@ export const CriarClienteSchema = z.object({
   indicadorInscricaoEstadual: z.string().optional(),
   inscricaoEstadual: z.string().optional(),
   ativo: z.boolean().optional().default(true),
+  etiquetaIds: z.array(z.string().min(1)).optional(),
   endereco: z
     .object({
       rua: z.string().optional(),

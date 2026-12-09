@@ -47,6 +47,38 @@ function telefoneListaExibicao(valor: string | undefined): string {
   return formatarTelefoneBr(valor)
 }
 
+function DropdownEtiquetasFornecedor({
+  etiquetas,
+}: {
+  etiquetas: { id: string; nome: string }[]
+}) {
+  if (etiquetas.length === 0) {
+    return <span className="text-sm text-secondary-text">-</span>
+  }
+
+  const rotulo = etiquetas.length === 1 ? etiquetas[0].nome : `${etiquetas.length} etiquetas`
+
+  return (
+    <select
+      value=""
+      onChange={() => undefined}
+      onClick={event => event.stopPropagation()}
+      onMouseDown={event => event.stopPropagation()}
+      aria-label="Etiquetas do fornecedor"
+      className="h-8 w-full max-w-[180px] cursor-pointer rounded-lg border border-gray-200 bg-info px-2 text-sm text-primary-text focus:border-primary focus:outline-none"
+    >
+      <option value="" hidden>
+        {rotulo}
+      </option>
+      {etiquetas.map(etiqueta => (
+        <option key={etiqueta.id} value={etiqueta.id}>
+          {etiqueta.nome}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 /**
  * Lista de clientes carregando todos os itens de uma vez
  * Faz requisições sequenciais de 10 em 10 até carregar tudo
@@ -403,6 +435,9 @@ export function FornecedoresList({ onReload }: FornecedoresListProps) {
           <div className="flex-[2] font-semibold text-sm text-primary-text hidden md:flex">
             Email
           </div>
+          <div className="flex-[1.5] font-semibold text-sm text-primary-text hidden md:flex">
+            Etiquetas
+          </div>
           <div className="flex-[1] md:text-center text-end font-semibold md:text-sm text-xs text-primary-text">
             Status
           </div>
@@ -481,6 +516,13 @@ export function FornecedoresList({ onReload }: FornecedoresListProps) {
             </div>
             <div className="flex-[2] text-sm text-secondary-text hidden md:flex">
               {cliente.getEmail() || '-'}
+            </div>
+            <div
+              className="hidden min-w-0 flex-[1.5] items-center md:flex"
+              onClick={event => event.stopPropagation()}
+              onMouseDown={event => event.stopPropagation()}
+            >
+              <DropdownEtiquetasFornecedor etiquetas={cliente.getEtiquetas()} />
             </div>
             <MuiTooltip
               title={cliente.isAtivo() ? 'Fornecedor ativo' : 'Fornecedor desativado'}

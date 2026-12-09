@@ -18,6 +18,7 @@ export interface CriarClienteDTO {
   indicadorInscricaoEstadual?: string
   inscricaoEstadual?: string
   ativo?: boolean
+  etiquetaIds?: string[]
   endereco?: {
     rua?: string
     numero?: string
@@ -43,6 +44,7 @@ export interface AtualizarClienteDTO {
   /** null limpa a IE na API */
   inscricaoEstadual?: string | null
   ativo?: boolean
+  etiquetaIds?: string[]
   endereco?: {
     rua?: string | null
     numero?: string | null

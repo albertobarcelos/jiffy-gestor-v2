@@ -6,6 +6,7 @@ import {
   JiffySidePanelModal,
   type JiffySidePanelFooterActions,
 } from '@/src/presentation/components/ui/jiffy-side-panel-modal'
+import { MENU_WIDE_PANEL_CLASS } from '@/src/presentation/components/features/menus/menuPanelConstants'
 import { NovoCliente, type NovoClienteHandle } from './NovoCliente'
 import { VisualizarCliente } from './VisualizarCliente'
 import { showToast } from '@/src/shared/utils/toast'
@@ -164,7 +165,7 @@ export function ClientesTabsModal({
         zIndex={zIndex}
         scrollableBody={false}
         footerVariant="bar"
-        panelClassName="w-[95vw] max-w-[100vw] sm:w-[90vw] md:w-[min(900px,45vw)]"
+        panelClassName={MENU_WIDE_PANEL_CLASS}
         footerActions={footerActions}
         tabsSlot={
           <div className="flex flex-wrap gap-1 px-2 pb-0">

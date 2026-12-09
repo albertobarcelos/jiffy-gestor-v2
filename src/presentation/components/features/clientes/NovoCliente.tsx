@@ -11,6 +11,8 @@ import {
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/src/presentation/stores/authStore'
 import { fetchGestorApi } from '@/src/presentation/utils/fetchGestorApi'
+import { idsEtiquetasDaResposta } from '@/src/presentation/components/features/etiquetas-pessoa/SeletorEtiquetasPessoa'
+import { SeletorEtiquetasCliente } from '@/src/presentation/components/features/etiquetas-pessoa/SeletorEtiquetasCliente'
 import { Cliente } from '@/src/domain/entities/Cliente'
 import { Input } from '@/src/presentation/components/ui/input'
 import { UppercaseLocaleInput } from '@/src/presentation/components/ui/UppercaseLocaleInput'
@@ -123,6 +125,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
   const [indicadorInscricaoEstadual, setIndicadorInscricaoEstadual] = useState('9')
   const [inscricaoEstadual, setInscricaoEstadual] = useState(() => (isEditing ? '' : 'ISENTO'))
   const [ativo, setAtivo] = useState(true)
+  const [etiquetaIds, setEtiquetaIds] = useState<string[]>([])
   const [incluirEndereco, setIncluirEndereco] = useState(false)
 
   // Endereço
@@ -175,6 +178,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
       indicadorInscricaoEstadual: (indicadorInscricaoEstadual || '').trim(),
       inscricaoEstadual: (inscricaoEstadual || '').trim(),
       ativo,
+      etiquetaIds: [...etiquetaIds].sort(),
       incluirEndereco,
       rua: (rua || '').trim(),
       numero: (numero || '').trim(),
@@ -197,6 +201,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
     indicadorInscricaoEstadual,
     inscricaoEstadual,
     ativo,
+    etiquetaIds,
     incluirEndereco,
     rua,
     numero,
@@ -297,6 +302,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
           const ieApi = cliente.getInscricaoEstadual() ?? ''
           setInscricaoEstadual(indicadorPermiteEditarIe(indStr) ? ieApi : 'ISENTO')
           setAtivo(cliente.isAtivo())
+          setEtiquetaIds(idsEtiquetasDaResposta(data.etiquetas))
           
           // Formata CEP e endereço ao carregar
           const endereco = cliente.getEndereco()
@@ -649,6 +655,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
         nomeFantasia: isEditing ? toNullableString(nomeFantasia) : nomeFantasia || undefined,
         ativo,
       }
+      body.etiquetaIds = etiquetaIds
 
       // Fiscal (raiz do payload — alinhado a POST/PATCH /pessoas/clientes)
       if (indicadorInscricaoEstadual.trim()) {
@@ -859,9 +866,14 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
         </div>
       ) : null}
 
-      {/* Formulário com scroll */}
-      <div className="flex-1 overflow-y-auto px-1">
-        <form id={formId} onSubmit={handleSubmit} className="">
+      {/* Campos rolam; etiquetas ocupam o restante da altura do modal */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-1">
+        <form
+          id={formId}
+          onSubmit={handleSubmit}
+          className="grid min-h-0 flex-1 grid-rows-[minmax(0,auto)_minmax(8rem,1fr)_auto]"
+        >
+          <div className="min-h-0 overflow-y-auto">
           {/* Toggle Pessoa Física/Jurídica */}
           <div className="md:px-5 px-1 py-3 bg-info">
             <div className="flex items-center gap-3">
@@ -895,7 +907,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:gap-2 gap-1">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <UppercaseLocaleInput
                 label="Nome"
                 value={nome}
@@ -937,9 +949,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   },
                 }}
               />
-            </div>
-
-            <div className="relative">
+              <div className="relative">
               <Input
                 label="CPF/CNPJ"
                 value={documento}
@@ -994,9 +1004,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   ),
                 }}
               />
-            </div>
-
-            <div className="grid md:grid-cols-2 grid-cols-1 gap-3">
+              </div>
               <Input
                 label="Telefone"
                 value={telefone}
@@ -1037,8 +1045,6 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   },
                 }}
               />
-            </div>
-
             <UppercaseLocaleInput
               label="Nome Fantasia"
               value={nomeFantasia}
@@ -1059,6 +1065,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   },
                 }}
             />
+            </div>
           </div>
 
           {/* Fiscal (antes do endereço — mesmo nível do payload da API) */}
@@ -1072,7 +1079,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
               </h2>
               <div className="flex-1 border-t border-primary/40" aria-hidden />
             </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
               <div className="flex min-h-0 flex-col">
                 <Input
                   select
@@ -1153,7 +1160,7 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                 <div className="flex-1 border-t border-primary/40" aria-hidden />
               </div>
 
-              <div className="grid md:grid-cols-2 grid-cols-1 gap-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="relative">
                   <Input
                     label="CEP"
@@ -1225,9 +1232,6 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   },
                 }}
                 />
-              </div>
-
-              <div className="grid grid-cols-4 gap-4">
                 <Input
                   label="Número"
                   value={numero}
@@ -1253,7 +1257,6 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   onValueChange={setBairro}
                   placeholder="Bairro"
                   size="small"
-                  className="col-span-2"
                   InputLabelProps={INPUT_LABEL_PROPS}
                   inputProps={UPPERCASE_INPUT_PROPS}
                 sx={{
@@ -1268,29 +1271,6 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                   },
                 }}
                 />
-                <UppercaseLocaleInput
-                  label="Complemento"
-                  value={complemento}
-                  onValueChange={setComplemento}
-                  placeholder="Complemento"
-                  size="small"
-                  InputLabelProps={INPUT_LABEL_PROPS}
-                  inputProps={UPPERCASE_INPUT_PROPS}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    height: '38px',
-                    backgroundColor: 'var(--color-primary-bg)',
-                    borderRadius: '8px',
-                  },
-                  '& .MuiInputBase-input': {
-                    padding: '8px 14px',
-                    fontSize: '14px',
-                  },
-                }}
-                />
-              </div>
-
-              <div className="grid md:grid-cols-2 grid-cols-1 gap-3">
                 <div className="flex flex-col">
                   <Input
                     select
@@ -1336,9 +1316,36 @@ export const NovoCliente = forwardRef<NovoClienteHandle, NovoClienteProps>(funct
                     }}
                   />
                 </div>
+                <UppercaseLocaleInput
+                  label="Complemento"
+                  value={complemento}
+                  onValueChange={setComplemento}
+                  placeholder="Complemento"
+                  size="small"
+                  InputLabelProps={INPUT_LABEL_PROPS}
+                  inputProps={UPPERCASE_INPUT_PROPS}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      height: '38px',
+                      backgroundColor: 'var(--color-primary-bg)',
+                      borderRadius: '8px',
+                    },
+                    '& .MuiInputBase-input': {
+                      padding: '8px 14px',
+                      fontSize: '14px',
+                    },
+                  }}
+                />
               </div>
             </div>
           )}
+          </div>
+
+          <SeletorEtiquetasCliente
+            selecionadas={etiquetaIds}
+            onChange={setEtiquetaIds}
+            disabled={isLoading}
+          />
 
           {/* Botões de ação */}
           {!isEmbedded ? (
