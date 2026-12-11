@@ -3,6 +3,7 @@
 import { KanbanToolbar } from './components/KanbanToolbar'
 import { KanbanModaisRenderer } from './components/KanbanModaisRenderer'
 import { KanbanVisualizacaoRenderer } from './components/KanbanVisualizacaoRenderer'
+import { AvisoCanalWhatsAppKanbanHost } from './components/AvisoCanalWhatsAppKanbanHost'
 import { KanbanBarraAcoesCelular } from './components/KanbanBarraAcoesCelular'
 import { useKanbanOrchestrator } from './hooks/useKanbanOrchestrator'
 import { useQuadroCompacto } from './hooks/useQuadroCompacto'
@@ -53,6 +54,7 @@ export function VendasKanban() {
         />
       ) : null}
       <KanbanModaisRenderer {...modaisProps} />
+      {isModoDelivery ? <AvisoCanalWhatsAppKanbanHost /> : null}
     </div>
   )
 }
