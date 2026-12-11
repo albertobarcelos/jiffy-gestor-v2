@@ -40,7 +40,7 @@ export function DeliverySugestoesProdutoCard({
   }
 
   return (
-    <article className="w-[8.75rem] shrink-0 snap-start @lg:w-[11.25rem] @xl:w-[12.5rem]">
+    <article className="w-[10.5rem] shrink-0 snap-start @lg:w-[11.25rem] @xl:w-[12.5rem]">
       <div
         className="relative aspect-square w-full overflow-hidden rounded-lg border"
         style={{ backgroundColor: '#ffffff', borderColor: '#e5e7eb' }}
@@ -136,7 +136,7 @@ export function DeliverySugestoesProdutoCard({
         </p>
         {produto.descricao?.trim() ? (
           <p
-            className="mt-0.5 line-clamp-1 text-xs leading-snug"
+            className="mt-0.5 whitespace-normal break-words text-xs leading-snug"
             style={{ color: 'var(--delivery-text-muted)' }}
           >
             {produto.descricao}

@@ -8,7 +8,7 @@ export const DELIVERY_IMAGEM_SIZES = {
   gradeCard: '(max-width: 640px) 50vw, 280px',
   vitrineCard: '(max-width: 640px) 100vw, 640px',
   listThumb: '(max-width: 640px) 7rem, 10rem',
-  sugestao: '(max-width: 640px) 7.25rem, 136px',
+  sugestao: '(max-width: 640px) 10.5rem, 180px',
 } as const
 
 export function isDeliveryPublicoImageHost(hostname: string): boolean {

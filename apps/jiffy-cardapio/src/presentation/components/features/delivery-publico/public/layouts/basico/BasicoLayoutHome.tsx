@@ -63,7 +63,7 @@ export function BasicoLayoutHome({
           catalogRootRef={catalogRootRef}
           onBuscaChange={onBuscaChange}
         />
-        <div className="flex-1">
+        <div className="min-w-0 w-full flex-1">
           {filtered.grupos.map((grupo, index) => (
             <DeliverySecaoGrupo
               key={grupo.id}

@@ -202,7 +202,7 @@ function ProdutoTexto({
             {produto.nome}
           </p>
           {produto.descricao ? (
-            <p className="delivery-text-secondary mt-0.5 line-clamp-2 text-xs leading-snug @lg:mt-1 @lg:text-sm">
+            <p className="delivery-text-secondary mt-0.5 whitespace-normal break-words text-xs leading-snug @lg:mt-1 @lg:text-sm">
               {produto.descricao}
             </p>
           ) : null}
@@ -224,7 +224,7 @@ function ProdutoTexto({
         {produto.nome}
       </p>
       {produto.descricao ? (
-        <p className="delivery-text-secondary mt-0.5 line-clamp-2 text-xs leading-snug @lg:mt-1 @lg:text-sm">
+        <p className="delivery-text-secondary mt-0.5 whitespace-normal break-words text-xs leading-snug @lg:mt-1 @lg:text-sm">
           {produto.descricao}
         </p>
       ) : null}
