@@ -155,6 +155,48 @@ function parseProdutosLoteApiResponse(data: unknown): { list: Produto[]; count: 
   return { list, count }
 }
 
+/** Paginação independente por categoria. A API aceita um único `grupoProdutoId`. */
+type CursorCategoriaLote = {
+  proximoOffset: number
+  hasMore: boolean
+  count: number
+}
+
+function paginaLoteTemMais(recebidos: number, carregados: number, count: number | null): boolean {
+  if (recebidos <= 0 || recebidos < PRODUTOS_LOTE_PAGE_SIZE) return false
+  if (count === null) return true
+  return carregados < count
+}
+
+function cursorCategoriaAposPagina(
+  offsetPedido: number,
+  recebidos: number,
+  count: number | null,
+  countAnterior: number | null = null,
+): CursorCategoriaLote {
+  const carregados = offsetPedido + recebidos
+  const countConhecido = count ?? countAnterior
+  return {
+    proximoOffset: carregados,
+    hasMore: paginaLoteTemMais(recebidos, carregados, countConhecido),
+    count: countConhecido ?? carregados,
+  }
+}
+
+function unirProdutosLote(listas: Produto[][]): Produto[] {
+  const vistos = new Set<string>()
+  const unidos: Produto[] = []
+  for (const lista of listas) {
+    for (const produto of lista) {
+      const id = produto.getId()
+      if (vistos.has(id)) continue
+      vistos.add(id)
+      unidos.push(produto)
+    }
+  }
+  return unidos
+}
+
 /** Texto único para célula sem dado (alinha com o filtro “sem …”). */
 function textoOuNenhum(v: string | null | undefined): string {
   const t = v === null || v === undefined ? '' : String(v).trim()
@@ -405,9 +447,18 @@ export function AtualizarPrecoLote() {
   const isLoadingMoreRef = useRef(false)
   const loadMoreLockRef = useRef(false)
   const carregarMaisProdutosRef = useRef<() => Promise<void>>(async () => {})
+  /** Invalida busca ou “carregar mais” que ainda esteja em voo quando os filtros mudam. */
+  const buscaGeracaoRef = useRef(0)
+  /** Preenchido só com 2+ categorias. `null` mantém a paginação única (nenhuma ou uma categoria). */
+  const paginacaoCategoriasRef = useRef<Map<string, CursorCategoriaLote> | null>(null)
+  const grupoProdutoFilterRef = useRef<string[]>([])
   useEffect(() => {
     produtosRef.current = produtos
   }, [produtos])
+
+  useEffect(() => {
+    grupoProdutoFilterRef.current = grupoProdutoFilter
+  }, [grupoProdutoFilter])
 
   useEffect(() => {
     setFiscalLinhaDrafts(prev => {
@@ -574,7 +625,7 @@ export function AtualizarPrecoLote() {
   } = useGruposComplementos({ limit: 100, ativo: null })
 
   const buildProdutosLoteParams = useCallback(
-    (offset: number) => {
+    (offset: number, grupoProdutoId?: string) => {
       const ativoFilter =
         filterStatus === 'Ativo' ? true : filterStatus === 'Desativado' ? false : null
       const ativoLocalBoolean =
@@ -596,29 +647,20 @@ export function AtualizarPrecoLote() {
       if (ativoDeliveryBoolean !== null) {
         params.append('ativoDelivery', ativoDeliveryBoolean.toString())
       }
-      if (grupoProdutoFilter.length === 1) {
-        params.append('grupoProdutoId', grupoProdutoFilter[0])
+      const grupoId =
+        grupoProdutoId ||
+        (grupoProdutoFilter.length === 1 ? grupoProdutoFilter[0] : undefined)
+      if (grupoId) {
+        params.append('grupoProdutoId', grupoId)
       }
       return params
     },
     [searchText, filterStatus, ativoLocalFilter, ativoDeliveryFilter, grupoProdutoFilter],
   )
 
-  const buscarProdutos = useCallback(async (): Promise<Produto[]> => {
-    const token = useAuthStore.getState().tenantAuth?.getAccessToken()
-    if (!token) return []
-
-    loadMoreLockRef.current = false
-    setIsLoading(true)
-    setProdutos([])
-    setHasMoreProdutos(false)
-    setIsLoadingMore(false)
-    fiscalEnrichAttemptedRef.current = new Set()
-    fiscalEnrichInflightRef.current = new Set()
-    // Mantém produtosSelecionados: a seleção persiste entre buscas até ação manual ou após salvar em lote
-
-    try {
-      const params = buildProdutosLoteParams(0)
+  const fetchPaginaProdutosLote = useCallback(
+    async (token: string, offset: number, grupoProdutoId?: string) => {
+      const params = buildProdutosLoteParams(offset, grupoProdutoId)
       const response = await fetchGestorApi(`/api/produtos?${params.toString()}`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -630,23 +672,76 @@ export function AtualizarPrecoLote() {
       }
 
       const data = await response.json()
-      const { list: produtosParsed, count } = parseProdutosLoteApiResponse(data)
+      return parseProdutosLoteApiResponse(data)
+    },
+    [buildProdutosLoteParams],
+  )
 
+  const buscarProdutos = useCallback(async (): Promise<Produto[]> => {
+    const token = useAuthStore.getState().tenantAuth?.getAccessToken()
+    if (!token) return []
+
+    const geracao = ++buscaGeracaoRef.current
+    loadMoreLockRef.current = true
+    setIsLoading(true)
+    setProdutos([])
+    setHasMoreProdutos(false)
+    setIsLoadingMore(false)
+    fiscalEnrichAttemptedRef.current = new Set()
+    fiscalEnrichInflightRef.current = new Set()
+    // Mantém produtosSelecionados: a seleção persiste entre buscas até ação manual ou após salvar em lote
+
+    const categorias = [...new Set(grupoProdutoFilter)]
+
+    try {
+      if (categorias.length > 1) {
+        const paginas = await Promise.all(
+          categorias.map(async grupoId => {
+            const pagina = await fetchPaginaProdutosLote(token, 0, grupoId)
+            return { grupoId, pagina }
+          }),
+        )
+        if (geracao !== buscaGeracaoRef.current) return []
+
+        const cursores = new Map<string, CursorCategoriaLote>()
+        for (const { grupoId, pagina } of paginas) {
+          cursores.set(
+            grupoId,
+            cursorCategoriaAposPagina(0, pagina.list.length, pagina.count),
+          )
+        }
+        paginacaoCategoriasRef.current = cursores
+        const lista = unirProdutosLote(paginas.map(item => item.pagina.list))
+        const totalCategorias = [...cursores.values()].reduce((soma, cursor) => soma + cursor.count, 0)
+        setProdutos(lista)
+        setTotal(totalCategorias)
+        setHasMoreProdutos([...cursores.values()].some(cursor => cursor.hasMore))
+        return lista
+      }
+
+      const { list: produtosParsed, count } = await fetchPaginaProdutosLote(token, 0)
+      if (geracao !== buscaGeracaoRef.current) return []
+
+      paginacaoCategoriasRef.current = null
       setProdutos(produtosParsed)
       setTotal(count ?? produtosParsed.length)
-
-      const hasMore =
-        produtosParsed.length === PRODUTOS_LOTE_PAGE_SIZE &&
-        (count !== null ? produtosParsed.length < count : true)
-      setHasMoreProdutos(produtosParsed.length > 0 && hasMore)
+      setHasMoreProdutos(
+        paginaLoteTemMais(produtosParsed.length, produtosParsed.length, count),
+      )
       return produtosParsed
     } catch (error: unknown) {
       console.error('Erro ao buscar produtos', error)
+      if (geracao === buscaGeracaoRef.current) {
+        paginacaoCategoriasRef.current = null
+      }
       return []
     } finally {
-      setIsLoading(false)
+      if (geracao === buscaGeracaoRef.current) {
+        loadMoreLockRef.current = false
+        setIsLoading(false)
+      }
     }
-  }, [ buildProdutosLoteParams])
+  }, [fetchPaginaProdutosLote, grupoProdutoFilter])
 
   const carregarMaisProdutos = useCallback(async () => {
     const token = useAuthStore.getState().tenantAuth?.getAccessToken()
@@ -660,57 +755,79 @@ export function AtualizarPrecoLote() {
       return
     }
 
-    const offset = produtosRef.current.length
+    const geracao = buscaGeracaoRef.current
+    const categoriasAtivas = [...new Set(grupoProdutoFilterRef.current)]
+    const cursoresAtuais = paginacaoCategoriasRef.current
     loadMoreLockRef.current = true
     setIsLoadingMore(true)
 
     try {
-      const params = buildProdutosLoteParams(offset)
-      const response = await fetchGestorApi(`/api/produtos?${params.toString()}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error(`Erro ${response.status}: ${response.statusText}`)
+      if (categoriasAtivas.length > 1 && !cursoresAtuais) {
+        if (geracao === buscaGeracaoRef.current) setHasMoreProdutos(false)
+        return
       }
 
-      const data = await response.json()
-      const { list: newItems, count } = parseProdutosLoteApiResponse(data)
+      if (cursoresAtuais && categoriasAtivas.length > 1) {
+        const pendentes = [...cursoresAtuais.entries()].filter(([, cursor]) => cursor.hasMore)
+        if (pendentes.length === 0) {
+          if (geracao === buscaGeracaoRef.current) setHasMoreProdutos(false)
+          return
+        }
+
+        const paginas = await Promise.all(
+          pendentes.map(async ([grupoId, cursor]) => {
+            const pagina = await fetchPaginaProdutosLote(token, cursor.proximoOffset, grupoId)
+            return { grupoId, cursor, pagina }
+          }),
+        )
+        if (geracao !== buscaGeracaoRef.current || paginacaoCategoriasRef.current !== cursoresAtuais) {
+          return
+        }
+
+        const cursores = new Map(cursoresAtuais)
+        for (const { grupoId, cursor, pagina } of paginas) {
+          cursores.set(
+            grupoId,
+            cursorCategoriaAposPagina(
+              cursor.proximoOffset,
+              pagina.list.length,
+              pagina.count,
+              cursor.count,
+            ),
+          )
+        }
+        paginacaoCategoriasRef.current = cursores
+        const novos = unirProdutosLote(paginas.map(item => item.pagina.list))
+        setProdutos(prev => unirProdutosLote([prev, novos]))
+        setTotal([...cursores.values()].reduce((soma, cursor) => soma + cursor.count, 0))
+        setHasMoreProdutos([...cursores.values()].some(cursor => cursor.hasMore))
+        return
+      }
+
+      const offset = produtosRef.current.length
+      const { list: newItems, count } = await fetchPaginaProdutosLote(token, offset)
+      if (geracao !== buscaGeracaoRef.current) return
 
       const existingIds = new Set(produtosRef.current.map((p) => p.getId()))
       const deduped = newItems.filter((p) => !existingIds.has(p.getId()))
       const newLen = offset + deduped.length
 
-      setProdutos((prev) => {
-        const ids = new Set(prev.map((p) => p.getId()))
-        const merged = [...prev]
-        for (const p of deduped) {
-          if (!ids.has(p.getId())) merged.push(p)
-        }
-        return merged
-      })
+      setProdutos((prev) => unirProdutosLote([prev, deduped]))
 
       if (typeof count === 'number') {
         setTotal(count)
       }
 
-      if (newItems.length === 0) {
-        setHasMoreProdutos(false)
-      } else {
-        const hasMore =
-          newItems.length === PRODUTOS_LOTE_PAGE_SIZE &&
-          (count !== null ? newLen < count : true)
-        setHasMoreProdutos(hasMore)
-      }
+      setHasMoreProdutos(paginaLoteTemMais(newItems.length, newLen, count))
     } catch (error: unknown) {
       console.error('Erro ao carregar mais produtos', error)
     } finally {
-      loadMoreLockRef.current = false
-      setIsLoadingMore(false)
+      if (geracao === buscaGeracaoRef.current) {
+        loadMoreLockRef.current = false
+        setIsLoadingMore(false)
+      }
     }
-  }, [ buildProdutosLoteParams])
+  }, [fetchPaginaProdutosLote])
 
   useEffect(() => {
     carregarMaisProdutosRef.current = carregarMaisProdutos
@@ -2097,6 +2214,19 @@ export function AtualizarPrecoLote() {
   }, [produtos, filtroColunaVazia, idsFiltroColunaCongelados, grupoProdutoFilter, gruposProdutos])
 
   /**
+   * Com várias categorias, o total da API é a soma das contagens.
+   * Quando as páginas acabam, o número exibido é o da lista (vale para todas as abas).
+   */
+  const totalDeItens =
+    grupoProdutoFilter.length > 1 &&
+    filtroColunaVazia === FILTRO_COLUNA_TODOS &&
+    !hasMoreProdutos &&
+    !isLoading &&
+    !isLoadingMore
+      ? produtosExibicao.length
+      : total
+
+  /**
    * Listas de vínculo em lote (impressoras / grupos): ver
    * docs/arquitetura-jiffy/5.presentation/3.FLUXO_VINCULO_LOTE.md
    */
@@ -2282,7 +2412,7 @@ export function AtualizarPrecoLote() {
                       : 'Atualizar Dados Fiscais em Lote'}
             </h1>
             <p className="md:text-sm text-xs text-secondary-text">
-              Total de itens: {total} | Selecionados: {produtosSelecionados.size}
+              Total de itens: {totalDeItens} | Selecionados: {produtosSelecionados.size}
               {filtroColunaVazia !== FILTRO_COLUNA_TODOS ? (
                 <>
                   {' '}
@@ -2568,11 +2698,7 @@ export function AtualizarPrecoLote() {
                       : 'Selecionar Impressoras para Remover'}
                     {' '}
                     ({impressorasSelecionadas.size} selecionada
-                    {impressorasSelecionadas.size !== 1 ? 's' : ''}
-                    {listaImpressorasVinculo.paraExibir.length > 0
-                      ? ` · ${listaImpressorasVinculo.filtradas.length}/${listaImpressorasVinculo.paraExibir.length}`
-                      : ''}
-                    )
+                    {impressorasSelecionadas.size !== 1 ? 's' : ''})
                   </label>
                   {listaImpressorasVinculo.exibirBusca && (
                     <div className="w-[min(200px,100%)]">
@@ -2752,11 +2878,7 @@ export function AtualizarPrecoLote() {
                       : 'Selecionar Grupos de Complementos para Remover'}
                     {' '}
                     ({gruposComplementosSelecionados.size} selecionado
-                    {gruposComplementosSelecionados.size !== 1 ? 's' : ''}
-                    {listaGruposComplementosVinculo.paraExibir.length > 0
-                      ? ` · ${listaGruposComplementosVinculo.filtradas.length}/${listaGruposComplementosVinculo.paraExibir.length}`
-                      : ''}
-                    )
+                    {gruposComplementosSelecionados.size !== 1 ? 's' : ''})
                   </label>
                   {listaGruposComplementosVinculo.exibirBusca && (
                     <div className="w-[min(200px,100%)]">
